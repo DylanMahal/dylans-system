@@ -54,7 +54,7 @@ async function startApp(session){
 }
 function flushOutbox(){try{const ks=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith('ds3:outbox:'))ks.push(k.slice(11))}ks.forEach(p=>{const v=LS.get(p);if(v!=null)save(p,v,true);localStorage.removeItem('ds3:outbox:'+p)})}catch(e){}}
 let resumeAt=0;
-async function refreshAfterResume(){if(!booted)return;/* realtime keeps an open app current; only re-pull after a real break */if(Date.now()-resumeAt<30e3)return;resumeAt=Date.now();await loadGridsFromDb();await loadEdits();rebuild();const p='days/d-'+DAYK;const d=await load(p);if(d){DAY={ticks:{},water:0,msg:{},dw:0,...d};applyTicks();renderTools()}AGENT=await load('agent/status');agentState();const y=scrollY;if(cur==='gym'&&!typingInGym())await loadGym(true);if(cur==='journal'&&jLoaded&&!jDirty){const e=await load(jpath(JDATE));if(e&&stab(e)!==stab(JE)&&document.activeElement!==$('jText')){JE=e;if(!JE.ink)JE.ink={h:PAGE_H,strokes:[]};renderJEditor(true)}}if(Math.abs(scrollY-y)>2)scrollTo(0,y)}
+async function refreshAfterResume(){if(!booted)return;/* realtime keeps an open app current; only re-pull after a real break */if(Date.now()-resumeAt<30e3)return;resumeAt=Date.now();const g=await loadGridsFromDb(),e0=stab(EDITS.p);await loadEdits();if(!g&&stab(EDITS.p)!==e0)rebuild();const p='days/d-'+DAYK;const d=await load(p);if(d){const nd={ticks:{},water:0,msg:{},dw:0,...d};if(stab(nd)!==stab(DAY)){DAY=nd;applyTicks();renderTools()}}AGENT=await load('agent/status');agentState();const y=scrollY;if(cur==='gym'&&!typingInGym())await loadGym(true);if(cur==='journal'&&jLoaded&&!jDirty){const e=await load(jpath(JDATE));if(e&&stab(e)!==stab(JE)&&document.activeElement!==$('jText')){JE=e;if(!JE.ink)JE.ink={h:PAGE_H,strokes:[]};renderJEditor(true)}}if(Math.abs(scrollY-y)>2)scrollTo(0,y)}
 async function signOut(){try{await SB.auth.signOut()}catch(e){}try{Object.keys(localStorage).filter(k=>k.startsWith('ds3:')).forEach(k=>localStorage.removeItem(k))}catch(e){}location.reload()}
 
 /* widget feed: a small summary the iPhone/iPad widgets read */
@@ -87,7 +87,11 @@ if('serviceWorker' in navigator&&location.protocol==='https:'){
 async function checkVersion(){try{const t=await (await fetch('index.html?_='+Date.now(),{cache:'no-store'})).text();const m=t.match(/APP_V="(\d+)"/);
   if(m&&window.APP_V&&m[1]!==window.APP_V&&!sessionStorage.getItem('ds-reloaded-'+m[1])){sessionStorage.setItem('ds-reloaded-'+m[1],'1');if(window.caches){const ks=await caches.keys();await Promise.all(ks.filter(k=>k!=='ds-media').map(k=>caches.delete(k)))}safeReload()}}catch(e){}}
 /* never reload under the boot edit: wait until it's finished, then reload with a quick boot (no second play) */
-function safeReload(){if(document.getElementById('bootfx')){setTimeout(safeReload,700);return}try{sessionStorage.setItem('ds-quickboot','1')}catch(e){}location.reload()}
+/* an update never reloads the page under you: it waits until the app has been away for a minute */
+let reloadWant=false,awayAt=0;
+function safeReload(){if(document.getElementById('bootfx')){setTimeout(safeReload,700);return}if(booted&&!document.hidden){reloadWant=true;return}doReload()}
+function doReload(){try{sessionStorage.setItem('ds-quickboot','1')}catch(e){}location.reload()}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)awayAt=Date.now();else if(reloadWant&&Date.now()-awayAt>60e3)doReload()});
 if(location.protocol==='https:')setTimeout(checkVersion,1500);
 boot();
 
@@ -103,7 +107,7 @@ async function cacheBootVideo(){try{if(!window.caches||!SB||!UID)return;
 /* boot video controls (search menu → "boot video") */
 async function bvStatus(){const el=$('bvStat');if(!el)return;try{const c=window.caches?await caches.open('ds-media'):null;const r=c?await c.match('bootvid'):null;
   if(r){const b=await r.blob();el.textContent=`on this device · ${(b.size/1048576).toFixed(1)} MB`}else el.textContent='not on this device yet'}catch(e){el.textContent=''}}
-function openBootVideo(){openSheet('boot video',`<p class="dim" style="margin:0 0 10px;font-size:12px">Plays full screen when the app opens. Stored privately in your account; each device keeps its own copy.</p><div class="dim" id="bvStat" style="margin-bottom:10px"></div>
+function openBootVideo(){openSheet('boot video',`<p class="dim" style="margin:0 0 10px;font-size:12px">Plays full screen on open</p><div class="dim" id="bvStat" style="margin-bottom:10px"></div>
   <div class="bigbtns"><label class="btn p" style="cursor:pointer">Upload new<input type="file" id="bvFile" accept="video/mp4,video/*" hidden></label><button class="btn" type="button" id="bvRefresh">Re-download here</button><button class="btn" type="button" id="bvDel">Remove</button></div>`);bvStatus();
   $('bvFile').onchange=async e=>{const f=e.target.files&&e.target.files[0];e.target.value='';if(!f||!SB||!UID)return;
     if(f.size>50*1048576){$('bvStat').textContent='over 50 MB: trim it first';return}

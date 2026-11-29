@@ -105,7 +105,7 @@ function trialBox(s){const t=stdOf(s.name);const dn=t.start?Math.max(0,Math.roun
   const rv=t.review?Math.round((new Date(t.review+'T12:00')-new Date(DAYK+'T12:00'))/864e5):null;
   return `<div class="sect" id="dTrialBox"><span class="tag">Personal trial</span>
     <div class="row trf" style="gap:8px;flex-wrap:wrap"><label class="dim">Started<input class="inp" type="date" data-trf="start" value="${esc(t.start||'')}"></label><label class="dim">Review on<input class="inp" type="date" data-trf="review" value="${esc(t.review||'')}"></label></div>
-    ${t.start?`<div class="dim" style="font-size:12px;margin-top:6px">Day ${dn}${rv!=null?rv>0?` · review in ${rv} day${rv>1?'s':''}`:t.reviewed?' · reviewed '+esc(nice(t.reviewed)):' · <b style="color:#ffd60a">review due</b>':''}</div>`:'<div class="dim" style="font-size:12px;margin-top:6px">Set a start date to compare sleep, mood and recovery before and after.</div>'}
+    ${t.start?`<div class="dim" style="font-size:12px;margin-top:6px">Day ${dn}${rv!=null?rv>0?` · review in ${rv} day${rv>1?'s':''}`:t.reviewed?' · reviewed '+esc(nice(t.reviewed)):' · <b style="color:#ffd60a">review due</b>':''}</div>`:'<div class="dim" style="font-size:12px;margin-top:6px">Set a start date to compare</div>'}
     ${t.review&&t.review<=DAYK&&!t.reviewed?'<button type="button" class="btn" id="dTrRev" style="margin-top:8px">Mark reviewed</button>':''}
     <div id="dTrial">${t.start?'<div class="dim" style="font-size:12px;margin-top:8px">Reading your data…</div>':''}</div></div>`}
 let TRD=null,TRDT=0;
@@ -121,7 +121,7 @@ async function trialHtml(s){const t=stdOf(s.name);if(!t.start)return '';const en
   const pick=(a,b,f)=>Object.keys(day).filter(k=>k>=a&&k<b&&day[k][f]!=null).map(k=>day[k][f]);
   const rows=TRM.map(([f,l,fm,dir])=>{const B=pick(b0,t.start,f),A=pick(t.start,addDays(end,1),f);if(B.length<3||A.length<3)return null;const b=avg(B),a=avg(A),d=(a-b)/Math.abs(b||1)*100;const good=d*dir>0;
     return `<div><span>${l}<small>${B.length} vs ${A.length} days</small></span><b class="num">${fm(b)} → ${fm(a)} <em class="${Math.abs(d)<2?'eq':good?'up':'dn'}">${d>0?'+':''}${d.toFixed(0)}%</em></b></div>`}).filter(Boolean);
-  return rows.length?`<div class="reclist trl" style="margin-top:10px">${rows.join('')}</div><div class="dim" style="font-size:11px;margin-top:6px">28 days before the start vs since. One person, no placebo: a nudge to look closer, not proof.</div>`:'<div class="dim" style="font-size:12px;margin-top:8px">Needs at least 3 days of sleep or mood data on each side of the start date.</div>'}
+  return rows.length?`<div class="reclist trl" style="margin-top:10px">${rows.join('')}</div><div class="dim" style="font-size:11px;margin-top:6px">28 days before vs since</div>`:'<div class="dim" style="font-size:12px;margin-top:8px">Needs 3+ days each side</div>'}
 /* Today: trials due a review and protocols running low */
 function extraNudges(){let h='';
   if(typeof M!=='undefined'&&M&&M.stack)Object.entries(STD.map).forEach(([k,t])=>{if(!t||!t.review||t.review>DAYK||t.reviewed)return;const s=M.stack.find(x=>norm(x.name)===k);if(!s)return;

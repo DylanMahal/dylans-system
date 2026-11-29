@@ -39,7 +39,7 @@ function carPipeline(el){const ws=cWeekStart(),apps=CAR.apps;const wk=apps.filte
       :'<div class="nx-s">Log each application here and the funnel shows where you get stuck: replies, interviews or offers. Job searching is a numbers game with long gaps, which is exactly where tracking helps.</div>'}</div>
   ${acts.length?`<div class="nx-card"><div class="nx-h"><span>Next actions</span><em>${acts.length}</em></div><div class="nx-rows">${acts.slice(0,6).map(x=>`<button type="button" class="nx-row" data-capp="${x.a.id}"><span class="nx-l">${cAv(x.a)}<span style="min-width:0"><span class="nx-t2" style="display:block">${esc(x.a.co)}</span><span class="nx-xs">${esc(x.t)}</span></span></span><span class="nx-pill ${x.due&&x.due<today?'nx-bad':x.due===today?'nx-pk':''}">${x.due?(x.due===today?'Today':nxDate(x.due)):''}</span></button>`).join('')}</div></div>`:''}
   <button type="button" class="nx-btnp" id="cAdd">+ Add application</button>
-  <div class="nx-note">Applications you log here also feed a Career goal that is measured by applications sent.</div></div>`;
+  <div class="nx-note">Feeds your Career goal</div></div>`;
   el.onclick=carClick}
 function carApplied(el){const g={interview:[],applied:[],saved:[],offer:[],closed:[]};CAR.apps.forEach(a=>{const k=a.status==='replied'?'applied':a.status;(g[k]||g.applied).push(a)});
   Object.values(g).forEach(l=>l.sort((a,b)=>(b.applied||b.at||'')<(a.applied||a.at||'')?-1:1));

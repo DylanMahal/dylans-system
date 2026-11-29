@@ -165,7 +165,7 @@ function medReportHtml(m){const g=medByDose(m.id),ds=Object.keys(g).map(Number).
     ${others.length?`<div class="sh">Also taking</div><ul>${others.map(o=>`<li>${o}</li>`).join('')}</ul>`:''}
     ${m.q?`<div class="sh">Questions</div><ul>${m.q.split('\n').map(x=>x.trim()).filter(Boolean).map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}</div>`}
 async function renderMedReport(el){const m=medById(MEDSEL);if(!m){MEDV='home';return renderMeds()}const g=medByDose(m.id);const S=Object.keys(g);
-  el.innerHTML=`<div class="nx"><div class="nx-split" style="align-items:center"><button type="button" class="nx-back" data-medback>‹ Comparison</button><button type="button" class="nx-pill nx-pk" id="medPrint">Share PDF</button></div><div id="medRep">${medReportHtml(m)}</div><div class="nx-note">Share PDF opens the print sheet: pick Save to Files or share it. Only what's on this page leaves the app.</div></div>`;
+  el.innerHTML=`<div class="nx"><div class="nx-split" style="align-items:center"><button type="button" class="nx-back" data-medback>‹ Comparison</button><button type="button" class="nx-pill nx-pk" id="medPrint">Share PDF</button></div><div id="medRep">${medReportHtml(m)}</div><div class="nx-note">Only this page is shared</div></div>`;
   el.onclick=medClick;
   /* sleep after each dose loads a moment later */
   const ds=Object.keys(g).map(Number);await Promise.all(ds.map(async d=>{const s=medStats(m.id,d);s.sleep=await medSleepFor(s.dayList)}));if(S.length)$('medRep').innerHTML=medReportHtml(m)}

@@ -92,7 +92,7 @@ function renderBrick(){const el=$('t-brick');if(!el)return;if(!brickLoaded){load
         <li>Tap <b>Test lock</b> below. Your blocked apps grey out for about a minute, then unlock by themselves.</li></ol>
       <div class="bk-form" style="margin-top:12px"><label class="bk-frow"><span>Lock shortcut</span><input class="inp" id="bkSOn" value="${esc(BRICK.sOn||'')}" placeholder="Brick On"></label></div>
       <div class="sl-btns"><button class="btn" type="button" id="bkTestOn">Test lock</button></div>
-      <div class="sl-note">The name must match your Shortcut exactly. Your app tells Jomo when to unlock, so a brick can't be ended early. The blocking itself is done by Jomo through Apple's Screen Time. This app is the switch and the record.</div></details></div>
+      <div class="sl-note">Name must match your Shortcut exactly.</div></details></div>
   </div></div>`;
   bindBrick();if(typeof toolCardSubs==='function')toolCardSubs();clearInterval(brickTick);if(BRICK.on)brickTick=setInterval(()=>{if(cur==='tools'&&TOOLV==='brick'&&!document.hidden){const x=bLeft();if(x===0){bEnd(true);return}const t=$('bkLeft');if(!t)return;if(x!=null){t.textContent=bHMS(x);const r=$('bkRing'),T=(BRICK.until-BRICK.since)/1000;if(r)r.setAttribute('stroke-dasharray',Math.max(0,Math.min(100,(1-x/T)*100)).toFixed(2)+' 100')}else t.textContent=bHM(bMin(BRICK.since,Date.now()))}},1000)}
 function bindBrick(){

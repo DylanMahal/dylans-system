@@ -18,7 +18,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;700;800&family=Silkscreen&display=swap" rel="stylesheet">
 <script>(function(){var n=navigator,u=n.userAgent;if(!(/iPhone|iPad|iPod|Android/.test(u)||(/Macintosh/.test(u)&&n.maxTouchPoints>1)))document.documentElement.classList.add('is-pc')})()</script>
-<link rel="stylesheet" href="app.css?v=1795911420">
+<link rel="stylesheet" href="app.css?v=1795912083">
 </head>
 <body class="fx">
 <style>
@@ -460,7 +460,7 @@ video::-webkit-media-controls-start-playback-button,video::-webkit-media-control
     <div id="t-focus"></div>
     <div id="t-brick" hidden></div>
     <div id="t-keys" hidden></div>
-    <div class="panel" style="margin-top:14px"><div class="ph"><span class="tag">Your data</span></div><div class="pb"><div class="dim" style="font-size:12.5px;margin-bottom:10px">Every document in the app as one JSON file. The PC sync agent also saves one to OneDrive each night.</div><button class="btn p" type="button" id="expAll">Export all data</button></div></div>
+    <div class="panel" style="margin-top:14px"><div class="ph"><span class="tag">Your data</span></div><div class="pb"><div class="dim" style="font-size:12.5px;margin-bottom:10px">All data as one JSON file</div><button class="btn p" type="button" id="expAll">Export all data</button></div></div>
   </section>
 
   <!-- GOALS -->
@@ -555,9 +555,9 @@ video::-webkit-media-controls-start-playback-button,video::-webkit-media-control
 <div id="dbg" style="position:fixed;left:8px;bottom:90px;z-index:999;max-width:90vw;font:11px monospace;color:#fff;background:#a00;padding:6px 8px;display:none;white-space:pre-wrap;cursor:pointer"></div>
 <script>(function(){function rep(m){if(window.nxErr){window.nxErr(m);return}var d=document.getElementById('dbg');if(!d)return;d.style.display='block';d.textContent='⚠ '+m;clearTimeout(d._t);d._t=setTimeout(function(){d.style.display='none'},8000);d.onclick=function(){d.style.display='none'}}
 addEventListener('error',function(e){rep((e.message||e)+' @'+(e.lineno||'')+':'+(e.colno||''))});addEventListener('unhandledrejection',function(e){var r=e.reason;rep('async: '+(r&&(r.message||r.code)||r))});})();</script>
-<script>window.APP_V="1795911420"</script>
-<script src="config.js?v=1795911420"></script>
+<script>window.APP_V="1795912083"</script>
+<script src="config.js?v=1795912083"></script>
 <script src="vendor/supabase.js"></script>
-<script src="app.js?v=1795911420"></script>
+<script src="app.js?v=1795912083"></script>
 </body>
 </html>

@@ -36,12 +36,18 @@ async function listDocs(prefix){if(R&&ONLINE){try{const rows=await KV.list(prefi
 const subs={},psubs=[];
 function watch(p,cb){(subs[p]=subs[p]||[]).push(cb)}
 function watchPrefix(prefix,cb){psubs.push([prefix,cb])}
+/* remote changes: drop ones that change nothing, batch bursts into one pass, and keep the scroll where it was */
+const rq=new Map();let rqT=null,rqAt=0;
 function onRemote(evt,path,data){
-  if(evt!=='DELETE'){if(pend[path]!=null||busy[path])return;const s=stab(data);if(lastW[path]===s)return;lastW[path]=s;LS.set(path,data)}
+  if(evt!=='DELETE'){if(pend[path]!=null||busy[path])return;const s=stab(data);if(lastW[path]===s)return;lastW[path]=s;if(stab(LS.get(path))===s)return;LS.set(path,data)}
   else{try{localStorage.removeItem('ds3:'+path)}catch(e){}}
-  if(subs[path]&&evt!=='DELETE')subs[path].forEach(cb=>{try{cb(clone(data))}catch(e){console.error(e)}});
-  psubs.forEach(([pre,cb])=>{if(path.startsWith(pre))cb(evt,path,evt==='DELETE'?null:clone(data))});
+  if(!rq.size)rqAt=Date.now();rq.delete(path);rq.set(path,[evt,data]);clearTimeout(rqT);rqT=setTimeout(flushRemote,Date.now()-rqAt>1500?0:350);
 }
+function flushRemote(){const y=scrollY,q=[...rq];rq.clear();
+  for(const [path,[evt,data]] of q){
+    if(subs[path]&&evt!=='DELETE')subs[path].forEach(cb=>{try{cb(clone(data))}catch(e){console.error(e)}});
+    psubs.forEach(([pre,cb])=>{if(path.startsWith(pre))try{cb(evt,path,evt==='DELETE'?null:clone(data))}catch(e){console.error(e)}})}
+  if(Math.abs(scrollY-y)>2)scrollTo(0,y)}
 let channel=null;
 function startRealtime(){
   if(channel)SB.removeChannel(channel);

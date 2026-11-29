@@ -39,7 +39,7 @@ function renderKeys(){const el=$('t-keys');if(!el)return;if(!PV.loaded){el.inner
     <div class="pv-list">${list.map(card).join('')||`<div class="pv-dim pv-empty">${q?'no match':'empty. add your first one'}</div>`}</div>
     ${PV.chg?`<div class="panel"><div class="ph"><span>change passphrase</span></div><div class="pb"><form id="pvChg" class="pv-form"><input class="inp" type="password" id="pvOld" placeholder="current passphrase" ${PVI}><input class="inp" type="password" id="pvNew" placeholder="new passphrase (10+)" ${PVI}><input class="inp" type="password" id="pvNew2" placeholder="new again" ${PVI}><div class="pv-err" id="pvErr"></div><div class="pv-btns"><button class="btn p" type="submit">Change</button><button class="btn" type="button" id="pvChgX">Cancel</button></div></form></div></div>`
       :`<button type="button" class="pv-link" id="pvChgO">change master passphrase</button>`}
-    <p class="pv-dim pv-foot">Locks after 5 min idle or a minute in the background.</p>`;
+    <p class="pv-dim pv-foot">Auto-locks when idle</p>`;
   pvPoke()}
 function pvForm(x){return `<form class="pv-card pv-edit" data-fid="${esc(x.id)}">
   <input class="inp" name="name" placeholder="name (site / app)" value="${esc(x.name)}" ${PVI}>

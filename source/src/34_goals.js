@@ -73,7 +73,7 @@ async function renderGoals(){const el=$('goalPane');if(!el)return;document.query
   h+=st.map(([g,s])=>goalCard(g,s)).join('')||'<div class="nx-card"><div class="nx-t2">Set your first goal</div><div class="nx-s" style="margin-top:6px">Three to five goals for the next 6 to 12 months, each measured from data the app already has. Specific, hard goals with feedback beat vague ones in study after study.</div></div>';
   if(act.length<5)h+=`<button type="button" class="nx-card dash" id="gNew"><span style="font-size:18px;color:#ff2a6d">+</span> New goal <span class="nx-xs" style="font-weight:400">· ${5-act.length} slot${5-act.length===1?'':'s'} left</span></button>`;
   const old=GOALS.goals.filter(g=>g.status==='done'||g.status==='paused');if(old.length)h+=`<div class="nx-sec">Done and paused</div><div class="nx-card nx-rows">${old.map(g=>`<button type="button" class="nx-row" data-gopen="${g.id}"><span>${esc(g.name)}</span><span class="nx-pill">${g.status==='done'?'Done':'Paused'}</span></button>`).join('')}</div>`;
-  h+=`<div class="nx-note">The white tick on each bar is where you'd be today if you hit the target exactly on the deadline. Fewer goals, more progress: the app caps you at five.</div></div>`;
+  h+=`<div class="nx-note">Tick = on pace today · max 5</div></div>`;
   el.innerHTML=h;el.onclick=goalClick}
 function goalCard(g,s){const col=g.color||G_COLS[g.area]||NXC.pink;
   return `<button type="button" class="nx-card" data-gopen="${g.id}" style="padding:15px 16px 14px;border:0;color:inherit;font:inherit;text-align:left;width:100%;cursor:pointer;display:block">
@@ -181,7 +181,7 @@ async function renderTrends(el){const lifts=gLifts().slice(0,2);
   let h=`<div class="nx"><div class="nx-card" style="padding:14px 16px"><div class="nx-split"><span class="nx-t2">${mName} vs ${pName}</span>${areas.length?`<span class="nx-pill ${areas.filter(a=>a[1]).length>=areas.length/2?'nx-ok':'nx-mid2'}">${areas.filter(a=>a[1]).length} of ${areas.length} areas up</span>`:''}</div>
     ${areas.length?`<div style="display:flex;gap:6px;margin-top:12px">${areas.map(([n,u])=>`<div style="flex:1;text-align:center;min-width:0"><div style="height:6px;border-radius:3px;background:${u?NXC.green:NXC.red}"></div><div class="nx-xs" style="margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(n.split(' ')[0])}</div></div>`).join('')}</div>`:'<div class="nx-s" style="margin-top:6px">Trends fill in as you log weight, workouts, sleep and mood.</div>'}</div>`;
   groups.forEach(([n,ts])=>{const t=ts.filter(x=>x.html);if(!t.length)return;h+=`<div class="nx-sec">${n}</div><div class="nx-grid2">${t.map(x=>x.html).join('')}</div>`});
-  h+=`<div class="nx-note">Only numbers that move slowly live here. Daily ticks stay on Today and Week. Weight is a smoothed trend, so one salty dinner doesn't move it.</div></div>`;el.innerHTML=h;el.onclick=null}
+  h+=`<div class="nx-note">Slow-moving numbers only</div></div>`;el.innerHTML=h;el.onclick=null}
 
 /* ---------- monthly review (last Sunday of the month, 19:00) ---------- */
 function lastSunday(dk){const d=new Date(dk+'T12:00');d.setMonth(d.getMonth()+1,0);while(d.getDay()!==0)d.setDate(d.getDate()-1);return ymd(d)}

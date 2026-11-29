@@ -30,13 +30,13 @@ function lkSkin(){const c=LKS.course,R=(LKS.r||[]).slice().sort((a,b)=>a.d<b.d?-
   const f2=R.filter(r=>c&&c.start&&r.d>=c.start).slice(0,14),l2=R.slice(-14);
   const stack=(typeof M!=='undefined'&&M&&M.stack||[]).map(s=>s.name);
   return `<div class="lk-course">${c&&c.n?`<div class="lk-ch"><b>${esc(c.n)}</b><span class="dim">${c.start?`day ${dn} · since ${esc(nice(c.start))}`:'no start date'}${c.end?' · ends '+esc(nice(c.end)):''}</span><button type="button" class="lk-ed" data-lkc="1">Edit</button></div>`
-      :`<div class="lk-ch"><span class="dim">Tie the log to a course (any item from your stack) to see it from day one.</span><button type="button" class="lk-ed" data-lkc="1">Set course</button></div>`}</div>
+      :`<div class="lk-ch"><span class="dim">Link a course to track it</span><button type="button" class="lk-ed" data-lkc="1">Set course</button></div>`}</div>
     <div class="lk-score"><span>Today</span><input type="range" min="1" max="10" step="1" id="lkSkinR" value="${t?t.s:5}" aria-label="Score today, 1 to 10"><b class="num" id="lkSkinV">${t?t.s:'–'}</b></div>
     <input class="inp" id="lkSkinN" placeholder="${esc(LW('lknote','Note'))}" value="${esc(t&&t.note||'')}" maxlength="140">
     ${chart}${f2.length>=5&&l2.length>=5&&R.length>=12?`<div class="dim" style="font-size:12px;margin-top:6px">First two weeks of the course ${avg(f2.map(r=>r.s)).toFixed(1)} → last two weeks ${avg(l2.map(r=>r.s)).toFixed(1)}</div>`:''}
     <datalist id="lkStack">${stack.map(n=>`<option value="${esc(n)}">`).join('')}</datalist>`}
 function renderLooks(){const el=$('lkBody');if(!el)return;if(!looksLoaded){el.innerHTML='<div class="dim" style="padding:20px 0">Loading…</div>';loadLooks().catch(e=>console.warn(e));return}
-  el.innerHTML=`<div class="panel"><div class="ph"><span class="tag">Routine</span><span class="dim">counts toward Streaks</span></div><div class="pb lk-rts">${lkRoutine('am','Morning')}${lkRoutine('pm','Evening')}</div></div>
+  el.innerHTML=`<div class="panel"><div class="ph"><span class="tag">Routine</span></div><div class="pb lk-rts">${lkRoutine('am','Morning')}${lkRoutine('pm','Evening')}</div></div>
     <div class="panel"><div class="ph"><span class="tag">${esc(LW('lklog','Daily log'))}</span></div><div class="pb">${lkSkin()}</div></div>
     <div class="panel"><div class="ph"><span class="tag">Measurements</span></div><div class="pb">${(()=>{const bf=bfEst();return bf!=null?`<div class="pg-bf"><b class="num">${bf}%</b><span>estimated body fat<small>from the waist and neck in Food › Progress</small></span></div>`:''})()}${measPanel('looks')}</div></div>
     <div class="panel"><div class="ph"><span class="tag">Monthly photos</span></div><div class="pb">${photoPanel('looks')}</div></div>`;

@@ -289,7 +289,7 @@ function rlTopList(n){const seen=new Map();WORKOUTS.forEach(w=>(w.ex||[]).forEac
 
 /* overall rank = average of your 5 best-ranked lifts, at most 2 of them isolation lifts (needs at least one ranked lift) */
 function rlOverall(){const L=rlTopList(99),pick=[];let iso=0;for(const x of L){const sk=rlStd(x[0]).k;if(sk==='kmh'||sk==='sec')continue;const c=rlComp(x[0]);if(!c&&iso>=2)continue;if(!c)iso++;pick.push(x);if(pick.length===5)break}return pick.length?pick.reduce((a,x)=>a+x[1],0)/pick.length:null}
-function rlWindow(){const ov=rlOverall();if(ov==null)return `<div class="rlwin empty"><span class="dim">Log a lift like bench, squat or deadlift and your rank shows up here.</span></div>`;
+function rlWindow(){const ov=rlOverall();if(ov==null)return `<div class="rlwin empty"><span class="dim">Log a lift to get ranked</span></div>`;
   const r=rlOf(ov),last=WORKOUTS[0]?rlSession(WORKOUTS[0]):null,top=rlTopList(3);
   return `<button type="button" class="rlwin" data-rl="open" style="--rc:${RL[r.t][1]}">
     <span class="rlwtop">${rlBadge(ov,56)}<span class="rlwho"><small>Overall rank</small><b>${r.name}</b>${r.t<7?`<div class="rpgbar"><i style="width:${r.frac*100}%"></i></div><small class="dim">${Math.round(r.frac*100)}% to ${rlOf(r.i+1).name}</small>`:''}</span></span>
@@ -302,7 +302,7 @@ function rlOpen(){const ov=rlOverall();const r=rlOf(ov||0);const L=rlTopList(40)
     ${S.length?`<div class="rpgsec">Recent sessions</div><div class="rlexl">${S.map(([w,sc])=>`<button type="button" data-rlw="${esc(w.id)}">${rlBadge(sc,24)}<span>${esc(w.name)} <small class="dim">${esc(nice(w.date).toLowerCase())}</small></span><b style="color:${RL[rlOf(sc).t][1]}">${rlOf(sc).name}</b></button>`).join('')}</div>`:''}
     <div class="rpgsec">Ladder</div><div class="rlladder">${RL.map((t,i)=>`<span style="--rc:${t[1]}">${rlBadge(i*3+(i<7?2:0),30)}<small>${t[0]}</small></span>`).join('')}</div>
     ${ascSettings()}
-    <div class="dim" style="font-size:11px;margin-top:8px">Lift ranks use your best set's estimated 1RM against your bodyweight (reps for bodyweight moves). Session rank = working sets, records, volume vs your last 10 sessions and set strength.</div>
+    <div class="dim" style="font-size:11px;margin-top:8px">e1RM vs bodyweight</div>
   </div>`);
   ascBind();
   $('sheetBody').onclick=e=>{const x=e.target.closest('[data-rlex]');if(x){closeSheet();openExercise(x.dataset.rlex);return}const w=e.target.closest('[data-rlw]');if(w){const o=WORKOUTS.find(z=>z.id===w.dataset.rlw);closeSheet();if(o)showSummary(o)}}}
