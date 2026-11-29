@@ -14,11 +14,22 @@ watchPrefix('mood/d-',(evt,path,data)=>{if(path==='mood/d-'+DAYK&&data){MOODD={i
 function moodSave(){save('mood/d-'+DAYK,MOODD);if(typeof pushSync==='function')setTimeout(()=>pushSync().catch(e=>nxErr(e,'notifications')),800);if(typeof schedWidget==='function')schedWidget()}
 
 /* one mood + energy per day, set in the journal; mood/d-<day> mirrors it so insights, the dashboard and widgets keep reading one place */
-function renderTodayMood(){const el=$('todayMood');if(el)el.innerHTML=''}
+/* Today card: the same day mood + energy as the journal, written into today's journal entry */
+function renderTodayMood(){const el=$('todayMood');if(!el)return;const c=MOODD.in[0]||null,m=moodV(c),en=eV(c);
+  const row=(l,v,id,clr,first)=>`<div class="nx-split jml"${first?'':' style="margin-top:14px"'}><span>${l}</span>${v!=null?`<button type="button" class="mood10x" ${clr}="1" aria-label="Clear ${l.toLowerCase()}">✕</button>`:''}</div><div class="mood10"><b class="num${v!=null?'':' off'}" id="${id}V">${v!=null?(+v).toFixed(1):'–'}<small>/10</small></b><input type="range" min="1" max="10" step="0.1" value="${v!=null?v:5.5}" id="${id}" aria-label="${l}, 1 to 10"></div>`;
+  el.innerHTML=`<div class="nx nx-today" style="padding:0"><div class="nx-card"><div class="jmood">${row('Mood',m,'tMoodR','data-tmclr',1)+row('Energy',en,'tEnR','data-teclr',0)}</div></div></div>`}
+async function todayMoodSet(k,v){
+  if(typeof JE!=='undefined'&&JE&&JE.date===DAYK){JE[k]=v;jMoodSave();flushJ();return}
+  const e=(await load(jpath(DAYK)))||{date:DAYK,text:'',mood:moodV(MOODD.in[0]||null),energy:eV(MOODD.in[0]||null),tags:[],ink:{h:PAGE_H,strokes:[]}};
+  e[k]=v;e.updatedAt=new Date().toISOString();save(jpath(DAYK),e);moodFromJournal(e)}
+document.addEventListener('input',e=>{if(!e.target.matches('#tMoodR,#tEnR'))return;const b=$(e.target.id+'V');if(b){b.classList.remove('off');b.innerHTML=(+e.target.value).toFixed(1)+'<small>/10</small>'}});
+document.addEventListener('change',e=>{if(!e.target.matches('#tMoodR,#tEnR'))return;todayMoodSet(e.target.id==='tMoodR'?'mood':'energy',Math.round(+e.target.value*10)/10).then(renderTodayMood).catch(er=>nxErr(er,'mood'))});
+document.addEventListener('click',e=>{const x=e.target.closest('#todayMood [data-tmclr],#todayMood [data-teclr]');if(!x)return;
+  todayMoodSet(x.hasAttribute('data-tmclr')?'mood':'energy',null).then(renderTodayMood).catch(er=>nxErr(er,'mood'))});
 function moodFromJournal(e){if(!e||!e.date)return;const has=e.mood!=null||e.energy!=null;
   const d={in:has?[{at:e.updatedAt||new Date().toISOString(),m:e.mood!=null?+e.mood:null,s:10,e:e.energy!=null?+e.energy:null,es:10}]:[],src:'j'};
   if(has)save('mood/d-'+e.date,d);else removeDoc('mood/d-'+e.date);
-  if(e.date===DAYK){MOODD=d;if(typeof dashSoon==='function')dashSoon();if(typeof schedWidget==='function')schedWidget()}moodInsightsDirty=true}
+  if(e.date===DAYK){MOODD=d;renderTodayMood();if(typeof dashSoon==='function')dashSoon();if(typeof schedWidget==='function')schedWidget()}moodInsightsDirty=true}
 const eV=x=>x&&x.e!=null?(x.es===10?+x.e:x.e*2):null;
 
 /* ---------------- insights ---------------- */
