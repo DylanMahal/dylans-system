@@ -72,8 +72,6 @@ function pvForm(x){return `<form class="pv-card pv-edit" data-fid="${esc(x.id)}"
   <input class="inp" name="name" placeholder="name (site / app)" value="${esc(x.name)}" ${PVI}>
   <input class="inp" name="user" placeholder="username / email" value="${esc(x.user)}" ${PVI}>
   <div class="pv-gen"><input class="inp pv-mono" name="pw" placeholder="password" value="${esc(x.pw)}" ${PVI}><button type="button" class="btn sm" data-gen="1">generate</button></div>
-  <input class="inp" name="url" placeholder="url (optional)" value="${esc(x.url)}" ${PVI}>
-  <textarea class="inp" name="note" rows="2" placeholder="note (optional)" ${PVI}>${esc(x.note)}</textarea>
   <div class="pv-btns"><button class="btn p" type="submit">Save</button><button class="btn" type="button" data-x="1">Cancel</button>${x.id!=='new'?`<button class="btn d" type="button" data-del="${esc(x.id)}">Delete</button>`:''}</div></form>`}
 function pvBind(){if(PV.bound)return;PV.bound=true;const el=$('t-keys');
   el.addEventListener('submit',async e=>{e.preventDefault();const f=e.target;
