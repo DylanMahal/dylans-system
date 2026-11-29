@@ -26,8 +26,6 @@ function renderTodayMood(){const el=$('todayMood');if(!el)return;
     <div class="nx-split nx-xs" style="padding:0 6px"><span>Awful</span><span>Great</span></div>
     <div class="nx-split" style="margin:16px 0 8px"><span class="nx-s" style="color:#d1d1d6;font-weight:600">Energy</span><span class="nx-xs">1 to 10</span></div>
     ${nxSlide(eV(x),'data-energyr')}
-    <div class="nx-chips" style="margin-top:12px">${MOOD_TAGS.map(t=>`<button type="button" class="nx-ch" data-mtag="${t}" aria-pressed="${(x.tags||[]).includes(t)}">${t[0].toUpperCase()+t.slice(1)}</button>`).join('')}</div>
-    <div class="nx-xs" style="margin-top:12px">Tags are optional. Two taps is enough.${last&&last!==c?` Last check-in ${nxClock(last.at)} · mood ${moodV(last).toFixed(1)}${last.e?' · energy '+eV(last).toFixed(1):''}`:''}</div>
   </div></div>`}
 function moodEntry(){const s=moodSlot()||'mid';let c=MOODD.in.find(x=>moodSlotOf(x.at)===s);if(!c){c={at:new Date().toISOString(),m:null,e:null,tags:[]};MOODD.in.push(c)}return c}
 document.addEventListener('click',e=>{const host=e.target.closest('#todayMood');if(!host)return;
