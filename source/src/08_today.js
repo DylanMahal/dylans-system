@@ -40,10 +40,17 @@ let _stM=null,_stS=null;
 function stackOff(i){if(typeof M==='undefined'||!M.stack)return false;if(_stM!==M){_stM=M;_stS=new Map(M.stack.map(s=>[norm(s.name),s.status]))}const s=_stS.get(norm(i.item));return !!s&&s!=='active'}
 function countedItems(){const seen=new Set();return visibleItems().filter(i=>{if(noPct(i)||stackOff(i))return false;if(!isLinked(i))return true;const k=lnId(i);if(seen.has(k))return false;seen.add(k);return true})}
 function nowM(){let m=mins(new Date());if(m<300)m+=1440;return m}
+const ITD=new Map();
+function doseOf(i){return i.dose&&i.dose!=='—'?i.dose:''}
 function itemRow(i){
-  const ds=[i.dose&&i.dose!=='—'?i.dose:null,i.route&&i.route!=='—'?i.route:null].filter(Boolean).join(' · ');
-  const sch=i.sched&&!/^(Daily|—|None)$/.test(i.sched)?i.sched:'';
-  return `<div class="it" role="checkbox" tabindex="0" aria-checked="false" data-k="${esc(i.tk)}" data-t="${i.t??''}" data-cmp="${i.cmp?1:0}"><span class="box"></span><span class="t num">${esc(i.time||'')}</span><span><span class="nm">${esc(dn(i.item))}</span>${i.edited?'<span class="delta">Δ</span>':''}${ds?`<span class="dd">${esc(ds)}</span>`:''}${sch?`<span class="dd">· ${esc(sch)}</span>`:''}${i.caution?'<span class="warnflag" title="Has a caution">⚠︎</span>':''}${i.notes?`<span class="nt">${esc(i.notes)}</span>`:''}${i.caution?`<span class="ca">${esc(i.caution)}</span>`:''}</span><span class="row" style="gap:6px;justify-content:flex-end"><button class="ed" type="button" data-edit="${esc(i.key)}">✎</button><span class="ty${i.cmp?' c':''}">${esc(i.type||'')}</span></span></div>`;
+  ITD.set(i.tk,{...i,kind:'p'});const ds=doseOf(i);
+  return `<div class="it" role="checkbox" tabindex="0" aria-checked="false" data-k="${esc(i.tk)}" data-t="${i.t??''}" data-cmp="${i.cmp?1:0}"><span class="box"></span><span class="t num">${esc(i.time||'')}</span><span><span class="nm">${esc(dn(i.item))}</span>${ds?`<span class="dd">${esc(ds)}</span>`:''}</span><span class="row" style="gap:6px;justify-content:flex-end"><button class="ed" type="button" data-edit="${esc(i.key)}">✎</button></span></div>`;
+}
+function itemSheet(k){const i=ITD.get(k);if(!i)return;const on=!!DAY.ticks[k];
+  const f=(l,v)=>v&&v!=='—'?`<div class="itd-r"><span class="dim">${l}</span><span>${esc(v)}</span></div>`:'';
+  openSheet(dn(i.item),`<div class="itd">${f('time',i.kind==='p'?i.time:i.day)}${f('dose',i.dose)}${f('route',i.route)}${f('schedule',i.sched)}${f('type',i.type)}${i.notes?`<p class="itd-n">${esc(i.notes)}</p>`:''}${i.caution?`<p class="itd-c">⚠︎ ${esc(i.caution)}</p>`:''}<div class="row" style="gap:8px;margin-top:14px"><button class="btn itd-done${on?' on':''}" type="button">${on?'done ✓ · undo':'mark done'}</button><button class="btn itd-ed" type="button">✎ edit</button></div></div>`);
+  $('sheetBody').onclick=e=>{if(e.target.closest('.itd-done')){const el=document.querySelector(`#v-today .it[data-k="${CSS.escape(k)}"]`);if(el)toggle(el);closeSheet();return}
+    if(e.target.closest('.itd-ed')){closeSheet();if(i.kind==='p'){const it=M.plans[planKind].flatMap(b=>b.items).find(x=>x.key===i.key);if(it)editPlanItem(planKind,it)}else{const r=(M.extra[planKind][i.sec]||[]).find(x=>x.key===i.key);if(r)editExtra(planKind,r)}}};
 }
 function renderToday(){if(typeof renderTodayTasks==='function')renderTodayTasks();if(typeof renderTodayWkRev==='function')renderTodayWkRev().catch(e=>console.warn(e));if(typeof renderDopa==='function')renderDopa().catch(e=>nxErr(e,'rules box'));if(typeof renderTodayCal==='function')renderTodayCal();
   const blocks=M.plans[planKind];
@@ -58,7 +65,7 @@ function renderToday(){if(typeof renderTodayTasks==='function')renderTodayTasks(
   $('blocks').innerHTML=blocks.map(b=>{const its=b.items.filter(onToday).map(eff);
     return `<div class="blk${open.has(String(b.bi))?' open':''}" id="blk-${b.bi}" data-b="${b.bi}"><button class="bh" type="button" aria-expanded="${open.has(String(b.bi))}"><span class="ar">▸</span><span class="tm num">${fmtM(b.s)}–${fmtM(b.e)}</span><span class="ti">${esc(b.title.replace(/\s*\([^)]*\)\s*$/,''))}</span><span class="ct num"></span><span class="mini"><span></span></span></button><div class="items">${its.map(itemRow).join('')}<button class="addrow" type="button" data-addblock="${b.row}">+ Add item to ${esc(b.short.toLowerCase())}</button></div></div>`}).join('');
   const ex=M.extra[planKind];const showK=Object.keys(ex).filter(k=>/^AS NEEDED/.test(k));
-  $('todayExtra').innerHTML=showK.map(k=>`<div class="blk" data-x="1"><button class="bh" type="button" aria-expanded="false"><span class="ar">▸</span><span class="tm">${/WEEKLY/.test(k)?'weekly':'any time'}</span><span class="ti">Situational</span><span class="ct">${ex[k].length} items</span><span></span></button><div class="items">${ex[k].map(r=>`<div class="it" role="checkbox" tabindex="0" aria-checked="false" data-k="${esc(r.tk)}" data-cmp="${CMP.has(r.type)?1:0}"><span class="box"></span><span class="t">${esc(r.day||'—')}</span><span><span class="nm">${esc(dn(r.item))}</span>${r.edited?'<span class="delta">Δ</span>':''}<span class="dd">${esc([r.dose,r.route,r.sched].filter(x=>x&&x!=='—').join(' · '))}</span>${r.caution?'<span class="warnflag">⚠︎</span>':''}${r.notes?`<span class="nt">${esc(r.notes)}</span>`:''}${r.caution?`<span class="ca">${esc(r.caution)}</span>`:''}</span><span class="row" style="gap:6px;justify-content:flex-end"><button class="ed" type="button" data-editx="${esc(r.key)}" data-sec="${esc(k)}">✎</button><span class="ty c">${esc(r.type||'')}</span></span></div>`).join('')}<button class="addrow" type="button" data-addsec="${esc(k)}">+ Add</button></div></div>`).join('');
+  $('todayExtra').innerHTML=showK.map(k=>`<div class="blk" data-x="1"><button class="bh" type="button" aria-expanded="false"><span class="ar">▸</span><span class="tm">${/WEEKLY/.test(k)?'weekly':'any time'}</span><span class="ti">Situational</span><span class="ct">${ex[k].length} items</span><span></span></button><div class="items">${ex[k].map(r=>`<div class="it" role="checkbox" tabindex="0" aria-checked="false" data-k="${esc(r.tk)}" data-cmp="${CMP.has(r.type)?1:0}"><span class="box"></span><span class="t">${esc(r.day||'—')}</span><span><span class="nm">${esc(dn(r.item))}</span>${(ITD.set(r.tk,{...r,kind:'x',sec:k}),doseOf(r))?`<span class="dd">${esc(doseOf(r))}</span>`:''}</span><span class="row" style="gap:6px;justify-content:flex-end"><button class="ed" type="button" data-editx="${esc(r.key)}" data-sec="${esc(k)}">✎</button><span class="ty c">${esc(r.type||'')}</span></span></div>`).join('')}<button class="addrow" type="button" data-addsec="${esc(k)}">+ Add</button></div></div>`).join('');
   applyTicks();applyFilter();tickNow(true);
 }
 function applyTicks(){document.querySelectorAll('#v-today .it').forEach(el=>el.setAttribute('aria-checked',!!DAY.ticks[el.dataset.k]));updateCounts()}
@@ -89,7 +96,7 @@ $('v-today').addEventListener('click',e=>{
   const ab=e.target.closest('[data-addblock]');if(ab){addPlanItem(planKind,+ab.dataset.addblock);return}
   const as=e.target.closest('[data-addsec]');if(as){addExtra(planKind,as.dataset.addsec);return}
   const g=e.target.closest('[data-go]');if(g){go(g.dataset.go);return}
-  const it=e.target.closest('.it');if(it){toggle(it);return}
+  const it=e.target.closest('.it');if(it){if(e.target.closest('.box'))toggle(it);else itemSheet(it.dataset.k);return}
   const bh=e.target.closest('.bh');if(bh){const b=bh.parentElement;const o=!b.classList.contains('open');b.classList.toggle('open',o);bh.setAttribute('aria-expanded',o);return}
   const sb=e.target.closest('#strip button');if(sb)openBlock(+sb.dataset.b,true);
 });
@@ -98,7 +105,7 @@ function openBlock(bi,scroll){const el=$('blk-'+bi);if(!el)return;el.classList.a
 $('filtSeg').onclick=e=>{const b=e.target.closest('button');if(!b)return;filt=b.dataset.f;$('filtSeg').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));applyFilter()};
 function applyFilter(){document.querySelectorAll('#v-today .it').forEach(el=>{const c=el.dataset.cmp==='1';el.classList.toggle('flt',filt==='cmp'&&!c||filt==='rtn'&&c)})}
 function tog(id,cls,key){$(id).onclick=function(){const on=this.getAttribute('aria-pressed')!=='true';this.setAttribute('aria-pressed',on);$('v-today').classList.toggle(cls,on);LS.set(key,on)};if(LS.get(key)){$(id).setAttribute('aria-pressed',true);$('v-today').classList.add(cls)}}
-tog('hideDone','hidedone','hideDone');document.body.classList.add('showinfo');
+tog('hideDone','hidedone','hideDone');
 $('pWd').onclick=()=>{planKind='weekday';planForced=true;firstNow=true;renderToday();glitchAll()};
 $('pWe').onclick=()=>{planKind='weekend';planForced=true;firstNow=true;renderToday();glitchAll()};
 let resetArm=0;$('resetDay').onclick=function(){if(Date.now()-resetArm<2500){DAY.ticks={};applyTicks();persistDay();this.textContent='reset';glitchAll();resetArm=0}else{resetArm=Date.now();this.textContent='tap again';setTimeout(()=>{this.textContent='reset'},2500)}};

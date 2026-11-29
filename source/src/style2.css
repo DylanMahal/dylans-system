@@ -2937,3 +2937,9 @@ html.inkfull-on .inkfull{z-index:2147483000;background:#0a0a0a!important;backdro
 .jmood:has(.mood10){max-width:none}
 
 #mediaCards{grid-template-columns:repeat(5,1fr)}@media (max-width:600px){#mediaCards{grid-template-columns:repeat(2,1fr)}#mediaCards button:last-child:nth-child(odd){grid-column:1/-1}}
+.it .box::before{content:"";position:absolute;inset:-12px -10px}
+.it .dd{color:var(--dim);font-size:12px;margin-left:8px}
+.itd-r{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid rgba(255,255,255,.06);font-size:14px}
+.itd-n{color:var(--dim);font-size:13px;line-height:1.55;margin:12px 0 0}
+.itd-c{color:var(--warn);font-size:13px;line-height:1.55;margin:10px 0 0;padding:8px 10px;border-radius:8px;background:rgba(255,176,0,.08)}
+.itd-done.on{border-color:var(--pink);color:var(--pink)}
