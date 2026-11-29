@@ -31,7 +31,14 @@ function noPct(i){return !!NOPCT.m[pctId(i)]}
 function pctW(i){const w=NOPCT.w&&NOPCT.w[pctId(i)];return w>0?+w:10}
 function setPctW(i,w){const key=typeof i==='string'?i:pctId(i);w=Math.round(+w);NOPCT.w=NOPCT.w||{};if(w>=1&&w<=100&&w!==10)NOPCT.w[key]=w;else delete NOPCT.w[key];save('today/nopct',NOPCT,true);if($('pct'))updateCounts()}
 function pctOf(vis){const W=vis.reduce((a,i)=>a+pctW(i),0),D=vis.filter(i=>DAY.ticks[i.tk]).reduce((a,i)=>a+pctW(i),0);return {W,D,p:W?Math.round(D/W*100):0}}
-function countedItems(){return visibleItems().filter(i=>!noPct(i))}
+/* paired items: the same task at two times. Ticking one ticks both, and the pair counts once */
+function lnId(i){return String(i.item||'').toLowerCase().replace(/\(.*?\)/g,'').replace(/\s+/g,' ').trim()}
+function isLinked(i){return !!(NOPCT.ln&&NOPCT.ln[lnId(i)])}
+function setLinked(i,on){NOPCT.ln=NOPCT.ln||{};if(on)NOPCT.ln[lnId(i)]=1;else delete NOPCT.ln[lnId(i)];save('today/nopct',NOPCT,true);if($('pct'))updateCounts()}
+/* anything the stack marks as paused or not in plan stays on the list but is left out of the % */
+let _stM=null,_stS=null;
+function stackOff(i){if(typeof M==='undefined'||!M.stack)return false;if(_stM!==M){_stM=M;_stS=new Map(M.stack.map(s=>[norm(s.name),s.status]))}const s=_stS.get(norm(i.item));return !!s&&s!=='active'}
+function countedItems(){const seen=new Set();return visibleItems().filter(i=>{if(noPct(i)||stackOff(i))return false;if(!isLinked(i))return true;const k=lnId(i);if(seen.has(k))return false;seen.add(k);return true})}
 function nowM(){let m=mins(new Date());if(m<300)m+=1440;return m}
 function itemRow(i){
   const ds=[i.dose&&i.dose!=='—'?i.dose:null,i.route&&i.route!=='—'?i.route:null].filter(Boolean).join(' · ');
@@ -66,7 +73,8 @@ function updateCounts(){
   if(typeof dashSoon==='function')dashSoon();return {done,total,p,nd,n};
 }
 function persistDay(){const {done,total,nd,n}=updateCounts();const names=visibleItems().filter(i=>DAY.ticks[i.tk]).map(i=>i.item);DAY={...DAY,done,total,nd,n,names,plan:planKind,dow:DOWN};save('days/d-'+DAYK,DAY);schedWidget()}
-function setTick(k,on){if(on)DAY.ticks[k]=1;else delete DAY.ticks[k];document.querySelectorAll(`#v-today .it[data-k="${CSS.escape(k)}"]`).forEach(el=>el.setAttribute('aria-checked',on));persistDay();if(typeof medsOnTick==='function')medsOnTick(k,on)}
+function setTick(k,on){let ks=[k];const it=visibleItems().find(i=>i.tk===k);if(it&&isLinked(it))ks=visibleItems().filter(i=>lnId(i)===lnId(it)).map(i=>i.tk);
+  ks.forEach(k=>{if(on)DAY.ticks[k]=1;else delete DAY.ticks[k];document.querySelectorAll(`#v-today .it[data-k="${CSS.escape(k)}"]`).forEach(el=>el.setAttribute('aria-checked',on))});persistDay();if(typeof medsOnTick==='function')ks.forEach(k=>medsOnTick(k,on))}
 function autoTick(re,ty){const c=visibleItems().filter(i=>re.test(i.item));const it=(ty&&c.find(i=>ty.test(i.type||'')))||c.find(i=>!/^\w+\s+(carbs?|meal|snack|food|drink|shake|bag|kit)/i.test(i.item))||c[0];if(it&&!DAY.ticks[it.tk])setTick(it.tk,true)}
 function toggle(el){
   const k=el.dataset.k;const on=!DAY.ticks[k];setTick(k,on);
