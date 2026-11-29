@@ -101,6 +101,7 @@ async def run(base):
             return await r.abort()  # nothing else leaves the machine
         await ctx.route('**/*', route)
         await ctx.add_init_script(f"localStorage.setItem('ds-auth',{json.dumps(json.dumps(SESS))});")
+        await ctx.add_init_script("(()=>{const d=new Date(Date.now()-5*3600e3),p=n=>String(n).padStart(2,'0');localStorage.setItem('ds3:wotd',d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate()))})()")  # word-of-the-day already seen
         pg = await ctx.new_page(); errs = []
         pg.on('pageerror', lambda e: errs.append('page error: ' + str(e)[:300]))
         pg.on('console', lambda m: errs.append('console: ' + m.text[:300]) if m.type == 'error' and not any(
