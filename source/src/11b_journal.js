@@ -15,8 +15,10 @@ async function loadJournal(){
 watchPrefix('journal/e-',(evt,path,data)=>{const d=path.slice(10);JLIST=JLIST.filter(x=>x.date!==d);if(evt!=='DELETE'&&data)JLIST.push(data);JLIST.sort((a,b)=>a.date<b.date?1:-1);
   if(cur==='journal'){renderJList();if(d===JDATE&&data&&!jDirty){JE=data;renderJEditor(true)}}});
 let jDirty=false;
-async function openEntry(d){JDATE=d;const e=await load(jpath(d));JE=e||{date:d,text:'',mood:null,tags:[],ink:{h:PAGE_H,strokes:[]}};if(!JE.ink)JE.ink={h:PAGE_H,strokes:[]};if(typeof JL!=='undefined')JL.reset();renderJList();renderJEditor()}
-const jEmpty=e=>!String(e.text||'').trim()&&e.mood==null&&!(e.tags||[]).length&&!((e.ink&&e.ink.strokes)||[]).some(k=>k&&(k.tool||k.t)!=='eraser'&&(k.pts||k.p||k.points||[1]).length);
+async function openEntry(d){JDATE=d;const [e,md]=await Promise.all([load(jpath(d)),load('mood/d-'+d).catch(()=>null)]);JE=e||{date:d,text:'',mood:null,tags:[],ink:{h:PAGE_H,strokes:[]}};
+  const xs=((md&&md.in)||[]);if(JE.mood==null&&typeof moodV==='function'){const m=xs.map(moodV).filter(v=>v!=null);if(m.length)JE.mood=r10(m.reduce((a,v)=>a+v,0)/m.length)}
+  if(JE.energy==null&&typeof eV==='function'){const n=xs.map(eV).filter(v=>v!=null);if(n.length)JE.energy=r10(n.reduce((a,v)=>a+v,0)/n.length)}if(!JE.ink)JE.ink={h:PAGE_H,strokes:[]};if(typeof JL!=='undefined')JL.reset();renderJList();renderJEditor()}
+const jEmpty=e=>!String(e.text||'').trim()&&e.mood==null&&e.energy==null&&!(e.tags||[]).length&&!((e.ink&&e.ink.strokes)||[]).some(k=>k&&(k.tool||k.t)!=='eraser'&&(k.pts||k.p||k.points||[1]).length);
 function saveJ(){jDirty=true;clearTimeout(jSaveT);$('jSaved').textContent='…';jSaveT=setTimeout(()=>{JE.updatedAt=new Date().toISOString();const empty=jEmpty(JE);
   if(empty)removeDoc(jpath(JE.date));else save(jpath(JE.date),JE,true);
   JLIST=JLIST.filter(x=>x.date!==JE.date);if(!empty)JLIST.push(clone(JE));JLIST.sort((a,b)=>a.date<b.date?1:-1);renderJList();$('jSaved').textContent='saved';jDirty=false;if(!empty&&JE.date===DAYK&&String(JE.text||'').trim().length>20&&typeof autoTick==='function')autoTick(/^journal$/i)},700)}
@@ -34,7 +36,7 @@ $('jList').onclick=e=>{const b=e.target.closest('[data-jd]');if(b){flushJ();open
 function flushJ(){if(jSaveT){clearTimeout(jSaveT);jSaveT=null;JE.updatedAt=new Date().toISOString();save(jpath(JE.date),JE,true);jDirty=false}}
 function renderJEditor(keepScroll){
   $('jDate').textContent=new Date(JDATE+'T12:00').toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'});
-  $('jMood').innerHTML=`<div class="mood10"><b class="num" id="jMoodVal">${JE.mood!=null?(+JE.mood).toFixed(1):'–'}<small>/10</small></b><input type="range" min="1" max="10" step="0.1" value="${JE.mood!=null?JE.mood:5}" id="jMoodR" aria-label="Mood, 0 to 10">${JE.mood!=null?'<button type="button" class="mood10x" data-mclr="1" aria-label="Clear mood">✕</button>':''}</div>`;
+  $('jMood').innerHTML=`<div class="nx-split jml"><span>Mood</span><span class="nx-xs">one score for the day</span></div><div class="mood10"><b class="num" id="jMoodVal">${JE.mood!=null?(+JE.mood).toFixed(1):'–'}<small>/10</small></b><input type="range" min="1" max="10" step="0.1" value="${JE.mood!=null?JE.mood:5}" id="jMoodR" aria-label="Mood, 0 to 10">${JE.mood!=null?'<button type="button" class="mood10x" data-mclr="1" aria-label="Clear mood">✕</button>':''}</div><div class="nx-split jml" style="margin-top:10px"><span>Energy</span>${JE.energy!=null?'<button type="button" class="mood10x" data-eclr="1" aria-label="Clear energy">✕</button>':''}</div>${nxSlide(JE.energy,'data-jen')}`;
   $('jTags').innerHTML=(JE.tags||[]).map((t,i)=>`<span class="jtag">#${esc(t)}<button type="button" data-rmtag="${i}" aria-label="Remove tag">✕</button></span>`).join('')+`<input class="jtagin" id="jTagIn" placeholder="+ tag" aria-label="Add tag">`;
   $('jText').value=JE.text||'';autoGrow();
   $('jWords').textContent=((JE.text||'').trim().match(/\S+/g)||[]).length+' words';
@@ -44,9 +46,10 @@ function renderJEditor(keepScroll){
 $('jPrev').onclick=()=>{flushJ();openEntry(addDays(JDATE,-1))};
 $('jNext').onclick=()=>{flushJ();openEntry(addDays(JDATE,1))};
 $('jToday').onclick=()=>{flushJ();openEntry(DAYK)};
-$('jMood').onclick=e=>{if(e.target.closest('[data-mclr]')){JE.mood=null;saveJ();renderJEditor()}};
-$('jMood').oninput=e=>{if(e.target.id==='jMoodR')$('jMoodVal').innerHTML=(+e.target.value).toFixed(1)+'<small>/10</small>'};
-$('jMood').onchange=e=>{if(e.target.id!=='jMoodR')return;const had=JE.mood!=null;JE.mood=Math.round(+e.target.value*10)/10;saveJ();if(!had)renderJEditor()};
+const jMoodSave=()=>{JE.updatedAt=new Date().toISOString();saveJ();if(typeof moodFromJournal==='function')moodFromJournal(JE)};
+$('jMood').onclick=e=>{if(e.target.closest('[data-mclr]')){JE.mood=null;jMoodSave();renderJEditor()}if(e.target.closest('[data-eclr]')){JE.energy=null;jMoodSave();renderJEditor()}};
+$('jMood').oninput=e=>{if(e.target.matches('[data-jen]')){const b=e.target.parentNode.querySelector('b');if(b)b.textContent=(+e.target.value).toFixed(1)}if(e.target.id==='jMoodR')$('jMoodVal').innerHTML=(+e.target.value).toFixed(1)+'<small>/10</small>'};
+$('jMood').onchange=e=>{if(e.target.matches('[data-jen]')){const had=JE.energy!=null;JE.energy=r10(e.target.value);jMoodSave();if(!had)renderJEditor();return}if(e.target.id!=='jMoodR')return;const had=JE.mood!=null;JE.mood=Math.round(+e.target.value*10)/10;jMoodSave();if(!had)renderJEditor()};
 $('jTags').onclick=e=>{const b=e.target.closest('[data-rmtag]');if(b){JE.tags.splice(+b.dataset.rmtag,1);saveJ();renderJEditor()}};
 $('jTags').onkeydown=e=>{if(e.target.id!=='jTagIn')return;if(e.key==='Enter'||e.key===','){e.preventDefault();const v=e.target.value.trim().replace(/^#/,'');if(v){JE.tags=[...(JE.tags||[]),v];saveJ();renderJEditor();$('jTagIn').focus()}}};
 function autoGrow(){const t=$('jText');t.style.height='auto';t.style.height=Math.max(260,t.scrollHeight)+'px'}
@@ -54,7 +57,7 @@ $('jText').oninput=()=>{JE.text=$('jText').value;autoGrow();$('jWords').textCont
 $('jPrompts').innerHTML=jpBtn('recap','Day recap','pr')+jpBtn('ask','Prompt')+PROMPTS.map(([k,l])=>jpBtn(k,l)).join('');
 $('jDel').onclick=function(){if(!this.dataset.arm){this.dataset.arm=1;this.classList.add('arm');this.insertAdjacentHTML('beforeend','<span>Delete?</span>');clearTimeout(this._t);this._t=setTimeout(()=>{delete this.dataset.arm;this.classList.remove('arm');const x=this.querySelector('span');x&&x.remove()},3000);return}
   clearTimeout(this._t);clearTimeout(jSaveT);delete this.dataset.arm;this.classList.remove('arm');const x=this.querySelector('span');x&&x.remove();
-  const d=JDATE;removeDoc(jpath(d));JLIST=JLIST.filter(e=>e.date!==d);JE={date:d,text:'',mood:null,tags:[],ink:{h:PAGE_H,strokes:[]}};if(typeof JL!=='undefined')JL.reset();renderJList();renderJEditor();$('jSaved').textContent='deleted'};
+  const d=JDATE;removeDoc(jpath(d));if(typeof moodFromJournal==='function')moodFromJournal({date:d});JLIST=JLIST.filter(e=>e.date!==d);JE={date:d,text:'',mood:null,tags:[],ink:{h:PAGE_H,strokes:[]}};if(typeof JL!=='undefined')JL.reset();renderJList();renderJEditor();$('jSaved').textContent='deleted'};
 $('jPrompts').onclick=e=>{const b=e.target.closest('[data-pr]');if(!b)return;if(b.dataset.pr==='recap'){jInsertRecap(b);return}if(b.dataset.pr==='ask'){jPrompt().then(q=>{JE.text=(JE.text?JE.text.replace(/\s*$/,'')+'\n\n':'')+q+'\n';renderJEditor();const t=$('jText');t.focus();t.setSelectionRange(t.value.length,t.value.length);saveJ()}).catch(er=>nxErr(er,'prompt'));return}const p=PROMPTS.find(x=>x[0]===b.dataset.pr)[2];JE.text=(JE.text?JE.text.replace(/\s*$/,'')+'\n\n':'')+p;renderJEditor();const t=$('jText');t.focus();t.setSelectionRange(t.value.length,t.value.length);saveJ()};
 
 /* --- handwriting: drawn straight over the typed page (shared layer in 11a) --- */

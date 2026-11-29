@@ -14,7 +14,7 @@ async function renderDash(){const el=$('todayDash');if(!el||typeof booted==='und
     T.push({k:'sleep',l:'Sleep',v:n&&n.asleep?(q!=null?q+'':Math.floor(n.asleep/60)+'h'+pad(n.asleep%60)):'–',s:n&&n.asleep?Math.floor(n.asleep/60)+'h '+pad(n.asleep%60)+'m asleep':'',t:q!=null?dashTone(q,80,65,1):n&&n.asleep?dashTone(n.asleep,420,360,1):'r',go:'sleep'})}catch(e){nxErr(e,'dash sleep')}
   /* mood */
   try{const xs=(typeof MOODD!=='undefined'?MOODD.in:[]).filter(x=>x.m!=null);const m=xs.length?avg(xs.map(moodV)):null;
-    T.push({k:'mood',l:'Mood',v:m!=null?m.toFixed(1):'–',s:m!=null?xs.length+' check-in'+(xs.length>1?'s':''):'',t:dashTone(m,7,5,1),go:'journal/mood'})}catch(e){nxErr(e,'dash mood')}
+    T.push({k:'mood',l:'Mood',v:m!=null?m.toFixed(1):'–',s:'',t:dashTone(m,7,5,1),go:'journal/mood'})}catch(e){nxErr(e,'dash mood')}
   /* food: calories left and protein */
   try{if(typeof foodLoaded!=='undefined'&&!foodLoaded){if(!FPROF){const p=await dashOnce('fp',6e5,()=>load('food/profile'));if(p&&!FPROF)FPROF=p}if(!FDAYS[DAYK]){const d=await dashOnce('fd'+DAYK,6e4,()=>load('food/d-'+DAYK));if(d&&!FDAYS[DAYK])FDAYS[DAYK]={m:{b:[],l:[],d:[],s:[]},ex:[],w:0,note:'',...d}}}
     if(FPROF){const s=fSum(dayItems(DAYK)),B=fBudget()+(FPROF.noEx?0:exKcal(DAYK)),Tg=fTargets(),left=Math.round(B-s.kcal);const pp=Tg.p?s.p/Tg.p:0;

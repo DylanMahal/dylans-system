@@ -13,35 +13,13 @@ async function moodLoad(){MOODD={in:[],...((await load('mood/d-'+DAYK))||{})};re
 watchPrefix('mood/d-',(evt,path,data)=>{if(path==='mood/d-'+DAYK&&data){MOODD={in:[],...data};renderTodayMood()}if(cur==='journal'&&JTAB==='mood')moodInsightsDirty=true});
 function moodSave(){save('mood/d-'+DAYK,MOODD);if(typeof pushSync==='function')setTimeout(()=>pushSync().catch(e=>nxErr(e,'notifications')),800);if(typeof schedWidget==='function')schedWidget()}
 
-function renderTodayMood(){const el=$('todayMood');if(!el)return;
-  const s=moodSlot(),c=moodCur(),last=MOODD.in[MOODD.in.length-1];
-  if(!s&&!last){el.innerHTML='';return}
-  const full=moodOpen||(s&&(!c||c.e==null));
-  if(!full){const x=c||last;el.innerHTML=`<div class="nx nx-today" style="padding:0"><button type="button" class="nx-card nx-row" id="moodReopen" style="padding:12px 16px;display:flex;align-items:center;gap:12px;border:0">
-    <span style="flex:none">${nxFaceSvg(mood5(moodV(x)),26)}</span><span style="flex:1;min-width:0"><span class="nx-t2">Mood ${moodV(x).toFixed(1)}/10${x.e?` · energy ${eV(x).toFixed(1)}`:''}</span><span class="nx-xs" style="display:block">${nxClock(x.at)}${(x.tags||[]).length?' · '+x.tags.join(', '):''}</span></span><span class="nx-pill">Change</span></button></div>`;return}
-  const x=c||{m:null,e:null,tags:[]};
-  el.innerHTML=`<div class="nx nx-today" style="padding:0"><div class="nx-card" style="background:radial-gradient(120% 120% at 100% 0%,rgba(48,209,88,.10),transparent 55%),rgba(255,255,255,.045)">
-    <div class="nx-split"><span class="nx-t2">How do you feel?</span><span class="nx-xs">${s==='eve'?'evening':'midday'} check-in</span></div>
-    <div class="mood10"><b class="num" id="moodVal">${x.m!=null?moodV(x).toFixed(1):'–'}<small>/10</small></b><input type="range" min="1" max="10" step="0.1" value="${x.m!=null?Math.max(1,moodV(x)):5.5}" id="moodRange" aria-label="Mood, 1 to 10"></div>
-    <div class="nx-split nx-xs" style="padding:0 6px"><span>Awful</span><span>Great</span></div>
-    <div class="nx-split" style="margin:16px 0 8px"><span class="nx-s" style="color:#d1d1d6;font-weight:600">Energy</span><span class="nx-xs">1 to 10</span></div>
-    ${nxSlide(eV(x),'data-energyr')}
-  </div></div>`}
-function moodEntry(){const s=moodSlot()||'mid';let c=MOODD.in.find(x=>moodSlotOf(x.at)===s);if(!c){c={at:new Date().toISOString(),m:null,e:null,tags:[]};MOODD.in.push(c)}return c}
-document.addEventListener('click',e=>{const host=e.target.closest('#todayMood');if(!host)return;
-  if(e.target.closest('#moodReopen')){moodOpen=true;renderTodayMood();return}
-  const f=e.target.closest('[data-mood]'),en=e.target.closest('[data-energy]'),tg=e.target.closest('[data-mtag]');if(!f&&!en&&!tg)return;
-  const c=moodEntry();if(f)c.m=+f.dataset.mood;if(en)c.e=+en.dataset.energy;if(tg){c.tags=c.tags||[];const t=tg.dataset.mtag;c.tags=c.tags.includes(t)?c.tags.filter(x=>x!==t):c.tags.concat(t)}
-  if(c.m==null){c.m=5;c.s=10}c.at=c.at||new Date().toISOString();moodSave();
-  if(f&&typeof burstEl==='function')burstEl(f,22);
-  moodOpen=true;renderTodayMood();clearTimeout(moodHold);if(c.m!=null&&c.e)moodHold=setTimeout(()=>{moodOpen=false;renderTodayMood()},tg?2600:1400)});
+/* one mood + energy per day, set in the journal; mood/d-<day> mirrors it so insights, the dashboard and widgets keep reading one place */
+function renderTodayMood(){const el=$('todayMood');if(el)el.innerHTML=''}
+function moodFromJournal(e){if(!e||!e.date)return;const has=e.mood!=null||e.energy!=null;
+  const d={in:has?[{at:e.updatedAt||new Date().toISOString(),m:e.mood!=null?+e.mood:null,s:10,e:e.energy!=null?+e.energy:null,es:10}]:[],src:'j'};
+  if(has)save('mood/d-'+e.date,d);else removeDoc('mood/d-'+e.date);
+  if(e.date===DAYK){MOODD=d;if(typeof dashSoon==='function')dashSoon();if(typeof schedWidget==='function')schedWidget()}moodInsightsDirty=true}
 const eV=x=>x&&x.e!=null?(x.es===10?+x.e:x.e*2):null;
-document.addEventListener('change',e=>{if(!e.target.matches('[data-energyr]'))return;const c=moodEntry();c.e=r10(e.target.value);c.es=10;c.at=c.at||new Date().toISOString();moodSave();
-  moodOpen=true;renderTodayMood();clearTimeout(moodHold);if(c.m!=null)moodHold=setTimeout(()=>{moodOpen=false;renderTodayMood()},1600)});
-document.addEventListener('input',e=>{if(e.target.id!=='moodRange')return;const v=$('moodVal');if(v)v.innerHTML=(+e.target.value).toFixed(1)+'<small>/10</small>'});
-document.addEventListener('change',e=>{if(e.target.id!=='moodRange')return;const c=moodEntry();c.m=Math.round(+e.target.value*10)/10;c.s=10;c.at=c.at||new Date().toISOString();moodSave();
-  moodOpen=true;renderTodayMood();clearTimeout(moodHold);if(c.e)moodHold=setTimeout(()=>{moodOpen=false;renderTodayMood()},1600)});
-setInterval(()=>{if(!document.hidden&&cur==='today'&&!moodOpen)renderTodayMood()},60e3);
 
 /* ---------------- insights ---------------- */
 let moodInsightsDirty=true,MI=null;
@@ -53,7 +31,7 @@ async function moodData(){
   const [frows,hlog,hlist,tasks]=await Promise.all([listDocs('food/d-').catch(()=>[]),load('habits/log').catch(()=>null),load('habits/list').catch(()=>null),load('tasks/all').catch(()=>null)]);
   const day={};const D=k=>day[k]||(day[k]={});
   mrows.forEach(r=>{const k=r.path.slice(7);if(k<since)return;const xs=((r.data&&r.data.in)||[]).filter(x=>x.m!=null);if(xs.length){D(k).m=nxAvg(xs.map(moodV));const es=xs.map(eV).filter(Boolean);if(es.length)D(k).e=nxAvg(es);D(k).src='c'}});
-  jrows.forEach(r=>{const k=r.path.slice(10);if(k<since||!r.data||!r.data.mood)return;if(day[k]&&day[k].m!=null)return;D(k).m=+r.data.mood;D(k).src='j'});
+  jrows.forEach(r=>{const k=r.path.slice(10);if(k<since||!r.data||r.data.mood==null)return;D(k).m=+r.data.mood;if(r.data.energy!=null)D(k).e=+r.data.energy;D(k).src='j'});
   const F={};const set=(k,f,v)=>{if(day[k])(day[k].f=day[k].f||{})[f]=v};
   srows.forEach(r=>{const k=r.path.slice(8);if(!r.data||!day[k])return;try{const q=sQ(r.data);if(q)set(k,'sleep80',q>=80);if(r.data.asleep)set(k,'short',r.data.asleep<360)}catch(_){}});
   hrows.forEach(r=>{const k=r.path.slice(9),h=r.data||{};if(!day[k])return;if(h.screentime!=null)set(k,'screen4',h.screentime>=4*3600);if(h.steps!=null)set(k,'steps8',h.steps>=8000)});
@@ -126,4 +104,4 @@ async function renderMood(){const el=$('jPaneM');if(!el)return;
 let MGUARD=false;load('mood/guard').then(d=>{MGUARD=!!(d&&d.on)}).catch(()=>{});watch('mood/guard',d=>{MGUARD=!!(d&&d.on)});
 const nxGuardOn=()=>MGUARD;
 function nxGuardHit(day){for(let i=0;i<5;i++){const v=day[addDays(DAYK,-i)];if(!v||v.m==null||v.m>4)return false}return true}
-nxCmd('log mood','mood',()=>{go('today');moodOpen=true;renderTodayMood();setTimeout(()=>{const m=$('todayMood');if(m)m.scrollIntoView({behavior:'smooth',block:'center'})},300)});
+nxCmd('log mood','mood',()=>{go('journal');setJTab('journal');if(typeof openEntry==='function')openEntry(DAYK)});

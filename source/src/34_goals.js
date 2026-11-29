@@ -23,7 +23,7 @@ async function gData(force){if(!force&&GD.at&&Date.now()-GD.at<90e3)return GD;
   GD.waist=byDay(((wa&&wa.r)||[]).map(x=>[String(x.t).slice(0,10),+x.cm]));
   GD.gym=(gym||[]).filter(w=>w&&w.date&&w.endedAt!==null);
   GD.sleep=byDay((sl||[]).map(r=>{try{return [r.path.slice(8),sQ(r.data)||null]}catch(_){return [null,null]}}));
-  GD.mood=byDay((mo||[]).map(r=>{const xs=((r.data&&r.data.in)||[]).filter(x=>x.m);return [r.path.slice(7),xs.length?nxAvg(xs.map(x=>x.m)):null]}));
+  GD.mood=byDay((mo||[]).map(r=>{const xs=((r.data&&r.data.in)||[]).filter(x=>x.m);return [r.path.slice(7),xs.length?nxAvg(xs.map(moodV)):null]}));
   GD.screen=byDay((he||[]).map(r=>[r.path.slice(9),r.data&&r.data.screentime!=null?r.data.screentime/3600:null]));
   const fm={};((fo&&fo.sessions)||[]).forEach(s=>{if(s.d)fm[s.d]=(fm[s.d]||0)+(+s.min||0)});GD.focus=Object.keys(fm).sort().map(d=>[d,fm[d]/60]);
   const sv=[];Object.values((lt&&lt.items)||{}).forEach(it=>(it.attempts||[]).filter(a=>a.ok&&a.d).forEach(a=>sv.push(a.d)));GD.leet=gCum(sv);
@@ -39,7 +39,7 @@ function gSeries(g){switch(g.src){case 'weight':return GD.wt||[];case 'waist':re
   case 'e1rm':{const l=gLifts().find(x=>x.k===g.key);return l?l.s:[]}
   case 'leet':return GD.leet||[];case 'apps':return GD.apps||[];case 'sleep':return gRoll(GD.sleep||[],14);case 'mood':return gRoll(GD.mood||[],14);
   case 'man':return (g.man||[]).map(x=>[x.d,+x.v]).sort((a,b)=>a[0]<b[0]?-1:1);case 'ms':return [];default:return []}}
-function gUnit(g){return {weight:'kg',waist:'cm',e1rm:'kg',leet:'solved',apps:'sent',sleep:'',mood:'/ 5',ms:'',man:g.unit||''}[g.src]||''}
+function gUnit(g){return {weight:'kg',waist:'cm',e1rm:'kg',leet:'solved',apps:'sent',sleep:'',mood:'/ 10',ms:'',man:g.unit||''}[g.src]||''}
 function gFmt(g,v){if(v==null||!isFinite(v))return '–';if(g.src==='money'||/£/.test(g.unit||''))return '£'+Math.round(v).toLocaleString('en-GB');return ['leet','apps','ms'].includes(g.src)?String(Math.round(v)):(Math.abs(v)>=100?Math.round(v).toLocaleString('en-GB'):(Math.round(v*10)/10).toString())}
 /* where the goal stands: now, % done, % of time gone, weekly rate, ETA */
 function gState(g){
@@ -173,7 +173,7 @@ async function renderTrends(el){const lifts=gLifts().slice(0,2);
   const wk=s=>{const m={};s.forEach(([d,v])=>{const k=addDays(d,-(((new Date(d+'T12:00').getDay()||7))-1));m[k]=(m[k]||0)+v});return Object.keys(m).sort().map(k=>[k,m[k]])};
   const groups=[['Body',[tTile('Weight trend',GD.wt||[],{unit:'kg',good:(gActive().find(g=>g.src==='weight')||{}).target>((gActive().find(g=>g.src==='weight')||{}).start)?'up':'down'}),tTile('Waist',GD.waist||[],{unit:'cm',good:'down'})]],
     ['Strength · e1RM',lifts.map(l=>tTile(l.n,l.s,{unit:'kg',col:NXC.cyan,dec:0}))],
-    ['Sleep and mind',[tTile('Sleep score',GD.sleep||[],{mode:'avg',col:'#7d7aff',dec:0,unit:'avg'}),tTile('Mood',GD.mood||[],{mode:'avg',col:NXC.green,unit:'/ 5'}),tTile('Screen time',GD.screen||[],{mode:'avg',good:'down',col:NXC.orange,unit:'h / day'}),tTile('Deep work',wk(GD.focus||[]),{mode:'avg',col:NXC.yellow,unit:'h / week'})]],
+    ['Sleep and mind',[tTile('Sleep score',GD.sleep||[],{mode:'avg',col:'#7d7aff',dec:0,unit:'avg'}),tTile('Mood',GD.mood||[],{mode:'avg',col:NXC.green,unit:'/ 10'}),tTile('Screen time',GD.screen||[],{mode:'avg',good:'down',col:NXC.orange,unit:'h / day'}),tTile('Deep work',wk(GD.focus||[]),{mode:'avg',col:NXC.yellow,unit:'h / week'})]],
     ['Career',[tTile('Applications',GD.apps||[],{col:NXC.purple,dec:0,unit:'sent'}),tTile('LeetCode',GD.leet||[],{col:NXC.purple,dec:0,unit:'solved'})]]];
   if(typeof M!=='undefined'&&M.inc&&+M.inc.take)groups.push(['Money',[{up:null,html:`<div class="nx-tile"><span>Planned savings rate</span><b class="num">${Math.round((+M.save||0)/(+M.inc.take)*100)}<small> %</small></b><em>of take-home, from Money</em></div>`}]]);
   const areas=groups.map(([n,ts])=>{const u=ts.filter(t=>t.up!=null);return [n,u.length?u.filter(t=>t.up).length>=u.length/2:null]}).filter(a=>a[1]!=null);
