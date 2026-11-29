@@ -2935,3 +2935,5 @@ html.inkfull-on .inkfull{z-index:2147483000;background:#0a0a0a!important;backdro
 .toolcards:has(>:nth-child(4):last-child){grid-template-columns:repeat(4,minmax(0,1fr))}
 @media (max-width:600px){.toolcards:has(>:nth-child(4):last-child){grid-template-columns:repeat(2,minmax(0,1fr))}.toolcards:has(>:nth-child(4):last-child) button span{display:block}}
 .jmood:has(.mood10){max-width:none}
+
+#mediaCards{grid-template-columns:repeat(5,1fr)}@media (max-width:600px){#mediaCards{grid-template-columns:repeat(2,1fr)}#mediaCards button:last-child:nth-child(odd){grid-column:1/-1}}

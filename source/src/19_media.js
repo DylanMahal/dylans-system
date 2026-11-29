@@ -1,7 +1,7 @@
 /* ================= MEDIA — anime · movies · manga · books (Letterboxd + MyAnimeList style) ================= */
-const MK={anime:{label:'anime',verb:'watch',unit:'ep',units:'episodes',ing:'watching',stars:10,icon:'◐'},movies:{label:'film & TV',verb:'watch',unit:'',units:'',ing:'watching',stars:10,icon:'▶︎'},manga:{label:'manga',verb:'read',unit:'ch',units:'chapters',ing:'reading',stars:10,icon:'❏'},books:{label:'books',verb:'read',unit:'p',units:'pages',ing:'reading',stars:10,icon:'▤'}};
+const MK={anime:{label:'anime',verb:'watch',unit:'ep',units:'episodes',ing:'watching',stars:10,icon:'◐'},movies:{label:'film & TV',verb:'watch',unit:'',units:'',ing:'watching',stars:10,icon:'▶︎'},manga:{label:'manga',verb:'read',unit:'ch',units:'chapters',ing:'reading',stars:10,icon:'❏'},books:{label:'books',verb:'read',unit:'p',units:'pages',ing:'reading',stars:10,icon:'▤'},games:{label:'games',verb:'play',unit:'',units:'',ing:'playing',stars:10,icon:'◆'}};
 const MSTAT=k=>[['cur',MK[k].ing],['hold','on hold'],['plan','plan to '+MK[k].verb],['drop','dropped'],['done','completed']];
-let MEDIA={anime:{items:{},lists:[]},movies:{items:{},lists:[]},manga:{items:{},lists:[]},books:{items:{},lists:[]}},MEDIAK=LS.get('mediak')||'anime',MEDIAV='library',MFILT={st:'all',sort:'recent',q:''},mediaLoaded=false;
+let MEDIA={anime:{items:{},lists:[]},movies:{items:{},lists:[]},manga:{items:{},lists:[]},books:{items:{},lists:[]},games:{items:{},lists:[]}},MEDIAK=LS.get('mediak')||'anime',MEDIAV='library',MFILT={st:'all',sort:'recent',q:''},mediaLoaded=false;
 async function loadMedia(){if(mediaLoaded)return;const r=await Promise.all(Object.keys(MK).map(k=>load('media/'+k)));Object.keys(MK).forEach((k,i)=>{MEDIA[k]={items:{},lists:[],...(r[i]||{})};if(r[i]&&r[i].items)mMig(k)});mediaLoaded=true}
 Object.keys(MK).forEach(k=>watch('media/'+k,d=>{if(d){MEDIA[k]={items:{},lists:[],...d};if(d.items)mMig(k);if(cur==='media')renderMedia()}}));
 /* films and books used to be rated out of 5 — convert once to the shared /10 scale */
@@ -35,7 +35,7 @@ const MSRC={
   gbooks:async(k,q)=>{const j=await mfetch(`https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(q)}&maxResults=20&printType=books`);
     return (j.items||[]).map(d=>{const x=d.volumeInfo||{};return {key:'gb'+d.id,src:'gbooks',id:d.id,title:x.title,img:x.imageLinks&&(x.imageLinks.thumbnail||'').replace('http:','https:'),year:x.publishedDate?+x.publishedDate.slice(0,4):null,total:x.pageCount,genres:x.categories||[],by:(x.authors||[]).join(', '),syn:x.description,url:x.infoLink}})}
 };
-const MCHAIN={anime:['anilist','jikan','kitsu'],manga:['anilist','jikan','kitsu'],movies:['cinemeta'],books:['openlibrary','gbooks']};
+const MCHAIN={anime:['anilist','jikan','kitsu'],manga:['anilist','jikan','kitsu'],movies:['cinemeta'],books:['openlibrary','gbooks'],games:['ps5','wikigame']};
 let MSEARCH_ERR='';
 /* typo-tolerant ranking: bigram similarity of the query against each title */
 const mBig=s=>{s=' '+norm(s||'').replace(/[^a-z0-9]+/g,' ').trim()+' ';const m=new Map();for(let i=0;i<s.length-1;i++){const g=s.slice(i,i+2);m.set(g,(m.get(g)||0)+1)}return m};
@@ -69,7 +69,7 @@ function mCard(k,it){const max=MK[k].stars;const prog=it.total?Math.min(100,(it.
   return `<button type="button" class="mcard" data-mkey="${esc(it.key)}">${poster(it)}${it.fav?'<i class="mfav">♥</i>':''}${it.series?'<i class="mser">Series</i>':''}<span class="mst st-${it.st}"></span>${it.rating!=null&&it.rating!==''?`<span class="mrate">${stars(it.rating,max)}</span>`:''}${prog!=null&&it.st!=='done'?`<span class="mbar"><i style="width:${prog}%"></i></span>`:''}<span class="mt">${esc(it.title)}</span></button>`}
 /* library: one collapsible section per status (MyAniList style) instead of filter chips */
 function mRow(k,it){const K=MK[k],max=K.stars,p=+it.prog||0;
-  const sub=it.series&&it.parts&&it.parts.length?`Whole series · ${it.parts.length} parts`:k==='movies'?(it.kind==='series'?'Series':'Film')+(it.year?' · '+it.year:''):it.st==='cur'||(it.st==='hold'||it.st==='drop')&&p?`${p} / ${it.total||'?'} ${K.units}`:it.total===1&&it.kind?esc(it.kind[0].toUpperCase()+it.kind.slice(1)):it.total?`${it.total} ${K.units} total`:it.kind?esc(it.kind):'';
+  const sub=it.series&&it.parts&&it.parts.length?`Whole series · ${it.parts.length} parts`:k==='movies'?(it.kind==='series'?'Series':'Film')+(it.year?' · '+it.year:''):k==='games'?[it.by,it.year].filter(Boolean).map(esc).join(' · '):it.st==='cur'||(it.st==='hold'||it.st==='drop')&&p?`${p} / ${it.total||'?'} ${K.units}`:it.total===1&&it.kind?esc(it.kind[0].toUpperCase()+it.kind.slice(1)):it.total?`${it.total} ${K.units} total`:it.kind?esc(it.kind):'';
   const pr=it.total&&it.st!=='done'&&p?Math.min(100,p/it.total*100):null;
   return `<button type="button" class="mrow" data-mkey="${esc(it.key)}">${poster(it,'mrp')}<span class="mri"><b>${esc(it.title)}</b><span class="mrs">${sub}</span>${it.rating!=null&&it.rating!==''?`<span class="mrr">${max===10?'★ '+kgs(it.rating):stars(it.rating,max)}</span>`:''}${it.fav?'<span class="mrf">♥</span>':''}${pr!=null?`<span class="mrb"><i style="width:${pr}%"></i></span>`:''}</span></button>`}
 function mLibrary(k){const all=mItems(k);const q=norm(MFILT.q||'');let shut={};try{shut=JSON.parse(LS.get('mshut')||'{}')}catch(e){}
@@ -126,7 +126,7 @@ async function menrichAni(k,it){if(k!=='anime')return;try{const v=it.src==='mal'
   if(!c.img&&m.coverImage)c.img=m.coverImage.extraLarge||m.coverImage.large;saveMedia(k);return t0}catch(e){}}
 const MSVG=p=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
 function mAdd(k){const canSer=k==='anime'||k==='manga';let ser=canSer&&LS.get('maser')==='1';
-  openSheet('add '+MK[k].label,`<div class="ma-search">${MSVG('<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>')}<input id="msQ" placeholder="Search ${k==='anime'||k==='manga'?'AniList / MyAnimeList':k==='books'?'Open Library':'films & series'}" autocomplete="off" enterkeyhint="search"></div>
+  openSheet('add '+MK[k].label,`<div class="ma-search">${MSVG('<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>')}<input id="msQ" placeholder="Search ${k==='anime'||k==='manga'?'AniList / MyAnimeList':k==='books'?'Open Library':k==='games'?'PS5 single-player games':'films & series'}" autocomplete="off" enterkeyhint="search"></div>
   ${canSer?`<div class="tes-seg ma-mode" id="msMode" style="grid-template-columns:1fr 1fr"><button type="button" data-mode="0" aria-pressed="${!ser}">Single ${k==='anime'?'season':'entry'}</button><button type="button" data-mode="1" aria-pressed="${ser}">Whole series</button></div><div class="ma-hint" id="msHint"${ser?'':' hidden'}>All seasons log as one entry</div>`:''}
   <div class="msres" id="msRes"><div class="ma-empty">Type a title to search.</div></div><button class="ma-manual" type="button" id="msManual">${MSVG('<path d="M12 5v14M5 12h14"/>')} Add manually</button>`);
   let t=null,last=[];const draw=()=>{$('msRes').innerHTML=last.map((x,i)=>`<button type="button" class="msr" data-i="${i}">${poster(x,'msp')}<span><b>${esc(x.title)}</b>${x.alt&&anorm(x.alt)!==anorm(x.title)?`<span class="ma-alt">${esc(x.alt)}</span>`:''}<span class="dim">${[x.year,x.kind,x.total>1?x.total+' '+MK[k].units:'',x.by].filter(Boolean).map(esc).join(' · ')}</span></span>${!ser&&MEDIA[k].items[x.key]?'<span class="ma-in">In library</span>':ser?'<span class="ma-in s">Series</span>':MSVG('<path d="M12 5v14M5 12h14"/>').replace('<svg','<svg class="ma-plus"')}</button>`).join('')||'<div class="ma-empty">No results.</div>'};
@@ -143,7 +143,7 @@ function mAdd(k){const canSer=k==='anime'||k==='manga';let ser=canSer&&LS.get('m
   $('msRes').onclick=async e=>{const b=e.target.closest('[data-i]');if(!b||b.classList.contains('busy'))return;const x=last[+b.dataset.i];
     if(ser){b.classList.add('busy');b.querySelector('.ma-in').textContent='Building…';const f=await mFranchise(k,x);const key='ser'+(f?f.root:x.key);if(MEDIA[k].items[key])return mEntry(k,key);
       const it=mSeriesify(mk(x,key),f);MEDIA[k].items[key]=it;saveMedia(k);if(k==='anime')menrichAni(k,it);flash(f?'series_added_'+f.parts.length+'_parts':'series_added');return mEntry(k,key,true)}
-    if(MEDIA[k].items[x.key])return mEntry(k,x.key);const it=mk(x,x.key);MEDIA[k].items[it.key]=it;saveMedia(k);flash('added');mEntry(k,it.key,true);(k==='anime'?menrichAni(k,it):menrich(k,it)).then(t0=>{const a=document.activeElement,st=$('sheetTitle').textContent;if($('sheet').classList.contains('on')&&(st===it.title||st===t0)&&!(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)))mEntry(k,it.key)})};
+    if(MEDIA[k].items[x.key])return mEntry(k,x.key);const it=mk(x,x.key);MEDIA[k].items[it.key]=it;saveMedia(k);flash('added');mEntry(k,it.key,true);(k==='anime'?menrichAni(k,it):k==='games'?menrichGame(k,it):menrich(k,it)).then(t0=>{const a=document.activeElement,st=$('sheetTitle').textContent;if($('sheet').classList.contains('on')&&(st===it.title||st===t0)&&!(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)))mEntry(k,it.key)})};
   $('msManual').onclick=()=>{const title=($('msQ').value||'').trim()||'untitled';const it={key:'m'+rid(),src:'manual',title,img:'',st:'plan',prog:0,rating:null,added:DAYK,upd:new Date().toISOString(),log:[],tags:[],genres:[]};if(ser)mSeriesify(it,null);MEDIA[k].items[it.key]=it;saveMedia(k);mEntry(k,it.key,true)}}
 
 /* ---- decimal rating control (score + slider in 0.1 steps, or type it) ---- */
@@ -220,7 +220,7 @@ function mEntry(k,key,fresh){const it=MEDIA[k].items[key];if(!it)return;const ma
 
 /* ---- per-episode / per-chapter ratings + notes ---- */
 const EPU=k=>k==='anime'?'episode':'chapter';
-function epBlock(k,it){if(k==='movies')return '';const U=EPU(k),eps=it.eps||{},ns=Object.keys(eps).map(Number).sort((a,b)=>b-a);const next=Math.max(1,+it.prog||1);
+function epBlock(k,it){if(k==='movies'||k==='games')return '';const U=EPU(k),eps=it.eps||{},ns=Object.keys(eps).map(Number).sort((a,b)=>b-a);const next=Math.max(1,+it.prog||1);
   return `<details class="me-det"${ns.length&&!it.series?' open':''}><summary class="tes-lab">${U} ratings <span class="num">${ns.length}</span></summary><div class="me-card me-pad">
   <div class="me-epn"><span>${U[0].toUpperCase()+U.slice(1)}</span><input class="num" id="meEpN" value="${next}" inputmode="numeric" aria-label="${U} number"></div>
   ${rateCtl('meEpR',null,true)}<textarea class="me-ta" id="meEpNote" rows="2" placeholder="Thoughts on this ${U}…"></textarea><div class="me-epsave"><button class="btn p tes-save" type="button" id="meEpSave">Save ${U}</button></div></div>
@@ -248,7 +248,7 @@ const mHrs=(k,xs,f=x=>+x.prog||0)=>k==='anime'?xs.reduce((a,x)=>a+f(x)*(x.dur||2
 const MSC={cur:'#6ab8ff',done:'#5fe39a',plan:'#8e8e93',hold:'#ffb562',drop:'#ff6b81'};
 const mTitle=s=>s[0].toUpperCase()+s.slice(1);
 
-function mWrapped(k,ALL,yr){const max=MK[k].stars,K=MK[k],U=k==='movies'?null:EPU(k),Y=String(yr);
+function mWrapped(k,ALL,yr){const max=MK[k].stars,K=MK[k],U=k==='movies'||k==='games'?null:EPU(k),Y=String(yr);
   const all=ALL.filter(it=>mInYr(it,Y)),fins=ALL.map(it=>({it,d:mFinYr(it,Y)})).filter(o=>o.d);
   const genres={};all.forEach(x=>(x.genres||[]).forEach(g=>genres[g]=(genres[g]||0)+1));const g=Object.entries(genres).sort((a,b)=>b[1]-a[1])[0];
   const months=[...Array(12)].map((_,i)=>fins.filter(o=>o.d.slice(5,7)===pad(i+1)).length),mmx=Math.max(1,...months),bm=months.indexOf(Math.max(...months));
