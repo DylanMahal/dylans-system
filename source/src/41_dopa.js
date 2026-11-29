@@ -15,8 +15,11 @@ async function dpHabSync(){if(typeof loadHabits==='function'&&typeof habLoaded!=
 let dpSynced=false;
 async function renderDopa(){const el=$('todayDopa');if(!el)return;if(!dopaLoaded){await dopaLoad()}if(!dpSynced&&typeof booted!=='undefined'&&booted){dpSynced=true;dpHabSync().catch(e=>nxErr(e,'rules habits'))}
   const R=DOPA.rules||[];const n=R.filter(r=>dpOn(r)).length;
-  el.innerHTML=`<div class="dp"><div class="dp-h"><b>${esc(DOPA.title||'Daily rules')}</b><span class="dim num">${n}/${R.length}</span><button type="button" class="dp-ed" id="dpEd">Edit</button></div>
-    <div class="dp-l">${R.map(r=>`<button type="button" class="dp-r${dpOn(r)?' on':''}" data-dpr="${esc(r.id)}"><i></i><span>${esc(r.t)}</span>${r.hab?`<small>${(()=>{try{const h=typeof HAB!=='undefined'&&HAB.list.find(x=>x.id===dpHid(r));const s=h&&typeof hStreak==='function'?hStreak(h).n:0;return s?'🔥 '+s:'streak'}catch(e){return 'streak'}})()}</small>`:''}</button>`).join('')||'<div class="dim" style="font-size:12.5px">No rules yet. Tap Edit to add yours and pick which ones get a streak.</div>'}</div></div>`}
+  const pc=R.length?Math.round(n/R.length*100):0;
+  const stk=r=>{try{const h=typeof HAB!=='undefined'&&HAB.list.find(x=>x.id===dpHid(r));return h&&typeof hStreak==='function'?hStreak(h).n:0}catch(e){return 0}};
+  el.innerHTML=`<div class="dp${R.length&&n===R.length?' all':''}"><div class="dp-h"><b>${esc(DOPA.title||'Daily rules')}</b><span class="dp-ct num">${n}/${R.length}</span><button type="button" class="dp-ed" id="dpEd">Edit</button></div>
+    ${R.length?`<div class="dp-bar"><i style="width:${pc}%"></i></div>`:''}
+    <div class="dp-l">${R.map(r=>{const s=r.hab?stk(r):0;return `<button type="button" class="dp-r${dpOn(r)?' on':''}" data-dpr="${esc(r.id)}"><i></i><span>${esc(r.t)}</span>${s?`<small class="num">🔥 ${s}</small>`:''}</button>`}).join('')||'<div class="dim" style="font-size:12.5px">No rules yet. Tap Edit to add yours and pick which ones get a streak.</div>'}</div></div>`}
 document.addEventListener('click',async e=>{
   const r=e.target.closest('#todayDopa [data-dpr]');
   if(r){const rule=DOPA.rules.find(x=>x.id===r.dataset.dpr);if(!rule)return;const on=!dpOn(rule);
