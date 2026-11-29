@@ -53,7 +53,13 @@ $('jMood').oninput=e=>{if(e.target.matches('#jMoodR,#jEnR')){const b=$(e.target.
 $('jMood').onchange=e=>{if(e.target.matches('[data-jen]')){const had=JE.energy!=null;JE.energy=r10(e.target.value);jMoodSave();if(!had)renderJEditor();return}if(e.target.id!=='jMoodR')return;const had=JE.mood!=null;JE.mood=Math.round(+e.target.value*10)/10;jMoodSave();if(!had)renderJEditor()};
 $('jTags').onclick=e=>{const b=e.target.closest('[data-rmtag]');if(b){JE.tags.splice(+b.dataset.rmtag,1);saveJ();renderJEditor()}};
 $('jTags').onkeydown=e=>{if(e.target.id!=='jTagIn')return;if(e.key==='Enter'||e.key===','){e.preventDefault();const v=e.target.value.trim().replace(/^#/,'');if(v){JE.tags=[...(JE.tags||[]),v];saveJ();renderJEditor();$('jTagIn').focus()}}};
-function autoGrow(){const t=$('jText');t.style.height='auto';t.style.height=Math.max(260,t.scrollHeight)+'px'}
+/* the ruled page runs to the bottom of the screen (or of fullscreen), then grows with the text */
+function jPageMin(t){const r=t.getBoundingClientRect();if(!r.height&&!t.offsetHeight)return 260;const k=r.height/(t.offsetHeight||1)||1,fs=t.closest('.inkfull');let room;
+  if(fs){const f=fs.getBoundingClientRect();room=f.height-(r.top-f.top+fs.scrollTop*k)}
+  else{const nb=$('bnav'),nr=nb&&nb.getBoundingClientRect(),bot=nr&&nr.height&&getComputedStyle(nb).position==='fixed'?nr.top:innerHeight;room=bot-(r.top+scrollY)}
+  if(room<300)room=(fs?fs.getBoundingClientRect().height:innerHeight)-140;return Math.max(260,Math.floor((room-16)/k))}
+function autoGrow(){const t=$('jText');if(!t)return;t.style.height='auto';t.style.height=Math.max(jPageMin(t),t.scrollHeight)+'px'}
+addEventListener('resize',()=>{if(cur==='journal')autoGrow()});
 $('jText').oninput=()=>{JE.text=$('jText').value;autoGrow();$('jWords').textContent=((JE.text||'').trim().match(/\S+/g)||[]).length+' words';saveJ()};
 $('jPrompts').innerHTML=jpBtn('recap','Day recap','pr')+jpBtn('ask','Prompt')+PROMPTS.map(([k,l])=>jpBtn(k,l)).join('');
 $('jDel').onclick=function(){if(!this.dataset.arm){this.dataset.arm=1;this.classList.add('arm');this.insertAdjacentHTML('beforeend','<span>Delete?</span>');clearTimeout(this._t);this._t=setTimeout(()=>{delete this.dataset.arm;this.classList.remove('arm');const x=this.querySelector('span');x&&x.remove()},3000);return}

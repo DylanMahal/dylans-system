@@ -3016,3 +3016,8 @@ html.inkfull-on .inkfull{z-index:2147483000;background:#0a0a0a!important;backdro
 .jmood .jml{min-height:26px}.jmood .jml .mood10x{flex:none;min-width:0;width:26px;height:26px;padding:0;display:grid;place-items:center}
 .jmood .mood10{margin:8px 0 0}
 .mood10>b.off{color:#48484a}
+/* symmetry: an odd last tile spans the row; four tool cards sit 4 across (2x2 on phones); journal sliders use the full width */
+@media (max-width:700px){.dash-g>:last-child:nth-child(odd){grid-column:1/-1}}
+.toolcards:has(>:nth-child(4):last-child){grid-template-columns:repeat(4,minmax(0,1fr))}
+@media (max-width:600px){.toolcards:has(>:nth-child(4):last-child){grid-template-columns:repeat(2,minmax(0,1fr))}.toolcards:has(>:nth-child(4):last-child) button span{display:block}}
+.jmood:has(.mood10){max-width:none}

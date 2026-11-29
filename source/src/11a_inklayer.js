@@ -102,7 +102,7 @@ function inkLayer(o){
     if(a.startsWith('s:')){INKS.w=+a.slice(2);inkSet();L.refresh();return}
     if(a==='po'){INKS.po=!INKS.po;inkSet();L.refresh();return}
     if(a.startsWith('bg:')){const kk=o.make();kk.bg=a.slice(3);L.redraw();L.refresh();touch();return}
-    if(a==='full'){if(o.full){o.full.classList.toggle('inkfull');inkFullSync();L.refresh();setTimeout(()=>L.size(),60)}return}
+    if(a==='full'){if(o.full){o.full.classList.toggle('inkfull');inkFullSync();L.refresh();setTimeout(()=>{dispatchEvent(new Event('resize'));L.size()},60)}return}
     if(a==='page'){k.h=(k.h||IH)+IH;L.size();touch();closePop();return}
     if(a==='undo'||a==='redo'){const from=a==='undo'?L.stack.undo:L.stack.redo,to=a==='undo'?L.stack.redo:L.stack.undo;const u=from.pop();if(!u)return;
       const adding=a==='undo'?!!u.del:!!u.add;const s=u.add||u.del;
