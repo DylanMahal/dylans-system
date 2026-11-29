@@ -80,7 +80,6 @@ async function renderMood(){const el=$('jPaneM');if(!el)return;
   const cks=Object.keys(day).filter(k=>k>=addDays(DAYK,-29)&&day[k].src==='c').length;
   const eff=moodEffects(day);const mx=Math.max(1.2,...eff.map(x=>Math.abs(x.d)));
   const months=[2,1,0].map(o=>{const d=new Date(L);d.setDate(1);d.setMonth(d.getMonth()-o);return d});
-  const set=nxGuardOn();
   el.innerHTML=`<div class="nx">
   <div class="nx-card nx-hero">${nxRing(a?a/10:0,74,8,NXC.green,`<b style="font-size:21px">${a?a.toFixed(1):'–'}</b><span>mood</span>`)}
     <div style="flex:1;display:grid;gap:8px;min-width:0">
@@ -96,12 +95,6 @@ async function renderMood(){const el=$('jPaneM');if(!el)return;
   <div class="nx-card"><div class="nx-h"><span>Year in pixels</span><em>tap a day for its journal</em></div>
     <div class="nx-px">${months.map(m0=>{const y=m0.getFullYear(),mo=m0.getMonth(),nd=new Date(y,mo+1,0).getDate();return `<div><span class="nx-xs">${m0.toLocaleDateString('en-GB',{month:'short'})}</span>${[...Array(31)].map((_,i)=>{if(i>=nd)return '<i style="background:none"></i>';const k=y+'-'+pad(mo+1)+'-'+pad(i+1),v=day[k]&&day[k].m;return v!=null?`<i data-jday="${k}" style="background:${NX_MOODC[mood5(v)]};opacity:.9;cursor:pointer" title="${k} · ${v.toFixed(1)}"></i>`:'<i></i>'}).join('')}</div>`}).join('')}</div>
     <div class="nx-chips nx-xs" style="justify-content:center;margin-top:12px;gap:10px">${[1,2,3,4,5].map(n=>`<span style="display:flex;align-items:center;gap:4px"><i style="width:9px;height:9px;border-radius:2px;background:${NX_MOODC[n]};display:inline-block"></i>${['0–3','3–5','5–7','7–9','9–10'][n-1]}</span>`).join('')}</div></div>
-  <div class="nx-flag"><div class="nx-ic">!</div><div style="flex:1"><div class="nx-split"><span class="nx-t2" style="font-size:13.5px">Mood guard ${set?'is on':'is off'}</span><button type="button" class="nx-pill ${set?'nx-ok':''}" id="mgTog">${set?'Turn off':'Turn on'}</button></div>
-    <div class="nx-s" style="margin-top:4px">If mood sits at 4 or below for 5 days in a row, a quiet note appears here suggesting you mention it at your next GP check. Some medicines can affect mood. It never tells anyone else.</div>${set&&nxGuardHit(day)?'<div class="nx-s" style="margin-top:8px;color:#ffd60a">Your mood has been 4 or below for 5 days. Worth mentioning to your GP.</div>':''}</div></div>
   </div>`;
-  el.onclick=e=>{const j=e.target.closest('[data-jday]');if(j){setJTab('journal');if(typeof openEntry==='function')setTimeout(()=>openEntry(j.dataset.jday).catch(er=>nxErr(er,'journal')),60);return}
-    if(e.target.closest('#mgTog')){const s=nxGuardOn();save('mood/guard',{on:!s});MGUARD=!s;renderMood()}}}
-let MGUARD=false;load('mood/guard').then(d=>{MGUARD=!!(d&&d.on)}).catch(()=>{});watch('mood/guard',d=>{MGUARD=!!(d&&d.on)});
-const nxGuardOn=()=>MGUARD;
-function nxGuardHit(day){for(let i=0;i<5;i++){const v=day[addDays(DAYK,-i)];if(!v||v.m==null||v.m>4)return false}return true}
+  el.onclick=e=>{const j=e.target.closest('[data-jday]');if(j){setJTab('journal');if(typeof openEntry==='function')setTimeout(()=>openEntry(j.dataset.jday).catch(er=>nxErr(er,'journal')),60);return}}}
 nxCmd('log mood','mood',()=>{go('journal');setJTab('journal');if(typeof openEntry==='function')openEntry(DAYK)});

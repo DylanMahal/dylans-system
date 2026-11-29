@@ -2911,7 +2911,7 @@ textarea.exnote{display:block;width:100%;resize:none;overflow:hidden;min-height:
 
 /* fullscreen note covers everything */
 html.inkfull-on .bnav,html.inkfull-on .restdock,html.inkfull-on #errBadge{display:none!important}
-html.inkfull-on .inkfull{z-index:2147483000}
+html.inkfull-on .inkfull{z-index:2147483000;background:#0a0a0a!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;box-shadow:none!important;border:0!important}
 
 /* gym: mini month calendar + routines that fit one row */
 .gcal{margin:0 0 12px;padding:10px 12px;border-radius:16px;background:rgba(255,255,255,.045)}
@@ -2926,3 +2926,7 @@ html.inkfull-on .inkfull{z-index:2147483000}
 .rgrid.rfit>[hidden]{display:none!important}
 .jml{align-items:center;color:#d1d1d6;font-weight:600;font-size:13px}
 .jml .mood10x{width:26px;height:26px;padding:0;border:0;border-radius:50%;background:rgba(255,255,255,.07);color:#8e8e93;font-size:11px}
+.jmood:has(.mood10)::after{display:none}
+.jmood .jml{min-height:26px}.jmood .jml .mood10x{flex:none;min-width:0;width:26px;height:26px;padding:0;display:grid;place-items:center}
+.jmood .mood10{margin:8px 0 0}
+.mood10>b.off{color:#48484a}
