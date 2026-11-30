@@ -1,6 +1,6 @@
 /* ================= SHEET PARSER (raw Excel cells → model) ================= */
 const p2=n=>String(n).padStart(2,'0');
-const gc=(g,r,c)=>{const row=g&&g[r-1];if(!row)return null;const v=row[c-1];return v===undefined?null:v};
+const gc=(g,r,c)=>{const row=g&&g[r-1];if(!row)return null;const v=row[c-1];return v===undefined||(typeof v==='number'&&v<=-2146826240&&v>=-2146826290)?null:v};/* Excel error cells (#REF! etc) arrive as COM error codes */
 const ttl=s=>String(s).toLowerCase().replace(/\b\w/g,c=>c.toUpperCase());
 const nn=v=>typeof v==='number'&&isFinite(v)?v:0;
 function tv(v){if(typeof v==='number'&&v>=0&&v<1){const m=Math.round(v*1440);return p2(Math.floor(m/60)%24)+':'+p2(m%60)}return v===undefined?null:v}

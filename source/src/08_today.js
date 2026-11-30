@@ -8,7 +8,11 @@ function protoFor(i){if(!PROTO_READY)return null;const a=norm(i.item);return PRO
 function protoManaged(i){const r=norm(i.route||'');return !!r&&(PX.spot||[]).some(s=>norm(s)===r)}
 function protoOk(i,d){if(!PROTO_READY)return true;const c=protoFor(i);if(c)return scheduledOn(c,d||DAYK);return !protoManaged(i)}
 function eff(i){const c=protoFor(i);const tm=c&&c.times&&c.times[0];if(!tm||tm==='any'||tm===i.time)return i;const t=parseT(tm);return t===null?i:{...i,time:tm,t:t<300?t+1440:t}}
-const onToday=i=>(!i.days||i.days.has(DOWN))&&protoOk(i)&&!stackOff(i);
+/* weekday gym switch: items scheduled on exactly the gym weekdays are the gym evening, items on exactly the other weekdays are the rest evening; the switch picks one, defaulting to the schedule */
+const GYMD=new Set(['Tue','Thu']),RESTD=new Set(['Mon','Wed','Fri']);const sameSet=(a,b)=>a.size===b.size&&[...a].every(x=>b.has(x));
+const gymVar=i=>planKind!=='weekday'||!i.days||DOWN==='Sat'||DOWN==='Sun'?0:sameSet(i.days,GYMD)?1:sameSet(i.days,RESTD)?2:0;
+const isGym=()=>planKind==='weekend'||(DAY.gym!=null?!!DAY.gym:GYMD.has(DOWN));
+const onToday=i=>{const v=gymVar(i);return (v?(v===1)===isGym():(!i.days||i.days.has(DOWN)))&&protoOk(i)&&!stackOff(i)};
 function todaySync(){if(typeof M!=='undefined'&&M.plans&&M.plans[planKind]&&$('blocks'))renderToday()}
 function visibleItems(){return M.plans[planKind].flatMap(b=>b.items.filter(onToday).map(eff))}
 /* items flagged "doesn't count" stay on the list and can be ticked, but are left out of the day % */
@@ -56,14 +60,14 @@ function renderToday(){if(typeof renderTodayTasks==='function')renderTodayTasks(
   const blocks=M.plans[planKind];
   
   $('pWd').setAttribute('aria-pressed',planKind==='weekday');$('pWe').setAttribute('aria-pressed',planKind==='weekend');
-  const gym=(planKind==='weekday'&&(DOWN==='Tue'||DOWN==='Thu'))||(planKind==='weekend');
+  const gym=isGym();
   const tdate=L.toLocaleDateString('en-GB',{weekday:'short',day:'2-digit',month:'short'}).toUpperCase();
   const late=mins(new Date())<300;
   $('dateline').innerHTML=`<span class="chipy">${planKind==='weekend'?'Weekend':'Weekday'} plan</span>${gym?`<button class="chipy hot" type="button" data-go="gym">Gym day · ${gymTypeFor()} <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button>`:''}${planKind==='weekday'&&!gym?'<span class="chipy">Rest day · dinner 19:30</span>':''}${late?'<span class="chipy hot">after midnight · still logging '+esc(DOWN)+'</span>':''}`;
-  $('strip').innerHTML=blocks.map(b=>`<button type="button" data-b="${b.bi}" style="flex:${Math.max(b.e-b.s,20)}"><span class="t num">${fmtM(b.s)}</span><span class="n">${esc(b.short)}</span><span class="fill"></span></button>`).join('')+`<span class="nowline" id="nowline"></span>`;
+  $('strip').innerHTML=blocks.map(b=>`<button type="button" data-b="${b.bi}" style="flex:${Math.max(b.e-b.s,20)}"><span class="t num">${fmtM(b.s)}</span><span class="n">${esc(b.short.toLowerCase())}</span><span class="fill"></span></button>`).join('')+`<span class="nowline" id="nowline"></span>`;
   const open=new Set([...document.querySelectorAll('#blocks .blk.open')].map(e=>e.dataset.b));
   $('blocks').innerHTML=blocks.map(b=>{const its=b.items.filter(onToday).map(eff);
-    return `<div class="blk${open.has(String(b.bi))?' open':''}" id="blk-${b.bi}" data-b="${b.bi}"><button class="bh" type="button" aria-expanded="${open.has(String(b.bi))}"><span class="ar">▸</span><span class="tm num">${fmtM(b.s)}–${fmtM(b.e)}</span><span class="ti">${esc(b.title.replace(/\s*\([^)]*\)\s*$/,''))}</span><span class="ct num"></span><span class="mini"><span></span></span></button><div class="items">${its.map(itemRow).join('')}<button class="addrow" type="button" data-addblock="${b.row}">+ Add item to ${esc(b.short.toLowerCase())}</button></div></div>`}).join('');
+    return `<div class="blk${open.has(String(b.bi))?' open':''}" id="blk-${b.bi}" data-b="${b.bi}"><button class="bh" type="button" aria-expanded="${open.has(String(b.bi))}"><span class="ar">▸</span><span class="tm num">${fmtM(b.s)}–${fmtM(b.e)}</span><span class="ti">${esc(b.title.replace(/\s*\([^)]*\)\s*$/,''))}</span><span class="ct num"></span><span class="mini"><span></span></span></button><div class="items">${b.items.some(gymVar)?`<button class="gymtog" type="button" aria-pressed="${isGym()}"><span class="gt-k">gym tonight</span><span class="gt-sw"><i></i></span></button>`:''}${its.map(itemRow).join('')}<button class="addrow" type="button" data-addblock="${b.row}">+ Add item to ${esc(b.short.toLowerCase())}</button></div></div>`}).join('');
   const ex=M.extra[planKind];const showK=Object.keys(ex).filter(k=>/^AS NEEDED/.test(k));
   $('todayExtra').innerHTML=showK.map(k=>`<div class="blk" data-x="1"><button class="bh" type="button" aria-expanded="false"><span class="ar">▸</span><span class="tm">${/WEEKLY/.test(k)?'weekly':'any time'}</span><span class="ti">Situational</span><span class="ct">${ex[k].filter(r=>!stackOff(r)).length} items</span><span></span></button><div class="items">${ex[k].filter(r=>!stackOff(r)).map(r=>`<div class="it" role="checkbox" tabindex="0" aria-checked="false" data-k="${esc(r.tk)}" data-cmp="${CMP.has(r.type)?1:0}"><span class="box"></span><span class="t">${esc(r.day||'—')}</span><span><span class="nm">${esc(dn(r.item))}</span>${(ITD.set(r.tk,{...r,kind:'x',sec:k}),doseOf(r))?`<span class="dd">${esc(doseOf(r))}</span>`:''}</span><span class="row" style="gap:6px;justify-content:flex-end"><button class="ed" type="button" data-editx="${esc(r.key)}" data-sec="${esc(k)}">✎</button><span class="ty c">${esc(r.type||'')}</span></span></div>`).join('')}<button class="addrow" type="button" data-addsec="${esc(k)}">+ Add</button></div></div>`).join('');
   applyTicks();applyFilter();tickNow(true);
@@ -95,6 +99,7 @@ $('v-today').addEventListener('click',e=>{
   const edx=e.target.closest('[data-editx]');if(edx){e.stopPropagation();const r=(M.extra[planKind][edx.dataset.sec]||[]).find(x=>x.key===edx.dataset.editx);if(r)editExtra(planKind,r);return}
   const ab=e.target.closest('[data-addblock]');if(ab){addPlanItem(planKind,+ab.dataset.addblock);return}
   const as=e.target.closest('[data-addsec]');if(as){addExtra(planKind,as.dataset.addsec);return}
+  if(e.target.closest('.gymtog')){DAY.gym=!isGym();renderToday();persistDay();return}
   const g=e.target.closest('[data-go]');if(g){go(g.dataset.go);return}
   const it=e.target.closest('.it');if(it){if(e.target.closest('.box'))toggle(it);else itemSheet(it.dataset.k);return}
   const bh=e.target.closest('.bh');if(bh){const b=bh.parentElement;const o=!b.classList.contains('open');b.classList.toggle('open',o);bh.setAttribute('aria-expanded',o);return}
@@ -131,7 +136,6 @@ function tickNow(force){if(!M||!M.plans||!M.plans[planKind]||!M.plans[planKind].
     $('nextAt').textContent=fmtM(next.t);$('eta').textContent=dt>=60?`${Math.floor(dt/60)}h${pad(dt%60)}`:`${dt}m`;$('etaBar').style.width=Math.min(100,Math.max(2,(m-prev)/Math.max(1,next.t-prev)*100))+'%';
   }else{$('nextItem').textContent='wake · 08:00';$('nextAt').textContent='08:00';const dt=(1440+480-m)%1440;$('eta').textContent=`${Math.floor(dt/60)}h${pad(dt%60)}`;$('etaBar').style.width='100%'}
   const btns=[...$('strip').querySelectorAll('button')];btns.forEach(b=>{const bl=blocks[+b.dataset.b];b.classList.toggle('cur',bl===cur);b.classList.toggle('past',m>=bl.e)});
-  if(firstNow){const c=btns.find(b=>b.classList.contains('cur'));if(c)$('strip').scrollLeft=Math.max(0,c.offsetLeft-8)}
   const nl2=$('nowline');if(nl2){const tot=btns.reduce((s,b)=>s+parseFloat(b.style.flex),0);let acc=0,pos=null;for(const b of btns){const bl=blocks[+b.dataset.b];const w=parseFloat(b.style.flex);if(m>=bl.s&&m<bl.e){pos=acc+(m-bl.s)/(bl.e-bl.s)*w;break}acc+=w}if(pos===null)pos=m<blocks[0].s?0:tot;nl2.style.left=`calc(${pos/tot*100}% - 1px)`}
   document.querySelectorAll('#blocks .blk').forEach(el=>{const bl=blocks[+el.dataset.b];const isCur=bl===cur;el.classList.toggle('cur',isCur);if(isCur&&firstNow){el.classList.add('open');el.querySelector('.bh').setAttribute('aria-expanded',true)}});
   if(firstNow&&!cur){if(sleeping&&m>=1440){const all=document.querySelectorAll('#blocks .blk');all.length&&all[all.length-1].classList.add('open')}else{const f=document.querySelector('#blocks .blk');f&&f.classList.add('open')}}

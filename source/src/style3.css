@@ -126,7 +126,6 @@ input[type=checkbox]:not(.sl-sw):not(.me-sw){border-radius:50%;border-color:var(
 
 /* ---------------------------------------------------------------- gym */
 #v-gym img:not(#g-motivation img){filter:grayscale(1) contrast(1.08)}
-[class*="rank"] img,[class*="rank"] svg,.rlchip svg,.rlchip img{filter:grayscale(1) brightness(1.25)}
 .statcards{gap:0!important;border-top:1px solid var(--hair)}
 #v-gym .statcards>div,#v-food .statcards>div{background:transparent!important;border:0!important;border-bottom:1px solid var(--hair)!important;border-radius:0!important;padding:16px 0!important}
 #v-gym .statcards>div:nth-child(odd),#v-food .statcards>div:nth-child(odd){border-right:1px solid var(--hair)!important;padding-right:14px!important}
@@ -226,8 +225,6 @@ input[type=checkbox]:not(.sl-sw):not(.me-sw){border-radius:50%;border-color:var(
 #g-workout .wstats span.dim{font:500 9.5px/1.4 var(--cap)!important;letter-spacing:.14em;text-transform:uppercase}
 #g-workout .wstats b.num,#g-workout .wstats .num{font-size:26px!important}
 #g-workout .wbar .btn:not(.p){border-color:transparent!important;color:#9a9a9a;padding:0 10px}
-.rlchip,.rlchip *,.rlb,.rlb *{color:#fff!important;text-shadow:none!important}
-.rlchip svg,.rlb svg,.rlchip img,.rlb img{filter:grayscale(1) brightness(1.3)!important}
 .wnote,.exnote,.fintent{background:transparent!important;border:0!important;border-bottom:1px solid var(--hair)!important;border-radius:0!important;padding:12px 0!important;font:400 15px var(--sf)}
 .wnote:focus,.exnote:focus{border-bottom-color:#fff!important}
 #g-workout .exc{background:transparent!important;border:0!important;border-bottom:1px solid var(--hair)!important;border-radius:0!important;padding:22px 0 20px!important;margin:0!important}
@@ -250,13 +247,13 @@ input[type=checkbox]:not(.sl-sw):not(.me-sw){border-radius:50%;border-color:var(
 .prtag,.pr{background:#fff!important;color:#000!important;font:600 9px var(--cap)!important;letter-spacing:.1em;border-radius:4px!important;box-shadow:none!important}
 
 /* ---------------- gym: routines as a ruled list */
-#g-routines .rgrid{gap:0!important;grid-template-columns:1fr!important;border-top:1px solid var(--hair)}
-#g-routines .rcard{background:transparent!important;border:0!important;border-bottom:1px solid var(--hair)!important;border-radius:0!important;padding:20px 0 22px!important}
-#g-routines .rtop .ph,#g-routines .rcard h3,#g-routines .rcard .rtop b{font:800 36px/.9 var(--disp)!important;font-stretch:62%!important;text-transform:uppercase;letter-spacing:0;color:#fff}
-#g-routines .rthumbs{gap:6px!important;margin:14px 0 12px!important}
-#g-routines .rth{width:40px!important;height:40px!important;border-radius:50%!important;background:transparent!important;border:1px solid var(--hair2)!important;font:500 9.5px var(--cap)!important;color:var(--dim)!important;overflow:hidden}
-#g-routines .rth img{filter:grayscale(1) contrast(1.1)}
-#g-routines .rsum{font:400 14.5px/1.5 var(--sf)!important;color:#9a9a9a!important}
+#v-gym .rgrid{gap:0!important;grid-template-columns:1fr!important;border-top:1px solid var(--hair)}
+#v-gym .rcard{background:transparent!important;border:0!important;border-bottom:1px solid var(--hair)!important;border-radius:0!important;padding:20px 0 22px!important}
+#v-gym .rtop .ph,#v-gym .rcard h3,#v-gym .rcard .rtop b{font:800 36px/.9 var(--disp)!important;font-stretch:62%!important;text-transform:uppercase;letter-spacing:0;color:#fff}
+#v-gym .rthumbs{gap:6px!important;margin:14px 0 12px!important}
+#v-gym .rth{width:40px!important;height:40px!important;border-radius:50%!important;background:transparent!important;border:1px solid var(--hair2)!important;font:500 9.5px var(--cap)!important;color:var(--dim)!important;overflow:hidden}
+#v-gym .rth img{filter:grayscale(1) contrast(1.1)}
+#v-gym .rsum{font:400 14.5px/1.5 var(--sf)!important;color:#9a9a9a!important}
 #g-routines .ph2{align-items:center}
 #g-routines .ph2 .tag{color:#fff}
 
@@ -290,7 +287,7 @@ input[type=checkbox]:not(.sl-sw):not(.me-sw){border-radius:50%;border-color:var(
 .sm-tags .on,.sm-tags button.on{background:#fff!important;color:#000!important}
 .sh-v{font-family:var(--disp)!important;font-stretch:62%!important}
 .addset{display:flex!important;align-items:center;justify-content:center;text-align:center}
-#g-routines .rcard .btn{border-radius:999px!important}
+#v-gym .rcard .btn{border-radius:999px!important}
 #g-routines .ph2 .tag{display:none}
 .sw-line{filter:drop-shadow(0 0 6px rgba(255,255,255,.28))!important}
 
@@ -387,3 +384,27 @@ html:has(#v-alter.aego.on) .inkflare{display:none}
 #v-alter.aego.ink::before,#v-alter.aego.ink::after{display:none!important}
 
 html:has(#v-alter.aego.on){overflow-x:clip}
+
+/* ranks keep their own colours (badge, title, bar, chips); only the box around them goes black and grey */
+.rlwin{background:transparent!important;border:0!important;border-top:1px solid var(--hair)!important;border-bottom:1px solid var(--hair)!important;border-radius:0!important;box-shadow:none!important;padding:18px 0!important}
+.rlwin:hover{border-color:var(--hair2)!important}
+.rlwho small{font:500 10px var(--cap)!important;letter-spacing:.16em}
+.rlwho small.dim{font:500 10px var(--cap)!important;letter-spacing:.06em}
+.rlwho b{font:800 34px/.95 var(--disp)!important;font-stretch:62%!important;letter-spacing:.01em}
+.rlwin .rpgbar{height:3px;border-radius:2px}
+.rlwrow small{font:500 9.5px var(--cap)!important;letter-spacing:.1em;text-transform:uppercase;color:var(--dim)!important}
+.rlwin *{background-color:transparent}
+.rlwin .rpgbar{background:rgba(255,255,255,.1)!important}
+.rlwrow{border-top-color:var(--hair)!important}
+/* quick start: a plain ruled block, the play button inverted with a black glyph */
+.bigstart{background:transparent!important;border:1px solid var(--hair2)!important;border-radius:20px!important;box-shadow:none!important}
+.bigstart .tag{color:var(--dim)!important}
+.bigstart b{font:800 34px/.95 var(--disp)!important;font-stretch:62%!important;text-transform:uppercase;letter-spacing:0}
+.bigstart::after{background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M8 5.6v12.8a1 1 0 0 0 1.52.85l10.4-6.4a1 1 0 0 0 0-1.7L9.52 4.75A1 1 0 0 0 8 5.6z' fill='%23000'/%3E%3C/svg%3E") center/20px no-repeat!important;box-shadow:none!important}
+
+/* workout history entries: ruled, name in the display face */
+#v-gym .wcard{background:transparent!important;border:0!important;border-bottom:1px solid var(--hair)!important;border-radius:0!important;padding:18px 0!important}
+#v-gym .wcard .wname,#v-gym .wcard h3,#v-gym .wcard>b:first-child{font:800 28px/.95 var(--disp)!important;font-stretch:62%!important;text-transform:uppercase}
+.rlwin::before,.rlwin::after{display:none!important}
+.bigstart{padding-right:84px!important}
+.bigstart b{font-size:30px!important}

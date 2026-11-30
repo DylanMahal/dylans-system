@@ -2987,16 +2987,11 @@ html.inkfull-on .inkfull{z-index:2147483000;background:#0a0a0a!important;backdro
 #v-today .prog .pb{padding:18px 20px!important}
 /* calmer overlays on phones so surfaces read clean */
 @media (max-width:600px){.fx .scanfx{background:repeating-linear-gradient(to bottom,rgba(255,255,255,.02) 0 1px,transparent 1px 3px)}.fx #noise{opacity:.03}}
-/* today: block strip as a scrollable row of chips */
-#v-today .strip{height:auto;display:flex;gap:8px;margin:14px -2px 4px;padding:2px 2px 6px;border:0;background:none;border-radius:0;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;scroll-snap-type:x proximity}
-#v-today .strip::-webkit-scrollbar{display:none}
-#v-today .strip button{flex:none!important;display:flex;flex-direction:column;gap:3px;min-width:88px;padding:10px 14px 12px;border:1px solid var(--thair)!important;border-radius:14px!important;background:var(--tcard);color:#fff;overflow:hidden;scroll-snap-align:start}
-#v-today .strip button .t{font:500 12px var(--sf);color:#8e8e93}
-#v-today .strip button .n{display:block!important;font:600 14px var(--sf);color:#fff;letter-spacing:-.01em}
-#v-today .strip button.past{opacity:.45}
-#v-today .strip button.cur{background:rgba(255,42,109,.13);border-color:rgba(255,42,109,.55)!important}
-#v-today .strip button.cur .t{color:#ff6b97}
-#v-today .strip button .fill{left:0;bottom:0;height:3px;border-radius:0;background:var(--pink);opacity:.9}
-#v-today .strip .nowline{display:none}
 #moneyKv{grid-template-columns:repeat(3,minmax(0,1fr))}
 @media (max-width:860px){#moneyKv{grid-template-columns:repeat(2,minmax(0,1fr))}#moneyKv>:first-child{grid-column:1/-1}}
+.gymtog{appearance:none;display:flex;align-items:center;justify-content:space-between;width:100%;padding:10px 14px;background:none;border:0;border-bottom:1px solid var(--line2);color:var(--dim);font:600 13px var(--sf);cursor:pointer;text-align:left}
+.gymtog .gt-sw{position:relative;width:38px;height:22px;border-radius:11px;background:rgba(255,255,255,.12);transition:background .2s}
+.gymtog .gt-sw i{position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:#fff;transition:transform .2s}
+.gymtog[aria-pressed="true"]{color:#fff}
+.gymtog[aria-pressed="true"] .gt-sw{background:var(--pink)}
+.gymtog[aria-pressed="true"] .gt-sw i{transform:translateX(16px)}
