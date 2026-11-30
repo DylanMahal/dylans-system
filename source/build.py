@@ -29,7 +29,7 @@ cfg=json.load(open('config.json')) if os.path.exists('config.json') else {"supab
 open(f'{dist}/config.js','w').write('window.APP_CONFIG='+json.dumps(cfg)+';\n')
 man={"name":"Dylan's System","short_name":"System","description":"Daily plan, gym, journal and money.","start_url":"./#today","scope":"./","display":"standalone","display_override":["fullscreen","standalone"],"orientation":"any","background_color":"#050505","theme_color":"#050505",
  "icons":[{"src":"icons/icon-192.png?v=2","sizes":"192x192","type":"image/png"},{"src":"icons/icon-512.png?v=2","sizes":"512x512","type":"image/png"},{"src":"icons/maskable-512.png?v=2","sizes":"512x512","type":"image/png","purpose":"maskable"}],
- "shortcuts":[{"name":"Today","url":"./#today"},{"name":"Journal","url":"./#journal"},{"name":"Focus","url":"./#tools"}]}
+ "shortcuts":[{"name":"Today","url":"./#today"},{"name":"Journal","url":"./#journal"},{"name":"Tools","url":"./#tools"}]}
 open(f'{dist}/manifest.webmanifest','w').write(json.dumps(man,indent=1))
 bman={"id":"./body.html","name":"Body","short_name":"Body","description":"Training, food and rest.","start_url":"./body.html#gym","scope":"./","display":"standalone","display_override":["fullscreen","standalone"],"orientation":"any","background_color":"#000000","theme_color":"#000000",
  "icons":[{"src":"icons/body-192.png?v=1","sizes":"192x192","type":"image/png"},{"src":"icons/body-512.png?v=1","sizes":"512x512","type":"image/png"},{"src":"icons/body-maskable-512.png?v=1","sizes":"512x512","type":"image/png","purpose":"maskable"}],

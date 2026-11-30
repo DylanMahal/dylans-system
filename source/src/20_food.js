@@ -65,7 +65,7 @@ function fLog(){const el=$('foodBody');FD=FD||DAYK;const x=fDay(FD),B=fBudget(),
   <div class="panel"><div class="ph"><span class="tag">Notes</span></div><div class="pb"><textarea class="inp" id="fNote" rows="2" placeholder="How did today go?">${esc(x.note||'')}</textarea></div></div>`;
   el.onclick=fLogClick;el.oninput=e=>{if(e.target.id==='fNote'){x.note=e.target.value;clearTimeout(fLog.t);fLog.t=setTimeout(()=>saveDay(FD),600)}}}
 function fAutoMeal(){const h=new Date().getHours();return h>=5&&h<11?'b':h<15?'l':h>=17&&h<22?'d':'s'}
-function fAmt(e){if(e.quick)return 'quick add';const q=+e.q||1;return e.u&&e.u!=='g'?`${r1(q)} × ${e.u}`:`${Math.round(e.g)} g`}
+function fAmt(e){if(e.quick)return CLEAN?'':'quick add';const q=+e.q||1;return e.u&&e.u!=='g'?`${r1(q)} × ${e.u}`:`${Math.round(e.g)} g`}
 function fLogClick(e){const b=e.target.closest('button');if(!b)return;const x=fDay(FD);
   if(b.dataset.fd){const d=new Date(FD+'T12:00');d.setDate(d.getDate()+(+b.dataset.fd));const k=ymd(d);if(k>DAYK)return;FD=k;renderFood();return}
   if(b.dataset.fadd)return fAdd(b.dataset.fadd);
