@@ -130,3 +130,8 @@ input[type=checkbox]:not(.sl-sw):not(.me-sw){border-radius:50%}
 .statcards>div{border:.5px solid rgba(255,255,255,.06);border-radius:20px}
 .panel .statcards>div,.panel .wr-tile{background:var(--bg3);border-color:transparent;border-radius:18px}
 .sheet .btn{border-radius:999px}
+
+/* gym sub-tabs: fit them instead of scrolling behind a fade (the fade hid the last tab even on iPad) */
+.gseg{-webkit-mask-image:none;mask-image:none;overflow:visible}
+.gseg button{flex:1 1 auto}
+@media (max-width:600px){.gseg button{padding:0 6px;font-size:12.5px;letter-spacing:-.02em}}
