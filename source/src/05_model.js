@@ -14,6 +14,9 @@ function daysFrom(str){if(!str)return null;const s=String(str);const set=new Set
   if(/\bSaturday\b/.test(s))set.add('Sat');if(/\bSunday\b/.test(s))set.add('Sun');return set.size?set:null}
 /* max budget: every item. live budget: in plan and flagged to count */
 const inLive=s=>s.status==='active'&&!!s.inb;
+/* block header names: two renamed, first letter capitalised, lm -> LM */
+function blockName(t){t=String(t||'').trim();if(/^life admin/i.test(t))t='Train';else if(/^walk/i.test(t))t='Afternoon';
+  return t.replace(/lm/gi,'LM').replace(/^[a-z]/,c=>c.toUpperCase())}
 function rebuild(){
   // stack
   const st=D.stack.map(s=>{const o=applyP({...s},'st:'+s.row);if(!o)return null;if(o.edited)o.monthly=stackMonthly(o);return o}).filter(Boolean).concat(newOf('st:').map(o=>({...o,monthly:stackMonthly(o)})));
@@ -21,7 +24,7 @@ function rebuild(){
   const plans={};
   for(const kind of ['weekday','weekend']){const pre=kind==='weekday'?'wd':'we';const P=D[kind];
     plans[kind]=P.blocks.map((b,bi)=>{const m=b.title.match(/(\d{2}):(\d{2})\s*–\s*(\d{2}):(\d{2})\s*·\s*(.*)/);let s=+m[1]*60+ +m[2],e=+m[3]*60+ +m[4];if(e<=s)e+=1440;
-      const ttl=(typeof TITLES!=='undefined'&&TITLES[pre]&&TITLES[pre][bi])||m[5];let items=b.items.map(it=>applyP({...it},pre+':'+it.row)).filter(Boolean).concat(newOf(pre+':').filter(n=>n._ctx&&n._ctx.block===b.row));
+      const ttl=blockName((typeof TITLES!=='undefined'&&TITLES[pre]&&TITLES[pre][bi])||m[5]);let items=b.items.map(it=>applyP({...it},pre+':'+it.row)).filter(Boolean).concat(newOf(pre+':').filter(n=>n._ctx&&n._ctx.block===b.row));
       items=items.map(it=>{if(typeof it.item!=='string')it={...it,item:it.item==null?'':String(it.item)};let t=parseT(it.time);if(t!==null&&t<s-60)t+=1440;return {...it,t,days:daysFrom(it.sched)||daysFrom(it.item),cmp:CMP.has(it.type),tk:pre+'|'+(it.time||'')+'|'+it.item}}).sort((a,b)=>(a.t??9999)-(b.t??9999)||(a.row||9e9)-(b.row||9e9));
       return {s,e,title:ttl,short:ttl.replace(/\s*\(.*?\)/g,'').replace(/\s*→.*$/,'').trim(),items,row:b.row,bi}});}
   /* an item whose time falls outside its block moves to the block that covers that time */

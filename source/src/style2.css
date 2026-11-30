@@ -2946,3 +2946,7 @@ html.inkfull-on .inkfull{z-index:2147483000;background:#0a0a0a!important;backdro
 .curw{flex-wrap:wrap}.curw .curh{flex-basis:100%;margin:0}.curh:empty{display:none}
 #mX.xbtn,.xbtn{width:32px;height:32px;min-width:32px;min-height:32px;padding:0;border:0;border-radius:50%;background:rgba(255,255,255,.1);color:#bbb;display:inline-flex;align-items:center;justify-content:center}
 .xbtn:hover{background:rgba(255,255,255,.16);color:#fff}
+
+/* stack rows left out of the live budget: cost greyed and struck through */
+.tr.nolive .co{opacity:.45;text-decoration:line-through;text-decoration-thickness:1px}
+.bh .ti{text-transform:none}
