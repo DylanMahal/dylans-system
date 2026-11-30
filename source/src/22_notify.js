@@ -4,10 +4,15 @@
 const VAPID_PUB='BHHSvXm_9iKVpSZSPkmn2jm_1IiM9rzT5cFtPdOzmpNn6cwQzidSZYJKVYc-p7bYgeisTYvVWIsYmOAW-fGhwoU';
 const NKINDS=[['plan','plan blocks','when each block of your day starts'],['dose','doses','protocol doses at their times'],['rest','gym rest timer','when rest is over, even if you left the app'],['focus','focus timer','when a focus session ends'],['fast','fasting','when you hit your fasting goal'],['bed','bedtime','30 min before your sleep time'],['cal','calendar events','10 min before each event (or what you set on the event)'],['peak','peak check-ins','when a med should be working best'],['review','monthly review','last Sunday of the month at 19:00']];
 let NSET=LS.get('notify')||{on:false,k:{plan:true,dose:true,rest:true,focus:true,fast:true,bed:true,leet:true,water:false}};
+/* The Body app (body.html) never subscribes: on iPhone/iPad each home-screen app has its own subscription, and one
+   per device keeps pushes from doubling up. It still queues its own timers (rest, fasting), which reach whichever
+   devices the main app turned notifications on for; a tap opens that view in the main app. */
+if(APP==='body')NSET={...NSET,on:false};
+let NBODY=0;async function nBodyOn(){if(APP==='body'&&!NSET.on&&Date.now()-NBODY>6e4){NBODY=Date.now();try{const d=await load('push/subs');NSET.on=!!(d&&d.list&&d.list.length)}catch(e){}}return NSET.on}
 if(NSET.k&&NSET.k.cal==null)NSET.k.cal=true;['mood','peak','people','review'].forEach(k=>{if(NSET.k&&NSET.k[k]==null)NSET.k[k]=true});
-const nOn=k=>NSET.on&&NSET.k[k];
+const nOn=k=>(NSET.on||APP==='body')&&NSET.k[k]; // in the Body app pushOne makes the real check
 function b64u(s){const p='='.repeat((4-s.length%4)%4);const b=atob((s+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from([...b].map(c=>c.charCodeAt(0)))}
-async function nSubscribe(){if(!('serviceWorker' in navigator)||!('PushManager' in window))return 'This device can\'t do web notifications here. On iPhone/iPad they work in the home-screen app (iOS 16.4+).';
+async function nSubscribe(){if(APP==='body')return 'Turn notifications on in the main System app.';if(!('serviceWorker' in navigator)||!('PushManager' in window))return 'This device can\'t do web notifications here. On iPhone/iPad they work in the home-screen app (iOS 16.4+).';
   const p=await Notification.requestPermission();if(p!=='granted')return 'Notifications are blocked, allow them in Settings → Notifications → Dylan\'s System.';
   const reg=await navigator.serviceWorker.ready;let sub=await reg.pushManager.getSubscription();if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(VAPID_PUB)});
   const cur=(await load('push/subs'))||{list:[]};const j=sub.toJSON();const dev=/iPad/.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1)?'iPad':/iPhone/.test(navigator.userAgent)?'iPhone':/Windows/.test(navigator.userAgent)?'laptop':'device';
@@ -15,19 +20,19 @@ async function nSubscribe(){if(!('serviceWorker' in navigator)||!('PushManager' 
 /* queue */
 let NQ=null;
 async function nQueue(){if(NQ)return NQ;NQ=(await load('push/q'))||{items:[]};return NQ}
-async function pushOne(tag,at,title,body,url){if(!NSET.on)return;const q=await nQueue();q.items=q.items.filter(i=>i.tag!==tag);if(at&&at>Date.now()+3000)q.items.push({id:rid()+rid(),tag,at:new Date(at).toISOString(),title,body:tag==='rest'?(body||''):'',url:url||'./'});save('push/q',q,true)}
+async function pushOne(tag,at,title,body,url){if(!await nBodyOn())return;const q=await nQueue();q.items=q.items.filter(i=>i.tag!==tag);if(at&&at>Date.now()+3000)q.items.push({id:rid()+rid(),tag,at:new Date(at).toISOString(),title,body:tag==='rest'?(body||''):'',url:url||'./'});save('push/q',q,true)}
 /* notification copy: title only, no body. Minimal by design (Dylan's call). */
 const nT=t=>{t=String(t||'').replace(/\s+/g,' ').trim();return t?t[0].toUpperCase()+t.slice(1):''};
 const nClock=m=>{const h=Math.floor(m/60)%24;return (h%12||12)+':'+pad(m%60)+(h<12?' am':' pm')};
 const nRange=(a,b)=>nClock(a).replace(/ (am|pm)$/,nClock(a).slice(-2)===nClock(b).slice(-2)?'':' $1')+' – '+nClock(b);
 const nLead=m=>!m?'Now':m>=60?'In '+(m/60)+' hr':'In '+m+' min';
 const nJoin=(...a)=>a.filter(Boolean).map(String).map(x=>x.trim()).filter(Boolean).join(' · ');
-async function pushCancel(tag){if(!NSET.on)return;const q=await nQueue();const n=q.items.length;q.items=q.items.filter(i=>i.tag!==tag);if(q.items.length!==n)save('push/q',q,true)}
+async function pushCancel(tag){if(!await nBodyOn())return;const q=await nQueue();const n=q.items.length;q.items=q.items.filter(i=>i.tag!==tag);if(q.items.length!==n)save('push/q',q,true)}
 /* self-repair: if this device thinks it's on but its subscription is missing from push/subs (Apple expired it and push-tick dropped it), register it again silently */
 let NHEALED=false;
-async function nHeal(){if(NHEALED||!NSET.on||typeof Notification==='undefined'||Notification.permission!=='granted'||!('serviceWorker' in navigator)||!('PushManager' in window))return;NHEALED=true;
+async function nHeal(){if(APP==='body')return;if(NHEALED||!NSET.on||typeof Notification==='undefined'||Notification.permission!=='granted'||!('serviceWorker' in navigator)||!('PushManager' in window))return;NHEALED=true;
   try{const reg=await navigator.serviceWorker.ready;const sub=await reg.pushManager.getSubscription();const cur=(await load('push/subs'))||{list:[]};const me=(cur.list||[]).find(s=>s.sub.endpoint===(sub&&sub.endpoint));if(me&&!(cur.list||[]).some(s=>s!==me&&s.dev===me.dev&&me.dev!=='device'))return;await nSubscribe()}catch(e){NHEALED=false}}
-async function pushSync(){if(!NSET.on)return;nHeal();const q=await nQueue();const now=Date.now(),H=now+36*36e5;const keep=q.items.filter(i=>!/^(plan|item|dose|bed|leet|water|habit|task|cal|mood|ppl|rev):/.test(i.tag)&&new Date(i.at)>now-60e3);const add=[];
+async function pushSync(){if(!NSET.on||APP==='body')return;nHeal();const q=await nQueue();const now=Date.now(),H=now+36*36e5;const keep=q.items.filter(i=>!/^(plan|item|dose|bed|leet|water|habit|task|cal|mood|ppl|rev):/.test(i.tag)&&new Date(i.at)>now-60e3);const add=[];
   const push=(tag,at,title,body,url)=>{if(at>now+5000&&at<H)add.push({id:rid()+rid(),tag,at:new Date(at).toISOString(),title,body:body||'',url:url||'./'})};
   const days=[DAYK,ymd(new Date(new Date(DAYK+'T12:00').getTime()+864e5))];
   days.forEach((dk,di)=>{const base=new Date(dk+'T00:00').getTime();const dow=new Date(dk+'T12:00').getDay();const kind=(dow===0||dow===6)?'weekend':'weekday';
@@ -44,7 +49,8 @@ async function pushSync(){if(!NSET.on)return;nHeal();const q=await nQueue();cons
   if(nOn('cal')&&typeof calEnsure==='function'&&await calEnsure())days.forEach(dk=>{const base=new Date(dk+'T00:00').getTime();calEvents(new Date(dk+'T12:00')).forEach(ev=>{if(ev.ad||ev.rm<0)return;const lead=ev.rm==null?10:ev.rm;
     push('cal:'+dk+':'+ev.id,base+(ev.s-lead)*60e3,nT(ev.t)||'Event',nRange(ev.s,ev.e),'./#week')})});
   q.items=keep.concat(add).sort((a,b)=>a.at<b.at?-1:1).slice(0,200);save('push/q',q,true)}
-function openNotify(){const sup=('serviceWorker' in navigator)&&('PushManager' in window);const perm=typeof Notification!=='undefined'?Notification.permission:'unsupported';
+function openNotify(){if(APP==='body'){openSheet('notifications',`<div class="dim" style="font-size:13px;line-height:1.5">Notifications come through the main System app. Turn them on and choose which ones there. Timers you start here (rest, fasting) still send theirs.</div><div class="bigbtns" style="margin-top:12px"><span style="flex:1"></span><button class="btn p" type="button" id="nOk">Done</button></div>`);$('nOk').onclick=closeSheet;return}
+  const sup=('serviceWorker' in navigator)&&('PushManager' in window);const perm=typeof Notification!=='undefined'?Notification.permission:'unsupported';
   openSheet('notifications',`<div class="row" style="justify-content:space-between;align-items:center"><div><b>${NSET.on&&perm==='granted'?'on for this device':'off'}</b><div class="dim" style="font-size:11px">${sup?'arrive even when the app is closed':'not supported in this browser'}</div></div><button class="btn ${NSET.on&&perm==='granted'?'':'p'}" type="button" id="nTog">${NSET.on&&perm==='granted'?'turn off':'turn on'}</button></div>
   <div class="dim" id="nMsg" style="font-size:12px;margin:8px 0"></div>
   <div class="nlist">${NKINDS.map(([k,l,d])=>`<label class="nrow"><span><b>${l}</b><span class="dim">${d}</span></span><input type="checkbox" data-nk="${k}" ${NSET.k[k]?'checked':''}></label>`).join('')}</div>

@@ -21,6 +21,7 @@ SESS = {'access_token': 'x.eyJzdWIiOiJlYTdmM2MyNC00YWYzLTRiMGMtYTk2Yi0xMGVhN2M4N
 SUBS = ['journal/mood', 'journal/notes', 'journal/tasks', 'stack/protocols', 'stack/meds',
         'goals/trends', 'goals/review']
 KV = {}
+BODY = ['gym', 'food', 'sleep', 'alter', 'media']  # the Body app's tabs (16_router.js BODYV)
 
 def seed():
     """Generic fake data so the new sections have something to render."""
@@ -110,6 +111,7 @@ async def run(base):
         if errs: fails.append(('boot', ' / '.join(errs))); errs.clear()
         tabs = await pg.eval_on_selector_all('#bnav button[data-v]', 'e=>e.map(x=>x.dataset.v)')
         if not tabs: fails.append(('boot', 'no tabs in the bottom bar: the app did not start'))
+        if set(tabs) & set(BODY): fails.append(('tabs', 'main app shows Body tabs: ' + ', '.join(set(tabs) & set(BODY))))
         for v in tabs + SUBS:
             await pg.evaluate(f"location.hash='#{v}'"); await pg.wait_for_timeout(1300)
             info = await pg.evaluate("""(()=>{const s=[...document.querySelectorAll('section[id^=v-]')].find(x=>getComputedStyle(x).display!=='none');
@@ -162,6 +164,27 @@ async def run(base):
             await pg.evaluate("(()=>{const b=document.querySelector('#toolSeg [data-t=focus]');b&&b.click()})()"); await pg.wait_for_timeout(800)
             await pg.fill('#fzCin', 'smoke task'); await pg.press('#fzCin', 'Enter')
         await flow('focus task', focus_task, lambda: any(x.get('t') == 'smoke task' for x in (KV.get('tools/focus') or {}).get('cl', [])))
+        # the second home-screen app: same bundle, its own tab set, manifest and icon
+        await pg.goto(base + '/body.html', wait_until='domcontentloaded'); await pg.wait_for_timeout(6000)
+        if errs: fails.append(('body boot', ' / '.join(errs))); errs.clear()
+        btabs = await pg.eval_on_selector_all('#bnav button[data-v]', 'e=>e.map(x=>x.dataset.v)')
+        meta = await pg.evaluate("({m:document.querySelector('link[rel=manifest]').getAttribute('href'),h:location.hash,on:(document.querySelector('section.view.on')||{}).id})")
+        bad = []
+        if sorted(btabs) != sorted(BODY): bad.append('tabs are ' + ', '.join(btabs))
+        if meta['m'] != 'body.webmanifest': bad.append('manifest is ' + str(meta['m']))
+        if meta['on'] != 'v-gym': bad.append('opened on ' + str(meta['on']))
+        print(f"  {'FAIL' if bad else 'ok  '} body app          {'; '.join(bad)}")
+        if bad: fails.append(('body app', '; '.join(bad)))
+        for v in btabs + ['today']:  # today: a link out of the tab set still opens
+            await pg.evaluate(f"location.hash='#{v}'"); await pg.wait_for_timeout(1300)
+            info = await pg.evaluate("({on:(document.querySelector('section.view.on')||{}).id,url:location.pathname,over:document.documentElement.scrollWidth>innerWidth+1})")
+            bad = []
+            if errs: bad.append(' / '.join(errs)); errs.clear()
+            if info['on'] != 'v-' + v: bad.append('shows ' + str(info['on']))
+            if not info['url'].endswith('/body.html'): bad.append('left body.html for ' + info['url'])
+            if info['over']: bad.append('wider than the screen (sideways scroll)')
+            print(f"  {'FAIL' if bad else 'ok  '} body {v:13} {'; '.join(bad)}")
+            if bad: fails.append(('body ' + v, '; '.join(bad)))
         await b.close()
     return fails
 

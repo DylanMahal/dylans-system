@@ -45,7 +45,7 @@ async function startApp(session){
   $('nodata').hidden=ok||!!GMETA.at;
   try{const [tt,np,ni]=await Promise.all([load('today/titles'),load('today/nopct'),load('push/items')]);TITLES=tt||{};NOPCT=np?{m:{},...np}:{m:{}};if(ni)NITEMS={m:{},...ni}}catch(e){nxErr(e,'boot')}
   rebuild();booted=true;jNightTask().catch(e=>console.warn(e));if(typeof loadProto==='function')loadProto().catch(()=>{});await Promise.all([loadStackStatus(),loadActuals()]);renderPend();renderStack();renderMoney();renderTargets();
-  cur=null;go(location.hash.slice(1)||'today',true);
+  cur=null;go(location.hash.slice(1)||HOME,true);
   BFX('ui compiled · '+(cur||'today'),78);
   await loadDay();await loadTools();loadBody();BFX('day state + tools restored',90);
   startRealtime();startAgentLink();loadArtImages();flushOutbox();

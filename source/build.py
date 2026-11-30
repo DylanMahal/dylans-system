@@ -1,4 +1,4 @@
-import os,glob,json,time,sys
+import os,glob,json,time,sys,shutil
 V=str(int(time.time()))
 src='src';dist='dist'
 os.makedirs(dist,exist_ok=True)
@@ -11,12 +11,28 @@ body=open(f'{src}/body.html').read()
 body=body.replace('<body class="fx">','<body class="fx">\n'+open(f'{src}/bootfx.html').read(),1)
 html=(open(f'{src}/head.html').read()+body+open(f'{src}/tail.html').read()).replace('__V__',V)
 open(f'{dist}/index.html','w').write(html)
+# second home-screen app: the same page and bundle, a different tab set (read from data-app), name and icon.
+# It sits beside index.html so every relative URL, the service worker and the cache stay shared.
+_sub=[('<html lang="en-GB">','<html lang="en-GB" data-app="body">'),('<title>Dylan\'s System</title>','<title>Body</title>'),
+ ('content="System">','content="Body">'),('href="manifest.webmanifest"','href="body.webmanifest"'),
+ ('href="icons/apple-touch-icon.png?v=2"','href="icons/body-180.png?v=1"'),('href="icons/favicon-32.png?v=2"','href="icons/body-32.png?v=1"')]
+bhtml=html
+for a,b in _sub:
+    assert bhtml.count(a)==1,'body.html: expected one '+a  # fail the build rather than ship a half-renamed page
+    bhtml=bhtml.replace(a,b)
+open(f'{dist}/body.html','w').write(bhtml)
+os.makedirs(f'{dist}/icons',exist_ok=True)
+for f in os.listdir('icons'):shutil.copy(os.path.join('icons',f),os.path.join(dist,'icons',f))
 cfg=json.load(open('config.json')) if os.path.exists('config.json') else {"supabaseUrl":"","supabaseKey":""}
 open(f'{dist}/config.js','w').write('window.APP_CONFIG='+json.dumps(cfg)+';\n')
 man={"name":"Dylan's System","short_name":"System","description":"Daily plan, gym, journal and money.","start_url":"./#today","scope":"./","display":"standalone","display_override":["fullscreen","standalone"],"orientation":"any","background_color":"#050505","theme_color":"#050505",
  "icons":[{"src":"icons/icon-192.png?v=2","sizes":"192x192","type":"image/png"},{"src":"icons/icon-512.png?v=2","sizes":"512x512","type":"image/png"},{"src":"icons/maskable-512.png?v=2","sizes":"512x512","type":"image/png","purpose":"maskable"}],
- "shortcuts":[{"name":"Today","url":"./#today"},{"name":"Start workout","url":"./#gym"},{"name":"Journal","url":"./#journal"}]}
+ "shortcuts":[{"name":"Today","url":"./#today"},{"name":"Journal","url":"./#journal"},{"name":"Focus","url":"./#tools"}]}
 open(f'{dist}/manifest.webmanifest','w').write(json.dumps(man,indent=1))
+bman={"id":"./body.html","name":"Body","short_name":"Body","description":"Training, food and rest.","start_url":"./body.html#gym","scope":"./","display":"standalone","display_override":["fullscreen","standalone"],"orientation":"any","background_color":"#050505","theme_color":"#050505",
+ "icons":[{"src":"icons/body-192.png?v=1","sizes":"192x192","type":"image/png"},{"src":"icons/body-512.png?v=1","sizes":"512x512","type":"image/png"},{"src":"icons/body-maskable-512.png?v=1","sizes":"512x512","type":"image/png","purpose":"maskable"}],
+ "shortcuts":[{"name":"Start workout","url":"./body.html#gym"},{"name":"Food","url":"./body.html#food"},{"name":"Sleep","url":"./body.html#sleep"}]}
+open(f'{dist}/body.webmanifest','w').write(json.dumps(bman,indent=1))
 sw=open(f'{src}/sw.js').read().replace('__V__',V)
 open(f'{dist}/sw.js','w').write(sw)
 import subprocess

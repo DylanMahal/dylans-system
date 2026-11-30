@@ -60,4 +60,3 @@ async function exportAll(btn){if(!SB||!UID)return;if(btn){btn.disabled=true;btn.
     if(btn)btn.textContent=`Exported ${rows.length} documents`}catch(e){nxErr(e,'export');if(btn)btn.textContent='Export failed, try again'}finally{if(btn)btn.disabled=false}}
 if(typeof nxCmd==='function')nxCmd('export all data','export',()=>exportAll());
 if($('expAll'))$('expAll').onclick=e=>exportAll(e.currentTarget);
-document.addEventListener('click',e=>{if(e.target.closest('[data-mback]'))go('tools')});
