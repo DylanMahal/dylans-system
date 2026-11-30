@@ -91,6 +91,8 @@ function cache(mode, d) { const fm = FileManager.local(), p = fm.joinPath(fm.cac
 function lock(o) {
   /* lock-screen widgets ignore background images, so the drawing goes in as content */
   const w = new ListWidget(), f = FAM(), wh = a => new Color('#ffffff', a);
+  /* without a refresh date iOS redraws lock-screen widgets rarely; o.soon asks for a quicker retry */
+  w.refreshAfterDate = new Date(Date.now() + (o.soon ? 5 : 15) * 6e4);
   if (f === 'accessoryInline') { sf(w, o.inline || o.lines[0], Font.mediumSystemFont(12), Color.white()); return w }
   w.setPadding(0, 0, 0, 0);
   if (f === 'accessoryCircular') {
@@ -300,8 +302,8 @@ const sCol = s => new Color(s >= 80 ? '#57f5a8' : s >= 60 ? '#ffb000' : '#ff453a
 function wSleep(d) {
   const f = FAM();
   if (!acc(f) && !LOCKBG) return done(base('sleep'), cvSleep(d, f));
-  if (d.none) { if (acc(f)) return lock({ p: null, v: '–', l: 'sleep', lines: ['No sleep data yet'], inline: 'no sleep data' }); const w = base('sleep'); lbl(w, 'SLEEP', 11, 's', T2); w.addSpacer(); lbl(w, 'No data for last night yet', 14, 's', T2, 2); return w }
-  if (acc(f)) return lock({ p: d.score / 100, v: String(d.score), l: 'sleep', lines: [`Sleep ${d.score}% · ${hm(d.asleep)}`, d.start ? `${clock(d.start)} → ${clock(d.end)}` : '', `deep ${hm(d.deep)} · rem ${hm(d.rem)}`], inline: `sleep ${d.score}% · ${hm(d.asleep)}` });
+  if (d.none) { if (acc(f)) return lock({ soon: 1, p: null, v: '–', l: 'sleep', lines: ['No sleep data yet'], inline: 'no sleep data' }); const w = base('sleep'); lbl(w, 'SLEEP', 11, 's', T2); w.addSpacer(); lbl(w, 'No data for last night yet', 14, 's', T2, 2); return w }
+  if (acc(f)) return lock({ soon: d.old, p: d.score / 100, v: String(d.score), l: d.old ? 'prev' : 'sleep', lines: [`Sleep ${d.score}% · ${hm(d.asleep)}`, d.start ? `${clock(d.start)} → ${clock(d.end)}` : '', `deep ${hm(d.deep)} · rem ${hm(d.rem)}`], inline: `sleep ${d.score}% · ${hm(d.asleep)}` });
   const w = base('sleep');
   const h = w.addStack(); h.centerAlignContent(); lbl(h, d.old ? 'NIGHT BEFORE' : 'LAST NIGHT', 11, 's', T2); h.addSpacer(); lbl(h, '☾', 12, 's', new Color('#5e5ce6'));
   w.addSpacer(6);
