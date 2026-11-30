@@ -17,7 +17,7 @@ watch('stack/groups',d=>{if(d){STG={fx:{in:[],out:[]},sl:{in:[],out:[]},...d};if
 const stgHas=(g,s)=>{const G=STG[g]||{},n=norm(s.name);if((G.out||[]).some(x=>norm(x)===n))return false;if((G.in||[]).some(x=>norm(x)===n))return true;return g==='fx'?fxAuto(s):slAuto(s)};
 const fxMatch=s=>stgHas('fx',s),slMatch=s=>stgHas('sl',s);
 function stgEdit(g){const all=((typeof M!=='undefined'&&M&&M.stack)||[]).slice().sort((a,b)=>a.name.localeCompare(b.name));const lab=g==='fx'?LW('fx','Focus'):LW('sl','sleep');
-  openSheet('Edit '+lab+' group',`<div class="dim" style="font-size:12.5px;margin-bottom:10px">Tick what belongs in this group.</div><div class="stg-l">${all.map((s,i)=>`<label class="stg-i"><input type="checkbox" data-gi="${i}"${stgHas(g,s)?' checked':''}><span>${esc(s.name)}</span></label>`).join('')}</div><div class="bigbtns" style="margin-top:12px"><span style="flex:1"></span><button class="btn p" type="button" id="stgOk">Save</button></div>`);
+  openSheet('Edit '+lab+' group',`<div class="stg-l">${all.map((s,i)=>`<label class="stg-i"><input type="checkbox" data-gi="${i}"${stgHas(g,s)?' checked':''}><span>${esc(s.name)}</span></label>`).join('')}</div><div class="bigbtns" style="margin-top:12px"><span style="flex:1"></span><button class="btn p" type="button" id="stgOk">Save</button></div>`);
   $('stgOk').onclick=()=>{const G={in:[],out:[]};document.querySelectorAll('#sheetBody [data-gi]').forEach(c=>{const s=all[+c.dataset.gi];const auto=g==='fx'?fxAuto(s):slAuto(s);if(c.checked&&!auto)G.in.push(s.name);if(!c.checked&&auto)G.out.push(s.name)});STG[g]=G;save('stack/groups',STG);closeSheet();renderStack()}}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-stg]');if(b)stgEdit(b.dataset.stg)});
 const stFilter=k=>s=>k==='all'||(k==='fx'?fxMatch(s):k==='sl'?slMatch(s):k==='inb'?inLive(s):k==='edited'?s.edited:s.status===k);
@@ -39,8 +39,8 @@ function renderStackTbl(){
   let rows=M.stack.filter(stFilter(stF)).filter(s=>!catF||s.cat===catF).filter(s=>!q||[s.name,s.dose,s.route,s.sched,s.notes,s.src,s.cat].some(x=>norm(x).includes(q)));
   rows.sort((a,b)=>sortK==='monthly'&&stTier(a)-stTier(b)||(sortK==='name'?a.name.localeCompare(b.name)*sortD:((a[sortK]||0)-(b[sortK]||0))*sortD||a.name.localeCompare(b.name)));
   const ar=k=>sortK===k?(sortD<0?' ↓':' ↑'):'';
-  $('stackTbl').innerHTML=`<div class="tr hd"><button type="button" data-sort="name">name${ar('name')}</button><span class="dd2">Dose · route</span><span class="dd2">Schedule</span><button type="button" data-sort="monthly" style="text-align:right">£/month${ar('monthly')}</button><span style="text-align:right">Status</span></div>`+
-  (rows.length?rows.map(s=>`<div class="tr ${s.status}${s.monthly&&!s.inb?' nolive':''}" role="button" tabindex="0" data-k="${esc(s.key)}"><span class="nm"><i style="background:${STC[s.cat]||'#7a7a7a'}"></i><span>${esc(s.name)}</span>${s.edited?'<span class="delta">Δ</span>':''}${s.cau.length?'<span class="warn" title="Has cautions">⚠︎</span>':''}</span><span class="ds dd2">${esc([s.dose,s.route].filter(x=>x&&x!=='—').join(' · '))}</span><span class="ds dd2">${esc(s.sched&&s.sched!=='—'?s.sched:'')}</span><span class="co num">${s.monthly?gbp(s.monthly,2):(s.price==='owned'?'<span class="dim">Owned</span>':'<span class="dim">—</span>')}</span><span class="row" style="justify-content:flex-end;gap:6px"><button class="ed" type="button" data-sed="${esc(s.key)}">✎</button><span class="st ${s.status}">${STATUSL[s.status]}</span></span></div>`).join(''):`<div class="tr hd" style="color:var(--dim)">no match for "${esc(q)}"</div>`);
+  $('stackTbl').innerHTML=`<div class="tr hd"><button type="button" data-sort="name">name${ar('name')}</button><span class="dd2">Dose route</span><span class="dd2">Schedule</span><button type="button" data-sort="monthly" style="text-align:right">£/month${ar('monthly')}</button><span style="text-align:right">Status</span></div>`+
+  (rows.length?rows.map(s=>`<div class="tr ${s.status}${s.monthly&&!s.inb?' nolive':''}" role="button" tabindex="0" data-k="${esc(s.key)}"><span class="nm"><i style="background:${STC[s.cat]||'#7a7a7a'}"></i><span>${esc(s.name)}</span>${s.edited?'<span class="delta">Δ</span>':''}${s.cau.length?'<span class="warn" title="Has cautions">⚠︎</span>':''}</span><span class="ds dd2">${esc([s.dose,s.route].filter(x=>x&&x!=='—').join(' '))}</span><span class="ds dd2">${esc(s.sched&&s.sched!=='—'?s.sched:'')}</span><span class="co num">${s.monthly?gbp(s.monthly,2):(s.price==='owned'?'<span class="dim">Owned</span>':'<span class="dim">—</span>')}</span><span class="row" style="justify-content:flex-end;gap:6px"><button class="ed" type="button" data-sed="${esc(s.key)}">✎</button><span class="st ${s.status}">${STATUSL[s.status]}</span></span></div>`).join(''):`<div class="tr hd" style="color:var(--dim)">no match for "${esc(q)}"</div>`);
 }
 $('stChips').onclick=e=>{const b=e.target.closest('.chip');if(!b)return;stF=b.dataset.s;renderStack();glitchAll()};
 $('catChips').onclick=e=>{const b=e.target.closest('.chip');if(!b)return;catF=catF===b.dataset.c?null:b.dataset.c;renderStack();glitchAll()};
@@ -58,7 +58,7 @@ function openDrawer(key){
   <div class="chips" id="dSt" style="margin:0 0 6px">${['active','paused','notinplan'].map(x=>`<button class="chip" type="button" data-dst="${x}" aria-pressed="${s.status===x}">${STATUSL[x]}</button>`).join('')}</div><span class="dim" style="display:block;font-size:11px;margin-bottom:14px">${s.edited?'edited':''}</span>
   <dl>${row('dose',s.dose)}${row('route',s.route)}${row('schedule',s.sched)}${row('taken at',s.times.join(', '))}${row('source',s.src)}${row('pack price',isNum(s.price)?gbp(s.price,2):s.price)}${row('units / pack',s.units)}${row('used / week',s.perweek)}${row('weekly',wk?gbp(wk,2):'')}${row('monthly',s.monthly?gbp(s.monthly,2):'')}${row('yearly',s.monthly?gbp(s.monthly*12,0):'')}</dl>
   ${s.notes?`<div class="sect"><span class="tag">Notes</span>${esc(s.notes)}</div>`:''}
-  ${s.cau.length?`<div class="sect"><span class="tag">Interactions & cautions · from your plan</span>${s.cau.map(c=>`<div class="ca">${esc(c)}</div>`).join('')}</div>`:''}
+  ${s.cau.length?`<div class="sect"><span class="tag">Interactions & cautions from your plan</span>${s.cau.map(c=>`<div class="ca">${esc(c)}</div>`).join('')}</div>`:''}
   ${trialBox(s)}
   ${s.monthly&&M.rate?`<div class="sect"><span class="tag">Costs you</span><span style="font-size:22px;font-weight:800" class="num">${(s.monthly/M.rate).toFixed(1)} h</span> <span class="dim">of work a month</span></div>`:''}`;
   $('drawer').classList.add('on');$('drawer').setAttribute('aria-hidden','false');$('scrim').classList.add('on');$('dClose').onclick=closeDrawer;$('dEdit').onclick=()=>editStack(s);$('dSt').onclick=e=>{const b=e.target.closest('[data-dst]');if(!b)return;setStackStatus(s.name,b.dataset.dst);openDrawer(key)};$('dClose').focus();
@@ -69,17 +69,17 @@ function closeDrawer(){$('drawer').classList.remove('on');$('drawer').setAttribu
 $('scrim').onclick=()=>{closeDrawer();closeSheet()};
 function openPendDrawer(){
   const ent=Object.entries(EDITS.p);
-  const where=k=>{const [a,b]=k.split(':');const sheet=SHEET_OF[a];return b==='n'?`${sheet} · new row`:a==='inc'?`${sheet} · income`:`${sheet} · row ${b}`};
+  const where=k=>{const [a,b]=k.split(':');const sheet=SHEET_OF[a];return b==='n'?`${sheet} new row`:a==='inc'?`${sheet} income`:`${sheet} row ${b}`};
   const label=(k,p)=>{if(k==='inc:')return 'income';return p.name||p.item||findName(k)||(p._was)||k};
   const what=p=>p._del?'delete row':p._new?'add row':Object.keys(p).filter(x=>x[0]!=='_').map(f=>f+' → '+(p[f]===true?'Yes':p[f]===false?'No':p[f]??'blank')).join(', ');
-  const stTxt={live:'<b class="ok">● live</b> · your laptop is linked to Stack Budget.xlsx. Edits from any device go into Excel within about 30 seconds, and changes made in Excel show up here.',
-    err:'<b class="bad">! problem</b> · '+esc(XLMSG),
-    off:'<b>· laptop not linked right now</b>'+(XLMSG?' · '+esc(XLMSG):'')+' · edits are saved and show everywhere; they go into Excel as soon as the laptop is on and the sync agent is running.'}[XLSTATE]||'';
+  const stTxt={live:'<b class="ok">● live</b> your laptop is linked to Stack Budget.xlsx. Edits from any device go into Excel within about 30 seconds, and changes made in Excel show up here.',
+    err:'<b class="bad">! problem</b> '+esc(XLMSG),
+    off:'<b>Laptop not linked</b>'+(XLMSG?' '+esc(XLMSG):'')+' edits are saved and show everywhere; they go into Excel as soon as the laptop is on and the sync agent is running.'}[XLSTATE]||'';
   $('drawer').innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center"><span class="tag pink">Excel sync</span><button class="iconbtn xbtn" type="button" id="dClose" aria-label="Close"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17"/></svg></button></div>
   <h3>${ent.length?ent.length+' edit'+(ent.length===1?'':'s')+' queued':'all synced'}</h3>
   <p style="font-size:12px;margin:0 0 10px;line-height:1.6">${stTxt}</p>
-  <p class="dim" style="font-size:12px;margin:0 0 14px">Sheet data from ${esc(GMETA.src==='excel'?'Excel':'the build snapshot')} · ${esc(ago(GMETA.at)||'—')}</p>
-  <ul class="pl">${ent.map(([k,p])=>`<li><span><b>${esc(label(k,p))}</b></span><button class="iconbtn" type="button" data-undo="${esc(k)}">Undo</button><span class="s">${esc(where(k))} · ${esc(what(p))}${p._err?`<br><span class="bad">${esc(p._err)}</span>`:''}${p._lost?'<br><span class="bad">This row was removed or renamed in Excel, so the edit has nowhere to go. Undo it or redo it on the new row.</span>':''}</span>${p._err?`<button class="iconbtn" type="button" data-retry="${esc(k)}">Retry</button>`:''}</li>`).join('')}</ul>`;
+  <p class="dim" style="font-size:12px;margin:0 0 14px">Sheet data from ${esc(GMETA.src==='excel'?'Excel':'the build snapshot')} ${esc(ago(GMETA.at)||'—')}</p>
+  <ul class="pl">${ent.map(([k,p])=>`<li><span><b>${esc(label(k,p))}</b></span><button class="iconbtn" type="button" data-undo="${esc(k)}">Undo</button><span class="s">${esc(where(k))} ${esc(what(p))}${p._err?`<br><span class="bad">${esc(p._err)}</span>`:''}${p._lost?'<br><span class="bad">This row was removed or renamed in Excel, so the edit has nowhere to go. Undo it or redo it on the new row.</span>':''}</span>${p._err?`<button class="iconbtn" type="button" data-retry="${esc(k)}">Retry</button>`:''}</li>`).join('')}</ul>`;
   $('drawer').classList.add('on');$('drawer').setAttribute('aria-hidden','false');$('scrim').classList.add('on');$('dClose').onclick=closeDrawer;
   $('drawer').querySelectorAll('[data-undo]').forEach(b=>b.onclick=()=>{dropPatch(b.dataset.undo);openPendDrawer()});
   $('drawer').querySelectorAll('[data-retry]').forEach(b=>b.onclick=()=>{const p=EDITS.p[b.dataset.retry];if(p){delete p._err;EDITS.p[b.dataset.retry]={...p,_retry:Date.now()};saveEdits();lastOpsJson='';publishOps();openPendDrawer()}});
@@ -99,8 +99,8 @@ function setStackStatus(name,st){const was=(M.stack||[]).find(x=>norm(x.name)===
   if(st==='active'&&was&&was.status!=='active')backInToday(name)}
 /* an item moved back to "in plan" reappears on today: say where */
 function backInToday(name){const n=norm(name),hits=[];
-  for(const kind of ['weekday','weekend'])(M.plans[kind]||[]).forEach(b=>b.items.forEach(i=>{if(norm(i.item)===n)hits.push((i.time||'any time')+' · '+b.short+(kind!==planKind?' ('+kind+')':''))}));
-  bToast(hits.length?dn(name)+' is back in today · '+[...new Set(hits)].join(', '):dn(name)+' is in plan, but has no slot in today yet')}
+  for(const kind of ['weekday','weekend'])(M.plans[kind]||[]).forEach(b=>b.items.forEach(i=>{if(norm(i.item)===n)hits.push((i.time||'any time')+' '+b.short+(kind!==planKind?' ('+kind+')':''))}));
+  bToast(hits.length?dn(name)+' is back in today '+[...new Set(hits)].join(', '):dn(name)+' is in plan, but has no slot in today yet')}
 watch('stack/status',d=>{if(d){STOVR={map:{},...d};rebuild()}});
 
 /* ---- personal trial: a start and a review date per item, and sleep / mood / recovery before vs since ---- */
@@ -111,7 +111,7 @@ function trialBox(s){const t=stdOf(s.name);const dn=t.start?Math.max(0,Math.roun
   const rv=t.review?Math.round((new Date(t.review+'T12:00')-new Date(DAYK+'T12:00'))/864e5):null;
   return `<div class="sect" id="dTrialBox"><span class="tag">Personal trial</span>
     <div class="row trf" style="gap:8px;flex-wrap:wrap"><label class="dim">Started<input class="inp" type="date" data-trf="start" value="${esc(t.start||'')}"></label><label class="dim">Review on<input class="inp" type="date" data-trf="review" value="${esc(t.review||'')}"></label></div>
-    ${t.start?`<div class="dim" style="font-size:12px;margin-top:6px">Day ${dn}${rv!=null?rv>0?` · review in ${rv} day${rv>1?'s':''}`:t.reviewed?' · reviewed '+esc(nice(t.reviewed)):' · <b style="color:#ffd60a">review due</b>':''}</div>`:'<div class="dim" style="font-size:12px;margin-top:6px">Set a start date to compare</div>'}
+    ${t.start?`<div class="dim" style="font-size:12px;margin-top:6px">Day ${dn}${rv!=null?rv>0?` review in ${rv} day${rv>1?'s':''}`:t.reviewed?' reviewed '+esc(nice(t.reviewed)):' <b style="color:#ffd60a">review due</b>':''}</div>`:'<div class="dim" style="font-size:12px;margin-top:6px">Set a start date to compare</div>'}
     ${t.review&&t.review<=DAYK&&!t.reviewed?'<button type="button" class="btn" id="dTrRev" style="margin-top:8px">Mark reviewed</button>':''}
     <div id="dTrial">${t.start?'<div class="dim" style="font-size:12px;margin-top:8px">Reading your data…</div>':''}</div></div>`}
 let TRD=null,TRDT=0;
@@ -131,7 +131,7 @@ async function trialHtml(s){const t=stdOf(s.name);if(!t.start)return '';const en
 /* Today: trials due a review and protocols running low */
 function extraNudges(){let h='';
   if(typeof M!=='undefined'&&M&&M.stack)Object.entries(STD.map).forEach(([k,t])=>{if(!t||!t.review||t.review>DAYK||t.reviewed)return;const s=M.stack.find(x=>norm(x.name)===k);if(!s)return;
-    h+=`<button type="button" class="nx-card nx-row" data-trgo="${esc(s.key)}" style="display:flex;align-items:center;gap:12px;padding:12px 16px;border:0"><span class="nx-ic" style="background:#5e5ce6">✓</span><span style="flex:1;min-width:0"><span class="nx-t2">Review ${esc(s.name)}</span><span class="nx-xs" style="display:block">Trial review date reached · see before vs after</span></span><span class="nx-pill">Open</span></button>`});
+    h+=`<button type="button" class="nx-card nx-row" data-trgo="${esc(s.key)}" style="display:flex;align-items:center;gap:12px;padding:12px 16px;border:0"><span class="nx-ic" style="background:#5e5ce6">✓</span><span style="flex:1;min-width:0"><span class="nx-t2">Review ${esc(s.name)}</span><span class="nx-xs" style="display:block">Trial review due</span></span><span class="nx-pill">Open</span></button>`});
   if(typeof PROTO!=='undefined'&&typeof invInfo==='function')PROTO.list.filter(c=>c.active).forEach(c=>{let i;try{i=invInfo(c)}catch(e){return}if(i.daysLeft==null||i.daysLeft>7)return;
     h+=`<button type="button" class="nx-card nx-row" data-lowgo="1" style="display:flex;align-items:center;gap:12px;padding:12px 16px;border:0"><span class="nx-ic" style="background:${i.daysLeft<=3?'#ff453a':'#ff9f0a'}">!</span><span style="flex:1;min-width:0"><span class="nx-t2">${esc(c.name)} running low</span><span class="nx-xs" style="display:block">${i.daysLeft} day${i.daysLeft===1?'':'s'} left at your current dose</span></span><span class="nx-pill">Restock</span></button>`});
   return h}

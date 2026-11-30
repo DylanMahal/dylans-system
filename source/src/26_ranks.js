@@ -54,7 +54,7 @@ const rlChip=(score,sz=20)=>{const r=rlOf(score);return `<span class="rlchip" st
 /* strength standards: beginner, novice, intermediate, advanced, elite. Every exercise is matched to one rule (first hit wins).
    Load rules are 1RM as a multiple of bodyweight (per dumbbell / kettlebell / handle / arm for one-hand work), scaled to an 80 kg lifter.
    Cable and machine numbers come from crowd 1RM data for those machines, so stack brands that run light or heavy are corrected in the brand rules.
-   k: w load (default) · r reps · b bodyweight lift (reps when logged as bodyweight, else bodyweight + added load) · s seconds · v speed km/h
+   k: w load (default) r reps b bodyweight lift (reps when logged as bodyweight, else bodyweight + added load) s seconds v speed km/h
    r: reps ladder used when a set has no weight on it */
 const RLR5=[10,20,30,45,60],RLRX=[8,15,25,35,50],RLDR=[5,10,16,24,34],RLCORE=[10,25,45,65,90];
 const RL_R=[
@@ -268,7 +268,7 @@ function rlLive(){if(!ACTIVE)return 0;const w={...ACTIVE,ex:ACTIVE.ex.map(x=>({.
   let n=0;ACTIVE.ex.forEach(x=>{const e=exOf(x);const b=bests(e.id,ACTIVE.id);x.sets.forEach(s=>{if(s.done&&s.t!=='w'&&isPR(e,s,b))n++})});w._prs=n;delete w.prs;return rlSession(w)}
 /* toast when a ticked set moves an exercise up a division */
 function rlUpToast(name,from,to){const a=rlOf(from),b=rlOf(to);const t=document.createElement('div');t.className='rltoast';t.style.setProperty('--rc',RL[b.t][1]);
-  t.innerHTML=`${rlBadge(to,40)}<span><small>rank up · ${esc(name)}</small><b>${b.name}</b><small class="dim">from ${a.name}</small></span>`;document.body.appendChild(t);
+  t.innerHTML=`${rlBadge(to,40)}<span><small>rank up ${esc(name)}</small><b>${b.name}</b><small class="dim">from ${a.name}</small></span>`;document.body.appendChild(t);
   try{navigator.vibrate&&navigator.vibrate([20,40,40])}catch(e){}setTimeout(()=>t.remove(),3200)}
 /* what it takes to reach the next division, in the unit the exercise is scored in */
 function rlNext(e,score){const std=rlStd(e);if(!std||!std.s||score>=21)return '';const s=std.s;const P=[[0,0],[s[0],3],[s[1],6],[s[2],9],[s[3],12],[s[4],15],[s[4]*1.15,18],[s[4]*1.3,21]];
@@ -297,7 +297,7 @@ function rlWindow(){const ov=rlOverall();if(ov==null)return `<div class="rlwin e
   </button>`}
 function rlOpen(){const ov=rlOverall();const r=rlOf(ov||0);const L=rlTopList(40);const S=WORKOUTS.slice(0,12).map(w=>[w,rlSession(w)]);
   openSheet('ranks',`<div class="rlfull" style="--rc:${RL[r.t][1]}">
-    ${ov!=null?`<div class="rlsum">${rlBadge(ov,72)}<div><span class="dim">Overall · avg of your top 5 lifts</span><b>${r.name}</b></div></div>`:''}
+    ${ov!=null?`<div class="rlsum">${rlBadge(ov,72)}<div><span class="dim">Overall</span><b>${r.name}</b></div></div>`:''}
     <div class="rpgsec">Lifts</div><div class="rlexl">${L.map(([e,sc])=>`<button type="button" data-rlex="${esc(e.id)}">${rlBadge(sc,24)}<span>${esc(e.n)}</span><b style="color:${RL[rlOf(sc).t][1]}">${rlOf(sc).name}</b></button>`).join('')||'<span class="dim">No ranked lifts yet.</span>'}</div>
     ${S.length?`<div class="rpgsec">Recent sessions</div><div class="rlexl">${S.map(([w,sc])=>`<button type="button" data-rlw="${esc(w.id)}">${rlBadge(sc,24)}<span>${esc(w.name)} <small class="dim">${esc(nice(w.date).toLowerCase())}</small></span><b style="color:${RL[rlOf(sc).t][1]}">${rlOf(sc).name}</b></button>`).join('')}</div>`:''}
     <div class="rpgsec">Ladder</div><div class="rlladder">${RL.map((t,i)=>`<span style="--rc:${t[1]}">${rlBadge(i*3+(i<7?2:0),30)}<small>${t[0]}</small></span>`).join('')}</div>

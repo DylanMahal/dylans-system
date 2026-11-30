@@ -142,8 +142,8 @@ function calEdit(o,orig){let c=o.c||'other';const rk=calRepKind(o.rep,o.date),wd
   $('ceT').onkeydown=e=>{if(e.key==='Enter')$('ceOk').click()}}
 function calDelete(ev){if(ev.kind==='ev')calAsk('Delete',sc=>calCommit(ev,null,sc));else calCommit(ev,null,'all')}
 function calDetail(ev){if(ev&&ev.id==='gymrev'){GYMV='stats';go('gym');return}if(ev&&ev.virt){go('week');setTimeout(()=>{const r=$('wkReview');if(r)r.scrollIntoView({behavior:'smooth',block:'start'})},400);return}const d=calD(ev.date);
-  openSheet(ev.t,`<div class="gc-det"><div><i style="background:${calCol(ev)}"></i><b>${esc(ev.t)}</b></div><div class="dim">${esc(d.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'}))} · ${ev.ad?'All day':calFmt(ev.s,ev.e)}</div>
-    <div class="dim">${esc(ev.c)} calendar${ev.one?'':' · '+calRepLabel(ev.days)+(ev.until?' until '+esc(nice(ev.until)):'')}</div>${ev.ad?'':`<div class="dim">🔔 ${calRmTxt(ev.rm)}</div>`}${ev.d?`<p>${esc(ev.d)}</p>`:''}
+  openSheet(ev.t,`<div class="gc-det"><div><i style="background:${calCol(ev)}"></i><b>${esc(ev.t)}</b></div><div class="dim">${esc(d.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'}))} ${ev.ad?'All day':calFmt(ev.s,ev.e)}</div>
+    <div class="dim">${esc(ev.c)} calendar${ev.one?'':' '+calRepLabel(ev.days)+(ev.until?' until '+esc(nice(ev.until)):'')}</div>${ev.ad?'':`<div class="dim">🔔 ${calRmTxt(ev.rm)}</div>`}${ev.d?`<p>${esc(ev.d)}</p>`:''}
     <div class="bigbtns" style="margin-top:10px"><button class="btn p" type="button" id="cdE">Edit</button><button class="btn" type="button" id="cdC">Duplicate</button><button class="btn" type="button" id="cdD">Delete</button></div></div>`);
   $('sheetBody').onclick=e=>{if(e.target.id==='cdE')calEdit({...ev,rep:ev.days},ev);if(e.target.id==='cdC')calEdit({...ev,rep:''},null);if(e.target.id==='cdD')calDelete(ev)}}
 function calEvOf(x){const [k,key]=x.dataset.gce.split("|");return calEvents(calD(k)).find(e=>calKey(e)===key)}

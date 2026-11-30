@@ -52,7 +52,7 @@ function itemRow(i){
 }
 function itemSheet(k){const i=ITD.get(k);if(!i)return;const on=!!DAY.ticks[k];
   const f=(l,v)=>v&&v!=='—'?`<div class="itd-r"><span class="dim">${l}</span><span>${esc(v)}</span></div>`:'';
-  openSheet(dn(i.item),`<div class="itd">${f('time',i.kind==='p'?i.time:i.day)}${f('dose',i.dose)}${f('route',i.route)}${f('schedule',i.sched)}${f('type',i.type)}${i.notes?`<p class="itd-n">${esc(i.notes)}</p>`:''}${i.caution?`<p class="itd-c">⚠︎ ${esc(i.caution)}</p>`:''}<div class="row" style="gap:8px;margin-top:14px"><button class="btn itd-done${on?' on':''}" type="button">${on?'done ✓ · undo':'mark done'}</button><button class="btn itd-ed" type="button">✎ edit</button></div></div>`);
+  openSheet(dn(i.item),`<div class="itd">${f('time',i.kind==='p'?i.time:i.day)}${f('dose',i.dose)}${f('route',i.route)}${f('schedule',i.sched)}${f('type',i.type)}${i.notes?`<p class="itd-n">${esc(i.notes)}</p>`:''}${i.caution?`<p class="itd-c">⚠︎ ${esc(i.caution)}</p>`:''}<div class="row" style="gap:8px;margin-top:14px"><button class="btn itd-done${on?' on':''}" type="button">${on?'done ✓ undo':'mark done'}</button><button class="btn itd-ed" type="button">✎ edit</button></div></div>`);
   $('sheetBody').onclick=e=>{if(e.target.closest('.itd-done')){const el=document.querySelector(`#v-today .it[data-k="${CSS.escape(k)}"]`);if(el)toggle(el);closeSheet();return}
     if(e.target.closest('.itd-ed')){closeSheet();if(i.kind==='p'){const it=M.plans[planKind].flatMap(b=>b.items).find(x=>x.key===i.key);if(it)editPlanItem(planKind,it)}else{const r=(M.extra[planKind][i.sec]||[]).find(x=>x.key===i.key);if(r)editExtra(planKind,r)}}};
 }
@@ -63,7 +63,7 @@ function renderToday(){if(typeof renderTodayTasks==='function')renderTodayTasks(
   const gym=isGym();
   const tdate=L.toLocaleDateString('en-GB',{weekday:'short',day:'2-digit',month:'short'}).toUpperCase();
   const late=mins(new Date())<300;
-  $('dateline').innerHTML=`<span class="chipy">${planKind==='weekend'?'Weekend':'Weekday'} plan</span>${gym?`<button class="chipy hot" type="button" data-go="gym">Gym day · ${gymTypeFor()} <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button>`:''}${planKind==='weekday'&&!gym?'<span class="chipy">Rest day · dinner 19:30</span>':''}${late?'<span class="chipy hot">after midnight · still logging '+esc(DOWN)+'</span>':''}`;
+  $('dateline').innerHTML=`<span class="chipy">${planKind==='weekend'?'Weekend':'Weekday'} plan</span>${gym?`<button class="chipy hot" type="button" data-go="gym">Gym day ${gymTypeFor()} <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button>`:''}${planKind==='weekday'&&!gym?'<span class="chipy">Rest day dinner 19:30</span>':''}${late?'<span class="chipy hot">after midnight still logging '+esc(DOWN)+'</span>':''}`;
   $('strip').innerHTML=blocks.map(b=>`<button type="button" data-b="${b.bi}" style="flex:${Math.max(b.e-b.s,20)}"><span class="t num">${fmtM(b.s)}</span><span class="n">${esc(b.short.toLowerCase())}</span><span class="fill"></span></button>`).join('')+`<span class="nowline" id="nowline"></span>`;
   const open=new Set([...document.querySelectorAll('#blocks .blk.open')].map(e=>e.dataset.b));
   $('blocks').innerHTML=blocks.map(b=>{const its=b.items.filter(onToday).map(eff);
@@ -77,7 +77,7 @@ function updateCounts(){
   const vis=countedItems();const n=vis.length;const nd=vis.filter(i=>DAY.ticks[i.tk]).length;const pw=pctOf(vis),p=pw.p,total=pw.W,done=pw.D;
   $('pct').textContent=p+'%';$('pct').className='pct num '+(p>=80?'ok':'');
   $('asc').innerHTML=`<span class="pbar${p>=80?' ok':''}"><i style="width:${Math.min(100,p)}%"></i><em></em></span>`;
-  $('pctTxt').textContent=`${nd}/${n} ticked`;
+  $('pctTxt').textContent=`${nd}/${n}`;
   M.plans[planKind].forEach(b=>{const its=b.items.filter(onToday);const el=$('blk-'+b.bi);if(!el)return;const d=its.filter(i=>DAY.ticks[i.tk]).length;
     el.querySelector('.ct').textContent=`${d}/${its.length}`;el.querySelector('.mini span').style.width=(its.length?d/its.length*100:0)+'%';el.classList.toggle('done',its.length>0&&d===its.length);
     const sb=document.querySelector(`#strip button[data-b="${b.bi}"] .fill`);if(sb)sb.style.width=(its.length?d/its.length*100:0)+'%'});
@@ -128,13 +128,13 @@ function tickNow(force){if(!M||!M.plans||!M.plans[planKind]||!M.plans[planKind].
   const past=vis.filter(i=>i.t<=m);const nowT=past.length?past[past.length-1].t:null;const nowItems=vis.filter(i=>i.t===nowT);const next=vis.find(i=>i.t>m);
   const sleeping=m>=1440||m<480;
   $('nowBlk').textContent=cur?fmtM(cur.s)+'–'+fmtM(cur.e):(sleeping?'00:00–08:00':'');
-  const nowName=sleeping&&m>=1440?'sleep · lights out was 00:00':cur?cur.short.toLowerCase():'free time';
+  const nowName=sleeping&&m>=1440?'sleep lights out was 00:00':cur?cur.short.toLowerCase():'free time';
   if($('nowItem').dataset.v!==nowName){$('nowItem').dataset.v=nowName;scramble($('nowItem'),nowName)}
-  $('nowSub').textContent=nowItems.length&&!sleeping?`${fmtM(nowT)} · ${nowItems.slice(0,3).map(i=>i.item).join(', ')}${nowItems.length>3?' +'+(nowItems.length-3):''}`:(sleeping?'next up is the 08:00 wake':'');
+  $('nowSub').textContent=nowItems.length&&!sleeping?`${fmtM(nowT)} ${nowItems.slice(0,3).map(i=>i.item).join(', ')}${nowItems.length>3?' +'+(nowItems.length-3):''}`:(sleeping?'next up is the 08:00 wake':'');
   if(next){const dt=next.t-m;const prev=nowT??(cur?cur.s:m);const same=vis.filter(i=>i.t===next.t);const nn=same.length>1?`${next.item} +${same.length-1}`:next.item;
     if($('nextItem').dataset.v!==nn){$('nextItem').dataset.v=nn;scramble($('nextItem'),nn)}
     $('nextAt').textContent=fmtM(next.t);$('eta').textContent=dt>=60?`${Math.floor(dt/60)}h${pad(dt%60)}`:`${dt}m`;$('etaBar').style.width=Math.min(100,Math.max(2,(m-prev)/Math.max(1,next.t-prev)*100))+'%';
-  }else{$('nextItem').textContent='wake · 08:00';$('nextAt').textContent='08:00';const dt=(1440+480-m)%1440;$('eta').textContent=`${Math.floor(dt/60)}h${pad(dt%60)}`;$('etaBar').style.width='100%'}
+  }else{$('nextItem').textContent='wake 08:00';$('nextAt').textContent='08:00';const dt=(1440+480-m)%1440;$('eta').textContent=`${Math.floor(dt/60)}h${pad(dt%60)}`;$('etaBar').style.width='100%'}
   const btns=[...$('strip').querySelectorAll('button')];btns.forEach(b=>{const bl=blocks[+b.dataset.b];b.classList.toggle('cur',bl===cur);b.classList.toggle('past',m>=bl.e)});
   const nl2=$('nowline');if(nl2){const tot=btns.reduce((s,b)=>s+parseFloat(b.style.flex),0);let acc=0,pos=null;for(const b of btns){const bl=blocks[+b.dataset.b];const w=parseFloat(b.style.flex);if(m>=bl.s&&m<bl.e){pos=acc+(m-bl.s)/(bl.e-bl.s)*w;break}acc+=w}if(pos===null)pos=m<blocks[0].s?0:tot;nl2.style.left=`calc(${pos/tot*100}% - 1px)`}
   document.querySelectorAll('#blocks .blk').forEach(el=>{const bl=blocks[+el.dataset.b];const isCur=bl===cur;el.classList.toggle('cur',isCur);if(isCur&&firstNow){el.classList.add('open');el.querySelector('.bh').setAttribute('aria-expanded',true)}});

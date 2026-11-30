@@ -1,4 +1,4 @@
-/* ================= NOTES · handwriting over the typed page ================= */
+/* ================= NOTES handwriting over the typed page ================= */
 let NL=null;const NSTK={};
 function nInkBusy(){return !!NL&&(!!NL.drawing||Date.now()-NL.last<3000)}
 function nInkDirty(){const n=NOTES[NCUR];if(!n)return;n.upd=new Date().toISOString();if($('nSaved'))$('nSaved').textContent='…';clearTimeout(nSaveT);nSaveT=setTimeout(nSave,1800)}

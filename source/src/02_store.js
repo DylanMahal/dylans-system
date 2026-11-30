@@ -15,7 +15,7 @@ async function remoteWrite(p){
   try{
     while(pend[p]!==undefined&&pend[p]!==null){const v=pend[p];pend[p]=null;
       try{lastW[p]=stab(v);await KV.set(p,v)}
-      catch(e){pend[p]=pend[p]??v;setSync('','offline · will retry');busy[p]=false;scheduleRetry();return}}
+      catch(e){pend[p]=pend[p]??v;setSync('','offline will retry');busy[p]=false;scheduleRetry();return}}
     setSync('on','synced');
   }finally{busy[p]=false}
 }

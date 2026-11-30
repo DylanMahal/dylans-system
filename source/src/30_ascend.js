@@ -27,7 +27,7 @@ function ascFire(ex,big,unit,sub){
   ACTIVE._asc=ACTIVE._asc||{};if(ACTIVE._asc[ex.id])return false;
   ACTIVE._asc[ex.id]=1;setTimeout(()=>ascPlay(big,unit,sub),420);return true}
 /* a lift moving up a division */
-function ascRank(ex,from,to){const r=rlOf(to);return ascFire(ex,r.name,'',ex.n+' · rank up')}
+function ascRank(ex,from,to){const r=rlOf(to);return ascFire(ex,r.name,'',ex.n+' rank up')}
 async function ascPlay(big,unit,sub){
   let url=ascEl&&ascEl.src;if(!url){try{[url]=await aSign([ASC_PATH()])}catch(e){}}
   if(!url)return;

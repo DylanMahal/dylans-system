@@ -26,7 +26,7 @@ const nT=t=>{t=String(t||'').replace(/\s+/g,' ').trim();return t?t[0].toUpperCas
 const nClock=m=>{const h=Math.floor(m/60)%24;return (h%12||12)+':'+pad(m%60)+(h<12?' am':' pm')};
 const nRange=(a,b)=>nClock(a).replace(/ (am|pm)$/,nClock(a).slice(-2)===nClock(b).slice(-2)?'':' $1')+' – '+nClock(b);
 const nLead=m=>!m?'Now':m>=60?'In '+(m/60)+' hr':'In '+m+' min';
-const nJoin=(...a)=>a.filter(Boolean).map(String).map(x=>x.trim()).filter(Boolean).join(' · ');
+const nJoin=(...a)=>a.filter(Boolean).map(String).map(x=>x.trim()).filter(Boolean).join(' ');
 async function pushCancel(tag){if(!await nBodyOn())return;const q=await nQueue();const n=q.items.length;q.items=q.items.filter(i=>i.tag!==tag);if(q.items.length!==n)save('push/q',q,true)}
 /* self-repair: if this device thinks it's on but its subscription is missing from push/subs (Apple expired it and push-tick dropped it), register it again silently */
 let NHEALED=false;
@@ -42,14 +42,14 @@ async function pushSync(){if(!NSET.on||APP==='body')return;nHeal();const q=await
     if(typeof HAB!=='undefined')HAB.list.filter(h=>h.remind&&!h.arch).forEach(h=>{if(!hDue(h,dk))return;if(di===0&&hDone(h,dk))return;const [rh,rm]=h.remind.split(':').map(Number);push('habit:'+dk+':'+h.id,base+(rh*60+rm)*60e3,nT(h.n),nClock(rh*60+rm),'./#streaks')});
     if(typeof TASKS!=='undefined'&&di===0)TASKS.list.filter(t=>!t.done&&t.d&&t.tm).forEach(t=>{const [th,tm]=t.tm.split(':').map(Number);push('task:'+t.id,new Date(t.d+'T00:00').getTime()+(th*60+tm)*60e3,nT(t.t),nClock(th*60+tm),'./#journal')});
     if(nOn('dose')&&typeof PROTO!=='undefined'&&typeof scheduledOn==='function')PROTO.list.forEach(c=>{if(!scheduledOn(c,dk))return;(c.times||[]).forEach((t,i)=>{const m=/^(\d{1,2}):(\d{2})$/.exec(t);if(!m)return;if(di===0&&typeof logsFor==='function'&&logsFor(c.id,dk)[i])return;push('dose:'+dk+':'+c.id+':'+i,base+(+m[1]*60+ +m[2])*60e3,nT(c.name),nClock(+m[1]*60+ +m[2]),'./#stack/protocols')})});
-    if(nOn('dose')&&di===0&&typeof PROTO!=='undefined'&&typeof invInfo==='function')PROTO.list.filter(c=>c.active).forEach(c=>{let i;try{i=invInfo(c)}catch(e){return}if(i.daysLeft!=null&&i.daysLeft<=5)push('low:'+dk+':'+c.id,base+9*60*60e3,'Running low',nT(c.name)+' · '+i.daysLeft+' day'+(i.daysLeft===1?'':'s')+' left','./#stack/protocols')});
+    if(nOn('dose')&&di===0&&typeof PROTO!=='undefined'&&typeof invInfo==='function')PROTO.list.filter(c=>c.active).forEach(c=>{let i;try{i=invInfo(c)}catch(e){return}if(i.daysLeft!=null&&i.daysLeft<=5)push('low:'+dk+':'+c.id,base+9*60*60e3,'Running low',nT(c.name)+' '+i.daysLeft+' day'+(i.daysLeft===1?'':'s')+' left','./#stack/protocols')});
     if(nOn('people')&&typeof peopleDueOn==='function')peopleDueOn(dk).forEach(p=>push('ppl:'+dk+':'+p.id,base+(17*60+30)*60e3,nT(p.dueLabel),'','./#journal/people'));
     if(nOn('review')&&typeof reviewDueOn==='function'&&reviewDueOn(dk))push('rev:'+dk,base+19*60*60e3,'Monthly review','','./#goals/review');
     if(nOn('bed')&&typeof SSET!=='undefined'&&SSET&&SSET.bedOn&&typeof sBedFor==='function'){const [bh,bm]=sBedFor().split(':').map(Number);let t=base+(bh*60+bm-30)*60e3;if(bh<12)t+=864e5;push('bed:'+dk,t,'Bedtime',nClock(bh*60+bm),'./#sleep')}});
   if(nOn('cal')&&typeof calEnsure==='function'&&await calEnsure())days.forEach(dk=>{const base=new Date(dk+'T00:00').getTime();calEvents(new Date(dk+'T12:00')).forEach(ev=>{if(ev.ad||ev.rm<0)return;const lead=ev.rm==null?10:ev.rm;
     push('cal:'+dk+':'+ev.id,base+(ev.s-lead)*60e3,nT(ev.t)||'Event',nRange(ev.s,ev.e),'./#week')})});
   q.items=keep.concat(add).sort((a,b)=>a.at<b.at?-1:1).slice(0,200);save('push/q',q,true)}
-function openNotify(){if(APP==='body'){openSheet('notifications',`<div class="dim" style="font-size:13px;line-height:1.5">Notifications come through the main System app. Turn them on and choose which ones there. Timers you start here (rest, fasting) still send theirs.</div><div class="bigbtns" style="margin-top:12px"><span style="flex:1"></span><button class="btn p" type="button" id="nOk">Done</button></div>`);$('nOk').onclick=closeSheet;return}
+function openNotify(){if(APP==='body'){openSheet('notifications',`<div class="dim" style="font-size:13px;line-height:1.5">Notifications are managed in the main app.</div><div class="bigbtns" style="margin-top:12px"><span style="flex:1"></span><button class="btn p" type="button" id="nOk">Done</button></div>`);$('nOk').onclick=closeSheet;return}
   const sup=('serviceWorker' in navigator)&&('PushManager' in window);const perm=typeof Notification!=='undefined'?Notification.permission:'unsupported';
   openSheet('notifications',`<div class="row" style="justify-content:space-between;align-items:center"><div><b>${NSET.on&&perm==='granted'?'on for this device':'off'}</b><div class="dim" style="font-size:11px">${sup?'arrive even when the app is closed':'not supported in this browser'}</div></div><button class="btn ${NSET.on&&perm==='granted'?'':'p'}" type="button" id="nTog">${NSET.on&&perm==='granted'?'turn off':'turn on'}</button></div>
   <div class="dim" id="nMsg" style="font-size:12px;margin:8px 0"></div>

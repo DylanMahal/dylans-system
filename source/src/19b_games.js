@@ -1,4 +1,4 @@
-/* ================= MEDIA · games — PS5 single-player catalog, art + synopsis from Wikipedia ================= */
+/* ================= MEDIA games — PS5 single-player catalog, art + synopsis from Wikipedia ================= */
 /* title | year | developer | Wikipedia article (only when the title alone is ambiguous) */
 const PS5G=`Astro Bot|2024|Team Asobi
 Astro's Playroom|2020|Team Asobi

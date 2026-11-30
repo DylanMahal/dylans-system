@@ -29,13 +29,13 @@ function wtChart(ma,days,goal){const cut=addDays(DAYK,-days);const P=ma.filter(x
   s+=`<line x1="${X(t0).toFixed(1)}" y1="${Y(my+k*(t0-mx)).toFixed(1)}" x2="${X(t1).toFixed(1)}" y2="${Y(my+k*(t1-mx)).toFixed(1)}" stroke="#05d9e8" stroke-width="1.4" stroke-dasharray="5 4" opacity=".8"/>`;
   s+=`<path d="M${P.map(p=>X(tx(p.d)).toFixed(1)+','+Y(p.ma).toFixed(1)).join(' L')}" fill="none" stroke="#ff2a6d" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>`;
   s+=`<text x="${pl}" y="${H-3}" font-size="9.5" fill="#7a7a7a">${esc(nice(P[0].d))}</text><text x="${W-pr}" y="${H-3}" font-size="9.5" fill="#7a7a7a" text-anchor="end">${esc(nice(P[P.length-1].d))}</text>`;
-  return s+'</svg><div class="dim" style="font-size:11px">7-day avg · dashed trend</div>'}
+  return s+'</svg>'}
 function wtPanel(goal){const ma=wtMA();const last=ma[ma.length-1];const r=wtRate(ma);const m30=ma.filter(x=>x.d<=addDays(DAYK,-30)).pop();
   const st=last?`<div class="pg-stats num"><div><b>${last.kg.toFixed(1)}</b><span>latest kg</span></div><div><b>${last.ma.toFixed(1)}</b><span>7-day avg</span></div>
     <div><b class="${r?(r.kg<=0?'ok':'pink'):''}">${r?(r.kg>0?'+':'')+r.kg.toFixed(2):'–'}</b><span>kg / week</span></div><div><b class="${r?(r.pct<=0?'ok':'pink'):''}">${r?(r.pct>0?'+':'')+r.pct.toFixed(2)+'%':'–'}</b><span>of bodyweight / wk</span></div>
     ${m30?`<div><b>${(last.ma-m30.ma>0?'+':'')+(last.ma-m30.ma).toFixed(1)}</b><span>kg in 30 days</span></div>`:''}</div>`:'';
   return st+`<div class="seg pg-rng" style="margin:10px 0">${[[30,'1M'],[90,'3M'],[182,'6M'],[365,'1Y']].map(([n,l])=>`<button type="button" data-wtr="${n}" aria-pressed="${WTR===n}">${l}</button>`).join('')}</div>${wtChart(ma,WTR,goal)}
-    ${r?`<div class="dim" style="font-size:11.5px;margin-top:6px">${Math.abs(r.pct)>1?'Losing more than 1% of bodyweight a week usually costs muscle. ':''}Rate is the 7-day average over the last ${r.days} days.</div>`:''}`}
+    ${r?`<div class="dim" style="font-size:11.5px;margin-top:6px">${Math.abs(r.pct)>1?'Losing more than 1% of bodyweight a week usually costs muscle. ':''}</div>`:''}`}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-wtr]');if(!b)return;WTR=+b.dataset.wtr;LS.set('wtr',WTR);if(cur==='food'&&typeof renderFood==='function')renderFood()});
 
 /* ---------- measurements ---------- */
@@ -51,7 +51,7 @@ function bfEst(){if(!MEAS)return null;const P=(typeof FPROF!=='undefined'&&FPROF
 function measPanel(g){const L=measItems(g);const bf=g==='body'?bfEst():null;
   const rows=L.map(x=>{const s=measSeries(x.id);const last=s[s.length-1],first=s[0],m30=s.filter(p=>p.d<=addDays(DAYK,-30)).pop();
     return `<div class="pg-mrow"><span><b>${esc(x.n)}</b><small>${last?esc(nice(last.d)):'not logged'}</small></span>${measSpark(s.slice(-12))}<span class="num"><b>${last?last.v+' '+esc(x.u||'cm'):'–'}</b><small>${m30&&last?(last.v-m30.v>0?'+':'')+(Math.round((last.v-m30.v)*10)/10)+' in 30d':first&&last&&first!==last?(last.v-first.v>0?'+':'')+(Math.round((last.v-first.v)*10)/10)+' total':''}</small></span></div>`}).join('');
-  return `${bf!=null?`<div class="pg-bf"><b class="num">${bf}%</b><span>estimated body fat<small>US Navy method from waist, neck${(FPROF||{}).sex==='f'?', hips':''} and height. Rough, ±3–4%.</small></span></div>`:g==='body'?'<div class="dim" style="font-size:11.5px;margin-bottom:8px">Log waist + neck for body fat</div>':''}
+  return `${bf!=null?`<div class="pg-bf"><b class="num">${bf}%</b><span>estimated body fat<small></small></span></div>`:g==='body'?'<div class="dim" style="font-size:11.5px;margin-bottom:8px">Log waist + neck for body fat</div>':''}
     <div class="pg-mlist">${rows||'<div class="dim" style="font-size:12.5px">No measurements yet.</div>'}</div><button type="button" class="btn p pg-mlog" data-mlog="${g}">Log measurements</button>`}
 function measLog(g,after){const L=measItems(g);const today=(MEAS.r||[]).find(r=>r.d===DAYK&&(r.g||'body')===g)||{v:{}};
   openSheet('Measurements',`<div class="pg-mform">${L.map(x=>`<label class="fl">${esc(x.n)} <small class="dim">${esc(x.u||'cm')}</small><input class="inp num" data-mv="${esc(x.id)}" inputmode="decimal" value="${today.v[x.id]??''}"></label>`).join('')}
@@ -69,15 +69,15 @@ function photoPanel(g){const ms=photoMonths(g),poses=POSES[g]||POSES.body;const 
   const pic=(m,p)=>{const x=(PHOT.r||[]).filter(y=>y.g===g&&y.m===m&&y.pose===p).pop();return x?`<img data-vp="${esc(x.f)}" alt="${esc(p)} ${esc(m)}">`:'<span class="dim">—</span>'};
   const ml=m=>new Date(m+'-15T12:00').toLocaleDateString('en-GB',{month:'short',year:'numeric'});
   const has=poses.filter(([p])=>(PHOT.r||[]).some(y=>y.g===g&&y.m===cm&&y.pose===p)).length;
-  return `<div class="pg-ph-top"><span class="dim">${ms.length} month${ms.length===1?'':'s'} · this month ${has}/${poses.length}</span><button type="button" class="btn p" data-padd="${g}">${has?'Update':'Add'} this month</button></div>
+  return `<div class="pg-ph-top"><span class="dim">${ms.length} month${ms.length===1?'':'s'} this month ${has}/${poses.length}</span><button type="button" class="btn p" data-padd="${g}">${has?'Update':'Add'} this month</button></div>
     ${ms.length>1?`<div class="row pg-sel" style="gap:6px;margin:8px 0"><select class="inp" data-psa="${g}">${ms.map(m=>`<option value="${m}"${m===A?' selected':''}>${ml(m)}</option>`).join('')}</select><span class="dim">vs</span><select class="inp" data-psb="${g}">${ms.map(m=>`<option value="${m}"${m===B?' selected':''}>${ml(m)}</option>`).join('')}</select></div>`:''}
-    ${ms.length?`<div class="pg-cmp">${poses.map(([p,l])=>`<div class="pg-pair"><div class="pg-pl">${l}</div><div class="pg-two"><figure>${pic(A,p)}<figcaption>${ml(A)}</figcaption></figure>${A!==B?`<figure>${pic(B,p)}<figcaption>${ml(B)}</figcaption></figure>`:''}</div></div>`).join('')}</div>`:'<div class="dim" style="font-size:12.5px;margin-top:8px">Same light, same spot, monthly</div>'}`}
+    ${ms.length?`<div class="pg-cmp">${poses.map(([p,l])=>`<div class="pg-pair"><div class="pg-pl">${l}</div><div class="pg-two"><figure>${pic(A,p)}<figcaption>${ml(A)}</figcaption></figure>${A!==B?`<figure>${pic(B,p)}<figcaption>${ml(B)}</figcaption></figure>`:''}</div></div>`).join('')}</div>`:'<div class="dim" style="font-size:12.5px;margin-top:8px"></div>'}`}
 async function progFillImgs(root){const im=[...(root||document).querySelectorAll('img[data-vp]:not([src])')];if(!im.length||typeof aSign!=='function')return;
   const urls=await aSign(im.map(i=>i.dataset.vp));im.forEach((i,k)=>{if(urls[k])i.src=urls[k]})}
 async function photoShrink(f,max=1400){const img=new Image();img.src=URL.createObjectURL(f);await img.decode();const k=Math.min(1,max/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);
   c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(img.src);return await new Promise(r=>c.toBlob(r,'image/jpeg',.86))}
 function photoAdd(g,after){const poses=POSES[g]||POSES.body;const m=DAYK.slice(0,7);
-  openSheet('This month',`<div class="pg-padd">${poses.map(([p,l])=>{const x=(PHOT.r||[]).filter(y=>y.g===g&&y.m===m&&y.pose===p).pop();return `<button type="button" class="pg-pb" data-pp="${p}">${x?`<img data-vp="${esc(x.f)}" alt="">`:'<i>＋</i>'}<span>${l}</span></button>`}).join('')}</div><div class="dim" id="pgSt" style="font-size:12px;margin-top:10px">Tap a pose to take or pick a photo.</div>`);
+  openSheet('This month',`<div class="pg-padd">${poses.map(([p,l])=>{const x=(PHOT.r||[]).filter(y=>y.g===g&&y.m===m&&y.pose===p).pop();return `<button type="button" class="pg-pb" data-pp="${p}">${x?`<img data-vp="${esc(x.f)}" alt="">`:'<i>＋</i>'}<span>${l}</span></button>`}).join('')}</div><div class="dim" id="pgSt" style="font-size:12px;margin-top:10px"></div>`);
   progFillImgs($('sheetBody'));
   $('sheetBody').onclick=e=>{const b=e.target.closest('[data-pp]');if(!b)return;const i=document.createElement('input');i.type='file';i.accept='image/*';
     i.onchange=async()=>{const f=i.files&&i.files[0];if(!f||!SB||!UID)return;$('pgSt').textContent='uploading…';

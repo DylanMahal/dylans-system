@@ -21,7 +21,7 @@ watchPrefix('health/d-',(evt,path,data)=>{const k=path.slice(9);if(evt==='DELETE
 watchPrefix('sleep/w-',(evt,path,data)=>{const k=path.slice(8);if(evt==='DELETE')delete SNIGHTS[k];else if(data)SNIGHTS[k]=data;if(cur==='sleep'&&!$('sheet').classList.contains('on'))renderSleep()});
 const saveSS=()=>save('sleep/settings',SSET);
 /* Sleep score 0–100, modelled on Oura / Fitbit / Apple: amounts (not %) of sleep dominate, so a short night can't score well.
-   duration 40 · deep 15 · REM 15 · efficiency 10 · awake/restfulness 10 · timing 10. */
+   duration 40 deep 15 REM 15 efficiency 10 awake/restfulness 10 timing 10. */
 const sCl=x=>Math.max(0,Math.min(1,x));
 function sQB(n){if(!n||!n.asleep)return null;const g=(SSET&&SSET.goal||8)*60,a=n.asleep,r=a/g;
   const dur=r>=1?(r>1.35?Math.max(.85,1-(r-1.35)):1):Math.pow(sCl((r-.4)/.6),1.1);
@@ -33,7 +33,7 @@ function sQB(n){if(!n||!n.asleep)return null;const g=(SSET&&SSET.goal||8)*60,a=n
   /* timing: how far bedtime and wake-up sit from your targets (30 min free, nothing left at 3 h off); waking far off target also caps the score */
   const sOff=(iso,tg)=>{if(!iso)return null;const d=new Date(iso),b=d.getHours()*60+d.getMinutes(),[h,m]=String(tg).split(':').map(Number);let o=Math.abs(b-(h*60+m));return Math.round(Math.min(o,1440-o))};
   const oB=sOff(n.start,sBedFor()),oW=sOff(n.end,(SSET&&SSET.wake)||'07:30');const tS=o=>o==null?1:sCl(1-(o-30)/150);const tim=Math.min(tS(oB),tS(oW));
-  const wk=sWakes(n),offTx=[oB!=null?'bed '+fmtHM(oB)+' off':'',oW!=null?'woke '+fmtHM(oW)+' off':''].filter(Boolean).join(' · ');
+  const wk=sWakes(n),offTx=[oB!=null?'bed '+fmtHM(oB)+' off':'',oW!=null?'woke '+fmtHM(oW)+' off':''].filter(Boolean).join(' ');
   const P=[['Duration',dur,40,fmtHM(a)],['Deep',deep,15,Math.round(n.deep||0)+'m'],['REM',rem,15,Math.round(n.rem||0)+'m'],['Restfulness',aw,10,wk!=null?wk+' wake-up'+(wk===1?'':'s'):Math.round(n.awake||0)+'m awake'],['Timing',tim,20,offTx]].filter(x=>hasSt||(x[0]!=='Deep'&&x[0]!=='REM'));
   const W=P.reduce((t,x)=>t+x[2],0);let score=Math.round(P.reduce((t,x)=>t+x[1]*x[2],0)/W*100);const far=Math.max(oB||0,oW||0);if(far>=180)score=Math.min(score,Math.round(75-Math.min(25,(far-180)/12)));return {parts:P,score}}
 /* one clean timeline from overlapping sources (Watch + phone): at every moment the most specific stage wins, gaps count as awake, blips under 3 min fold into their neighbour */
@@ -48,7 +48,7 @@ document.addEventListener('change',e=>{const t=e.target;if(!t.matches('[data-wmo
 function sQ(n){const b=sQB(n);return b?b.score:0}
 function renderSleep(){if(!sleepLoaded){loadSleep();return}
   document.querySelectorAll('#sleepSeg [data-sv]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.sv===SV));
-  const last=Object.keys(SNIGHTS).sort().pop();$('sleepSub').textContent=last?`${esc(nice(last))} · ${fmtHM(SNIGHTS[last].asleep)} · ${sQ(SNIGHTS[last])}%`:'apple watch sleep + wake-up missions';
+  const last=Object.keys(SNIGHTS).sort().pop();$('sleepSub').textContent=last?`${esc(nice(last))} ${fmtHM(SNIGHTS[last].asleep)} ${sQ(SNIGHTS[last])}%`:'apple watch sleep + wake-up missions';
   ({sleep:sMain,stats:sTrends,setup:sSetup}[SV]||sMain)()}
 document.addEventListener('click',e=>{const b=e.target.closest('#sleepSeg [data-sv]');if(!b)return;SV=b.dataset.sv;LS.set('sleepv',SV);renderSleep()});
 
@@ -69,7 +69,7 @@ function sHyp(n,h=120){const segs=n.segs||[];if(!segs.length)return '<div class=
   return `<div class="sl-hyp"><div class="sl-hyl">${['awake','rem','core','deep'].map(s=>`<span>${SLN[s]}</span>`).join('')}</div><div><svg viewBox="0 0 ${W} ${h}" preserveAspectRatio="none" style="height:${h}px">${[1,2,3].map(i=>`<line x1="0" x2="${W}" y1="${i*lh}" y2="${i*lh}" stroke="rgba(255,255,255,.06)" vector-effect="non-scaling-stroke"/>`).join('')}${rects}</svg><div class="sl-axis"><span>${sT(n.start)}</span><span>${mid}</span><span>${sT(n.end)}</span></div></div></div>`}
 function sNight(k){const n=SNIGHTS[k];const q=sQ(n);const a=n.asleep||1;const pc=x=>Math.round((n[x]||0)/a*100);
   return `<div class="sl-card sl-night" data-sn="${k}">
-    <div class="sl-nh"><div><div class="sl-eyebrow">${esc(nice(k))}</div><div class="sl-dur num">${fmtHM(n.asleep).replace(/(\d+)h (\d+)m/,'$1<small>h</small> $2<small>m</small>')}</div><div class="sl-sub">asleep · ${sT(n.start)} – ${sT(n.end)}</div></div>${sRing(q,sQC(q),64,10,`<b class="num">${q}</b><span>Score</span>`)}</div>
+    <div class="sl-nh"><div><div class="sl-eyebrow">${esc(nice(k))}</div><div class="sl-dur num">${fmtHM(n.asleep).replace(/(\d+)h (\d+)m/,'$1<small>h</small> $2<small>m</small>')}</div><div class="sl-sub">asleep ${sT(n.start)} – ${sT(n.end)}</div></div>${sRing(q,sQC(q),64,10,`<b class="num">${q}</b><span>Score</span>`)}</div>
     ${sStBar(n)}
     <div class="sl-legend">${['awake','rem','core','deep'].map(s=>`<div><i style="background:${SLC[s]}"></i><span>${SLN[s]}</span><b class="num">${s==='awake'?Math.round(n.awake||0)+'m':fmtHM(n[s])}</b><em class="num">${s==='awake'?'':pc(s)+'%'}</em></div>`).join('')}</div>
     ${sHyp(n,112)}${sQBars(n)}</div>`}
@@ -81,7 +81,7 @@ function sLast(){const el=$('sleepBody');const k=Object.keys(SNIGHTS).sort().pop
   const n=SNIGHTS[k];
   el.innerHTML=sNight(k)+`<div class="sl-card"><div class="sl-h"><span>How do you feel?</span></div>${nxSlide(n.mood!=null?(n.ms===10?n.mood:n.mood*2):null,'data-wmood data-k="'+k+'"')}
     <div class="sl-h" style="margin-top:18px"><span>Sleep notes</span></div><div class="chips" style="margin:0">${STAGS_FN().map(t=>`<button type="button" class="chip${(n.tags||[]).includes(t)?' on':''}" data-tag="${esc(t)}">${t}</button>`).join('')}</div></div>
-    <div class="sl-card sl-tonight"><span class="sl-ico"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z" fill="currentColor"/></svg></span><div><div class="sl-sub">Tonight</div><b>Be asleep by <span class="num">${sBedFor()}</span></b><div class="sl-sub">${SSET.goal} h goal · ${SSET.wake} wake-up${SSET.bedOn?' · reminder 30 min before':''}</div></div></div>`;
+    <div class="sl-card sl-tonight"><span class="sl-ico"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z" fill="currentColor"/></svg></span><div><div class="sl-sub">Tonight</div><b>Be asleep by <span class="num">${sBedFor()}</span></b><div class="sl-sub">${SSET.goal} h goal ${SSET.wake} wake-up${SSET.bedOn?' reminder 30 min before':''}</div></div></div>`;
   el.onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.mood){n.mood=+b.dataset.mood;save('sleep/w-'+k,n);sLast();return}
     if(b.dataset.tag){const t=b.dataset.tag;n.tags=(n.tags||[]).includes(t)?n.tags.filter(x=>x!==t):(n.tags||[]).concat(t);save('sleep/w-'+k,n);sLast()}}}
 function sBedFor(){const S=SSET||{wake:'07:30',goal:8};const [h,m]=String(S.wake||'07:30').split(':').map(Number);let t=h*60+m-(S.goal||8)*60;t=(t+1440)%1440;return pad(Math.floor(t/60))+':'+pad(t%60)}
@@ -101,13 +101,13 @@ function sStats(){const el=$('sleepBody');const N=Object.keys(SNIGHTS).sort().sl
   el.innerHTML=`<div class="sl-tiles sl-t4">${tile('Avg asleep',fmtHM(avg('asleep')),`goal ${SSET.goal}h`)}${tile('Avg score',aq+'%','',sQC(aq))}${tile('Avg bedtime',hm(bt.reduce((a,b)=>a+b,0)/bt.length),`±${Math.round(sd(bt))} min`)}${tile('7-day '+(debt>0?'debt':'surplus'),fmtHM(Math.abs(debt)),'',debt>0?'#ff453a':'#30d158')}</div>
   <div class="sl-card"><div class="sl-h"><span>Last ${L.length} nights</span><em>goal ${SSET.goal} h</em></div><div class="sl-cols" style="grid-template-columns:repeat(${L.length},1fr)"><em class="sl-goal" style="bottom:calc(22px + (100% - 22px) * ${(SSET.goal*60/mx).toFixed(3)})"></em>${L.map(n=>`<div><span class="stk" style="height:calc((100% - 22px) * ${((n.asleep||0)/mx).toFixed(3)})"><i style="flex:${n.rem||0};background:${SLC.rem}"></i><i style="flex:${n.core||0};background:${SLC.core}"></i><i style="flex:${n.deep||0};background:${SLC.deep}"></i></span><span class="l">${new Date(n.k+'T12:00').toLocaleDateString('en-GB',{weekday:'narrow'})}</span></div>`).join('')}</div>
     <div class="sl-keys">${['rem','core','deep'].map(s=>`<span><i style="background:${SLC[s]}"></i>${SLN[s]}</span>`).join('')}</div></div>
-  <div class="sl-grid2"><div class="sl-card"><div class="sl-h"><span>Stages · average</span></div><div class="sl-rows">
+  <div class="sl-grid2"><div class="sl-card"><div class="sl-h"><span>Stages average</span></div><div class="sl-rows">
     <div><span><i class="dot" style="background:${SLC.deep}"></i>Deep</span><b class="num">${fmtHM(avg('deep'))}<em>${Math.round(avg('deep')/as*100)}%</em></b></div>
     <div><span><i class="dot" style="background:${SLC.rem}"></i>REM</span><b class="num">${fmtHM(avg('rem'))}<em>${Math.round(avg('rem')/as*100)}%</em></b></div>
     <div><span><i class="dot" style="background:${SLC.awake}"></i>Awake</span><b class="num">${Math.round(avg('awake'))} min</b></div>
     <div><span>Bedtime consistency</span><b class="num">±${Math.round(sd(bt))} min</b></div>
     <div><span>Wake-up consistency</span><b class="num">±${Math.round(sd(wk))} min</b></div></div></div>
-  <div class="sl-card"><div class="sl-h"><span>What affects your sleep</span></div>${tagI.length?`<div class="sl-rows">${tagI.map(([t,d,c])=>`<div><span>${esc(t)}<small>${c} nights</small></span><span class="sl-delta ${d>=0?'up':'dn'} num">${d>=0?'+':''}${d}%</span></div>`).join('')}</div>`:'<div class="sl-note">Tag mornings to see what helps</div>'}</div></div>`;
+  <div class="sl-card"><div class="sl-h"><span>What affects your sleep</span></div>${tagI.length?`<div class="sl-rows">${tagI.map(([t,d,c])=>`<div><span>${esc(t)}<small>${c} nights</small></span><span class="sl-delta ${d>=0?'up':'dn'} num">${d>=0?'+':''}${d}%</span></div>`).join('')}</div>`:''}</div></div>`;
   el.onclick=null}
 /* ---------- setup: watch sync, wake-up mission, reminders ---------- */
 function sSetup(){const el=$('sleepBody'),S=SSET;const tok=SCFG&&SCFG.token;const url=SFN+'?token='+(tok||'…');const wurl=location.origin+location.pathname+'#wake='+encodeURIComponent(JSON.stringify({m:S.miss,d:S.diff,n:S.shakes,c:S.code,s:S.snd}));
@@ -136,7 +136,7 @@ function sSetup(){const el=$('sleepBody'),S=SSET;const tok=SCFG&&SCFG.token;cons
   <div class="sl-sec">Schedule</div><div class="sl-card sl-form">
     <label class="sl-frow"><span>Usual wake-up</span><input type="time" class="inp num" id="slW" value="${S.wake}"></label>
     <label class="sl-frow"><span>Sleep goal <small>Hours</small></span><input class="inp num" id="slG" value="${S.goal}" inputmode="decimal"></label>
-    <label class="sl-frow"><span>Bedtime reminder<small>30 min before ${sBedFor()} · needs notifications on</small></span><input type="checkbox" class="sl-sw" id="slBedOn" ${S.bedOn?'checked':''}></label></div>`;
+    <label class="sl-frow"><span>Bedtime reminder<small>30 min before ${sBedFor()} needs notifications on</small></span><input type="checkbox" class="sl-sw" id="slBedOn" ${S.bedOn?'checked':''}></label></div>`;
   el.onchange=e=>{const t=e.target;if(t.id==='slShk'){S.shakes=Math.max(5,+t.value||30)}if(t.id==='slW')S.wake=t.value;if(t.id==='slG')S.goal=Math.max(4,Math.min(12,+t.value||8));if(t.id==='slBedOn')S.bedOn=t.checked;saveSS();if(typeof pushSync==='function')pushSync();sSetup()};
   el.onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
     if(d.copy){const v=$(d.copy).textContent;navigator.clipboard&&navigator.clipboard.writeText(v).then(()=>{b.textContent='copied ✓'}).catch(()=>{});return}
@@ -228,12 +228,12 @@ function sRecovery(){const el=$('sleepBody');const k=DAYK;const R=sRec(k)||sRec(
   <div class="sl-grid2"><div class="sl-card"><div class="sl-h"><span>Strain</span></div>
     <div class="sl-strain"><div><span>Yesterday</span><b class="num">${yS!=null?yS.toFixed(1):'—'}</b></div><div><span>Today's target</span><b class="num" style="color:${z[0]}">${R?z[3]:'—'}</b></div></div>
     <div class="sl-gauge"><i style="width:${Math.min(100,(yS||0)/21*100).toFixed(1)}%"></i>${R?`<em style="left:${(parseInt(z[3])/21*100).toFixed(1)}%;width:${((parseInt(z[3].split('–')[1])-parseInt(z[3]))/21*100).toFixed(1)}%;--z:${z[0]}"></em>`:''}</div>
-    <div class="sl-note">Energy · steps · gym</div></div>
+    <div class="sl-note">Energy steps gym</div></div>
   <div class="sl-card"><div class="sl-h"><span>Sleep coach</span></div><div class="sl-rows">
     <div><span>Sleep needed tonight</span><b class="num">${fmtHM(sNeed(sAddD(k,1)))}</b></div>
     <div><span>Be asleep by</span><b class="num">${bed}</b></div>
-    ${n?`<div><span>Last night</span><b class="num">${fmtHM(n.asleep)}</b></div><div><span>Deep · REM</span><b class="num">${fmtHM(n.deep)} · ${fmtHM(n.rem)}</b></div>`:''}</div></div></div>
-  <div class="sl-card"><div class="sl-h"><span>Recovery · 30 days</span><span class="sl-keys" style="margin:0"><span><i style="background:#30d158"></i>Recovery</span><span><i style="background:#5ac8fa"></i>Strain</span></span></div>
+    ${n?`<div><span>Last night</span><b class="num">${fmtHM(n.asleep)}</b></div><div><span>Deep REM</span><b class="num">${fmtHM(n.deep)} ${fmtHM(n.rem)}</b></div>`:''}</div></div></div>
+  <div class="sl-card"><div class="sl-h"><span>Recovery 30 days</span><span class="sl-keys" style="margin:0"><span><i style="background:#30d158"></i>Recovery</span><span><i style="background:#5ac8fa"></i>Strain</span></span></div>
     <div class="sl-rbars">${recs.map(o=>`<div title="${o.d}">${o.r?`<span style="height:${o.r.v}%;background:${sZone(o.r.v)[0]}"></span>`:'<span class="nil"></span>'}${o.s!=null?`<i style="bottom:${(o.s/21*100).toFixed(1)}%"></i>`:''}</div>`).join('')}</div></div>
   <div class="sl-grid2"><div class="sl-card"><div class="sl-h"><span>HRV</span><b class="num" style="color:#5ac8fa">${hv.filter(x=>x!=null).length?Math.round(hv.filter(x=>x!=null).pop())+' ms':''}</b></div>${sLine(hv,'#5ac8fa')}</div>
     <div class="sl-card"><div class="sl-h"><span>Resting heart rate</span><b class="num" style="color:#ff375f">${rh.filter(x=>x!=null).length?Math.round(rh.filter(x=>x!=null).pop())+' bpm':''}</b></div>${sLine(rh,'#ff375f')}</div></div>`;
@@ -293,7 +293,7 @@ function sMain(){const el=$('sleepBody');const ks=Object.keys(SNIGHTS).sort();
     <div class="sl-card"><div class="sm-q">How did you feel waking up?</div>${nxSlide(n.mood!=null?(n.ms===10?n.mood:n.mood*2):null,'data-wmood data-k="'+k+'"')}
       <div class="sm-q" style="margin-top:18px">Sleep notes</div><div class="sm-tags">${STAGS_FN().map(t=>`<button type="button" data-tag="${esc(t)}" aria-pressed="${(n.tags||[]).includes(t)}">${esc(t)}</button>`).join('')}</div>
       <div class="sm-q" style="margin-top:16px">Might have hurt sleep</div><div class="sm-tags sm-neg">${SNEG().map(t=>`<button type="button" data-tag="${esc(t)}" aria-pressed="${(n.tags||[]).includes(t)}">${esc(t)}</button>`).join('')}<button type="button" class="sm-add" data-negadd="1">+ Add</button></div></div>
-    <div class="sl-card sl-tonight"><span class="sl-ico">${sIco('moon',20)}</span><div><div class="sl-sub">Tonight</div><b>Be asleep by <span class="num">${sBedFor()}</span></b><div class="sl-sub">${SSET.goal} h goal · ${SSET.wake} wake-up${SSET.bedOn?' · reminder 30 min before':''}</div></div></div>
+    <div class="sl-card sl-tonight"><span class="sl-ico">${sIco('moon',20)}</span><div><div class="sl-sub">Tonight</div><b>Be asleep by <span class="num">${sBedFor()}</span></b><div class="sl-sub">${SSET.goal} h goal ${SSET.wake} wake-up${SSET.bedOn?' reminder 30 min before':''}</div></div></div>
     <button type="button" class="sm-del" id="smDel">Delete this night</button>
   </div></div>`;
   el.onclick=e=>{const b=e.target.closest('button');if(!b)return;
@@ -301,7 +301,7 @@ function sMain(){const el=$('sleepBody');const ks=Object.keys(SNIGHTS).sort();
     if(b.dataset.sc){SSEL=b.dataset.sc;sMain();if(innerWidth<900)$('sleepBody').scrollIntoView({behavior:'smooth',block:'start'});return}
     if(b.dataset.cm){const [yy,mm]=(SCALM||k.slice(0,7)).split('-').map(Number);const d=new Date(yy,mm-1+ +b.dataset.cm,1);SCALM=`${d.getFullYear()}-${pad(d.getMonth()+1)}`;$('smCal').innerHTML=sCal(k);return}
     if(b.id==='shCal'){$('smCal').scrollIntoView({behavior:'smooth',block:'center'});return}
-    if(b.id==='shQ'){openSheet('Sleep quality',`<div class="sq-big num">${q}<small>%</small></div><div class="sl-note" style="text-align:center;margin-bottom:14px">Duration · deep · REM · efficiency</div>${sQBars(n)}`);return}
+    if(b.id==='shQ'){openSheet('Sleep quality',`<div class="sq-big num">${q}<small>%</small></div><div class="sl-note" style="text-align:center;margin-bottom:14px">Duration deep REM efficiency</div>${sQBars(n)}`);return}
     if(b.dataset.mood){n.mood=+b.dataset.mood;save('sleep/w-'+k,n);el.querySelectorAll('[data-mood]').forEach(x=>x.setAttribute('aria-pressed',x===b));return}
     if(b.dataset.negadd){const i2=document.createElement('input');i2.className='sm-negin';i2.placeholder='e.g. late coffee';i2.maxLength=30;b.replaceWith(i2);i2.focus();
       const add=()=>{const v=i2.value.trim();if(!v){sMain();return}SSET.neg=[...new Set([...(SSET.neg||[]),v])];save('sleep/settings',SSET);n.tags=[...new Set([...(n.tags||[]),v])];save('sleep/w-'+k,n);sMain()};

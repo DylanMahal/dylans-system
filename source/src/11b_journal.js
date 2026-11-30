@@ -29,7 +29,7 @@ function renderJList(){
   $('jList').innerHTML=(days.has(DAYK)||q?'':`<button type="button" class="jitem${JDATE===DAYK?' on':''}" data-jd="${DAYK}"><span class="jd">${esc(nice(DAYK))}</span></button>`)+
     items.map(e=>`<button type="button" class="jitem${e.date===JDATE?' on':''}" data-jd="${e.date}"><span class="jd">${esc(nice(e.date))}${e.mood!=null?`${moodI(e.mood)}`:''}${e.ink&&e.ink.strokes&&e.ink.strokes.length?'<span class="dim"> ✎</span>':''}</span></button>`).join('')||'<div class="dim" style="font-size:12px;padding:8px">Nothing found.</div>';
   const streak=(()=>{let n=0;const d=new Date(logical());for(;;){if(days.has(ymd(d))){n++;d.setDate(d.getDate()-1)}else if(ymd(d)===DAYK){d.setDate(d.getDate()-1)}else break}return n})();
-  $('jStreak').textContent=`${JLIST.length} entries · ${streak} day streak`;
+  $('jStreak').textContent=`${JLIST.length} entries ${streak} day streak`;
 }
 $('jQ').oninput=renderJList;
 $('jList').onclick=e=>{const b=e.target.closest('[data-jd]');if(b){flushJ();openEntry(b.dataset.jd);if(innerWidth<900)$('jEditor').scrollIntoView({behavior:FX?'smooth':'auto'})}};
@@ -81,27 +81,27 @@ async function jRecap(d){
     if(f&&f.m){const ML=[['b','breakfast'],['l','lunch'],['d','dinner'],['s','snacks']];
       const all=ML.reduce((a,[k])=>a.concat(f.m[k]||[]),[]);
       if(all.length){const t=typeof fSum==='function'?fSum(all):null;
-        P('food',t?K(t.kcal)+' kcal · P'+R(t.p)+' C'+R(t.c)+' F'+R(t.f):all.length+' items');
+        P('food',t?K(t.kcal)+' kcal P'+R(t.p)+' C'+R(t.c)+' F'+R(t.f):all.length+' items');
         ML.forEach(([k,lab])=>{const its=(f.m[k]||[]).map(x=>cut(x.n,26)).filter(Boolean);if(!its.length)return;
           const c={};its.forEach(n=>c[n]=(c[n]||0)+1);
-          S(lab+' · '+Object.entries(c).map(([n,q])=>q>1?n+' ×'+q:n).join(', '))})}
+          S(lab+' '+Object.entries(c).map(([n,q])=>q>1?n+' ×'+q:n).join(', '))})}
       const ex=(f.ex||[]).reduce((n,e)=>n+(+e.k||0),0);if(ex)P('burn',K(ex)+' kcal');
       if(f.w)P('weight',f.w+' kg')}
   }catch(e){}
   try{
     const s2=await load('sleep/w-'+d);
     if(s2&&(s2.asleep||s2.start)){
-      P('sleep',[hm(s2.asleep)||'logged',s2.deep&&'deep '+hm(s2.deep),s2.rem&&'REM '+hm(s2.rem)].filter(Boolean).join(' · '));
+      P('sleep',[hm(s2.asleep)||'logged',s2.deep&&'deep '+hm(s2.deep),s2.rem&&'REM '+hm(s2.rem)].filter(Boolean).join(' '));
       if(s2.mood)S('felt '+s2.mood+'/5')}
   }catch(e){}
   try{
     let ws=(typeof WORKOUTS!=='undefined'&&WORKOUTS.length)?WORKOUTS:(await listDocs('gym/w-')).map(r=>r.data).filter(Boolean);
     ws.filter(w=>w&&w.date===d).forEach(w=>{
       const st=(w.nsets!=null)?{vol:w.vol,n:w.nsets}:(typeof stats==='function'?stats(w):{vol:0,n:0});
-      P('gym',[w.name||'session',(st.n||0)+' sets',st.vol&&K(st.vol)+' kg vol'].filter(Boolean).join(' · '));
+      P('gym',[w.name||'session',(st.n||0)+' sets',st.vol&&K(st.vol)+' kg vol'].filter(Boolean).join(' '));
       (w.ex||[]).forEach(x=>{const ds=(x.sets||[]).filter(s3=>s3.done!==false&&s3.t!=='w');if(!ds.length)return;
         const b=ds.slice().sort((a,c)=>((+c.kg||0)*(+c.r||0))-((+a.kg||0)*(+a.r||0)))[0];
-        S(cut(x.n,24)+' · '+ds.length+'×'+[(+b.kg)&&b.kg+'kg',(+b.r)&&b.r].filter(Boolean).join('×'))});
+        S(cut(x.n,24)+' '+ds.length+'×'+[(+b.kg)&&b.kg+'kg',(+b.r)&&b.r].filter(Boolean).join('×'))});
       (w.prs||[]).forEach(x=>S('PR '+(typeof x==='string'?x:(x.n||'')+' '+(x.kg||'')+'kg×'+(x.r||''))))})
   }catch(e){}
   try{
@@ -117,22 +117,22 @@ async function jRecap(d){
   }catch(e){}
   try{
     const dd=d===DAYK&&typeof DAY!=='undefined'?DAY:await load('days/d-'+d);
-    if(dd&&dd.total){P('plan',(dd.n!=null?dd.nd+'/'+dd.n:dd.done+'/'+dd.total)+' ticked · '+R(dd.done/dd.total*100)+'%');if(dd.water)S('water · '+dd.water)}
+    if(dd&&dd.total){P('plan',(dd.n!=null?dd.nd+'/'+dd.n:dd.done+'/'+dd.total)+' ticked '+R(dd.done/dd.total*100)+'%');if(dd.water)S('water '+dd.water)}
   }catch(e){}
   try{
     const fo=await load('tools/focus');const fs=((fo&&fo.sessions)||[]).filter(x=>x.d===d);
-    if(fs.length){P('focus',hm(fs.reduce((a,x)=>a+(+x.min||0),0))+' deep work · '+fs.length+' block'+(fs.length>1?'s':''));
+    if(fs.length){P('focus',hm(fs.reduce((a,x)=>a+(+x.min||0),0))+' deep work '+fs.length+' block'+(fs.length>1?'s':''));
       const tk=[...new Set(fs.map(x=>cut(x.task,30)).filter(Boolean))];if(tk.length)S(tk.join(', '))}
   }catch(e){}
   try{
     const bk=d===DAYK&&typeof BRICK!=='undefined'&&brickLoaded?BRICK:await load('tools/brick');const bs=((bk&&bk.sessions)||[]).filter(x=>x.d===d);
-    if(bs.length){const br=bs.filter(x=>x.broke).length;P('brick',hm(bs.reduce((a,x)=>a+(+x.min||0),0))+' phone-free · '+bs.length+' session'+(bs.length>1?'s':'')+(br?' · '+br+' ended early':''))}
+    if(bs.length){const br=bs.filter(x=>x.broke).length;P('brick',hm(bs.reduce((a,x)=>a+(+x.min||0),0))+' phone-free '+bs.length+' session'+(bs.length>1?'s':'')+(br?' '+br+' ended early':''))}
   }catch(e){}
   try{
     const h=await load('health/d-'+d)||{};
     if(h.screentime!=null)P('screen',hm(R(h.screentime/60))+' screen time');
     const hv=[h.hrv&&'HRV '+R(h.hrv)+' ms',h.rhr&&'RHR '+R(h.rhr),h.kcal&&K(h.kcal)+' active kcal',h.steps&&K(h.steps)+' steps'].filter(Boolean);
-    if(hv.length)P('body',hv.join(' · '));
+    if(hv.length)P('body',hv.join(' '));
     if(typeof sRec==='function'&&typeof sleepLoaded!=='undefined'&&sleepLoaded){const rc=sRec(d);if(rc)S('recovery '+rc.v+'%')}
   }catch(e){}
   try{
@@ -143,7 +143,7 @@ async function jInsertRecap(btn){
   if(btn){btn.disabled=true;btn.classList.add('busy')}
   let txt='';try{txt=await jRecap(JDATE)}catch(e){txt='could not read the day.'}
   if(btn){btn.disabled=false;btn.classList.remove('busy')}
-  const head='── recap · '+nice(JDATE).toLowerCase()+' ──\n';
+  const head='── recap '+nice(JDATE).toLowerCase()+' ──\n';
   JE.text=(JE.text?JE.text.replace(/\s*$/,'')+'\n\n':'')+head+txt+'\n────\n\n';
   renderJEditor();
   const t=$('jText');t.focus();t.setSelectionRange(t.value.length,t.value.length);saveJ()}

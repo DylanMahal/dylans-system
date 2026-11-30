@@ -33,7 +33,7 @@ const WRT=[ /* key, label, format, higher-is-better, colour, view */
   ['sleep','Avg sleep',v=>wrHM(v),1,'#4f7cff','sleep'],
   ['hrv','HRV',v=>Math.round(v)+'<small> ms</small>',1,'#5ac8fa','sleep'],
   ['dw','Deep work',v=>wrHM(v),1,'#ff9f0a','tools'],
-  ['gym','Workouts',v=>v+'<small> · '+(WRV&&WRV.cur.vol?Math.round(WRV.cur.vol/1000*10)/10+'t':'0t')+'</small>',1,'#30d158','gym'],
+  ['gym','Workouts',v=>v+'<small> '+(WRV&&WRV.cur.vol?Math.round(WRV.cur.vol/1000*10)/10+'t':'0t')+'</small>',1,'#30d158','gym'],
   ['kcal','Avg calories',v=>Math.round(v).toLocaleString('en-GB'),0,'#ffd60a','food'],
   ['prot','Avg protein',v=>Math.round(v)+'<small> g</small>',1,'#ff6b6b','food'],
   ['screen','Screen time',v=>wrHM(v)+'<small>/day</small>',0,'#ff375f','tools'],
@@ -61,20 +61,20 @@ async function renderReview(){const el=$('wkReview');if(!el||wrBusy)return;{cons
     if(cur.sleep!=null&&SSET&&SSET.goal){const debt=n*SSET.goal*60-cur.sleep*cur.nights;if(cur.nights&&Math.abs(debt)>30)hl.push([debt>0?'dn':'up',`Sleep ${debt>0?'debt':'surplus'}: <b>${wrHM(Math.abs(debt))}</b> against your ${SSET.goal}h goal`])}
     const IC={star:'<path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z"/>',up:'<path d="M5 15l7-7 7 7"/>',dn:'<path d="M5 9l7 7 7-7"/>',tg:'<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/>',kg:'<path d="M4 20h16M6 20l2-12h8l2 12M9 8a3 3 0 0 1 6 0"/>'};
     const D0=new Date(cd[0]+'T12:00'),D1=new Date(wrDays(0)[6]+'T12:00'),range=D0.getDate()+(D0.getMonth()!==D1.getMonth()?' '+D0.toLocaleDateString('en-GB',{month:'short'}):'')+' – '+D1.getDate()+' '+D1.toLocaleDateString('en-GB',{month:'short'});
-    el.innerHTML=`<div class="wr-card"><div class="wr-top"><div><div class="wr-eye">Week in review · ${esc(WK)}</div><div class="wr-title">${range}</div><div class="wr-sub">${n} day${n>1?'s':''} in · compared with the same days last week</div></div>
+    el.innerHTML=`<div class="wr-card"><div class="wr-top"><div><div class="wr-eye">Week in review ${esc(WK)}</div><div class="wr-title">${range}</div><div class="wr-sub">${n} day${n>1?'s':''} in compared with the same days last week</div></div>
       ${score!=null?sRing(score,score>=80?'#30d158':score>=50?'#ffd60a':'#ff2a6d',92,9,`<b class="num">${score}</b><span>Week score</span>`):''}</div>
       ${hl.length?`<div class="wr-hl">${hl.map(([i,t])=>`<div class="wr-hli ${i}"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${IC[i]}</svg><span>${t}</span></div>`).join('')}</div>`:''}
       <div class="wr-tiles">${tiles.map(([k,l,f,hi,c,v])=>`<button type="button" class="wr-tile" data-go="${v}" style="--c:${c}"><span><i></i>${l}</span><b class="num">${f(cur[k])}</b>${wrDelta(k,cur[k],prev[k],hi)||'<em class="eq">&nbsp;</em>'}</button>`).join('')||'<div class="sl-note">Nothing logged yet this week.</div>'}</div>${wrRefl()}<div id="wkPast"></div></div>`;
     el.onclick=e=>{const b=e.target.closest('[data-go]');if(b)go(b.dataset.go)};
     /* keep a snapshot with the week so past reviews keep their numbers */
-    const sum=[cur.adh!=null&&Math.round(cur.adh)+'% plan',cur.sq!=null&&'sleep '+Math.round(cur.sq),cur.dw&&wrHM(cur.dw)+' deep work',cur.gym&&cur.gym+' workouts',cur.screen!=null&&wrHM(cur.screen)+'/day screen',score!=null&&'score '+score].filter(Boolean).join(' · ');
+    const sum=[cur.adh!=null&&Math.round(cur.adh)+'% plan',cur.sq!=null&&'sleep '+Math.round(cur.sq),cur.dw&&wrHM(cur.dw)+' deep work',cur.gym&&cur.gym+' workouts',cur.screen!=null&&wrHM(cur.screen)+'/day screen',score!=null&&'score '+score].filter(Boolean).join(' ');
     if(sum&&WEEK&&WEEK.sum!==sum){WEEK={...WEEK,sum};save('weeks/w-'+WK,WEEK)}
     wrPast()}catch(e){el.innerHTML='<div class="wr-card wr-load">Could not read the week.</div>'}
   wrBusy=false}
 async function wrPast(){const el=$('wkPast');if(!el)return;try{
   const rows=(await listDocs('weeks/w-')).filter(r=>r.data&&r.path.slice(8)!==WK&&r.data.sum).sort((a,b)=>a.path<b.path?1:-1);
   
-  el.innerHTML=rows.length?`<details class="sl-det"><summary>Past reviews · ${rows.length}</summary><div class="wr-past">${rows.slice(0,26).map(r=>`<div><b>${esc(r.path.slice(8))}</b>${r.data.sum?`<span>${esc(r.data.sum)}</span>`:''}${r.data.notes?`<p>${esc(r.data.notes)}</p>`:''}${r.data.rev?['worked','didnt','next'].filter(f=>r.data.rev[f]).map(f=>`<p><b>${WRF.find(x=>x[0]===f)[1]}:</b> ${esc(r.data.rev[f])}</p>`).join(''):''}</div>`).join('')}</div></details>`:''}catch(e){}}
+  el.innerHTML=rows.length?`<details class="sl-det"><summary>Past reviews ${rows.length}</summary><div class="wr-past">${rows.slice(0,26).map(r=>`<div><b>${esc(r.path.slice(8))}</b>${r.data.sum?`<span>${esc(r.data.sum)}</span>`:''}${r.data.notes?`<p>${esc(r.data.notes)}</p>`:''}${r.data.rev?['worked','didnt','next'].filter(f=>r.data.rev[f]).map(f=>`<p><b>${WRF.find(x=>x[0]===f)[1]}:</b> ${esc(r.data.rev[f])}</p>`).join(''):''}</div>`).join('')}</div></details>`:''}catch(e){}}
 
 /* reflection: what worked, what didn't, next week — saved in weeks/w-<isoweek>.rev, editable here, on Today and from the calendar on Sundays */
 const WRF=[['worked','What worked','Wins, habits that stuck, things to keep doing'],['didnt',"What didn't",'What slipped, and why'],['next','Next week','The one or two things that matter most']];
@@ -92,5 +92,5 @@ async function renderTodayWkRev(){const el=$('todayWkRev');if(!el)return;if(!wrD
   const a=document.activeElement;if(a&&a.closest&&a.closest('#todayWkRev'))return;
   const gr=typeof gymRecapMini==='function'?await gymRecapMini():'';
   const done=WEEK&&WEEK.rev&&WRF.every(([f])=>String(WEEK.rev[f]||'').trim());
-  el.innerHTML=`<div class="wr-card wr-today"><details${done?'':' open'}><summary><span class="wr-eye">Week review · ${esc(WK)}</span>${done?'<span class="dim" style="font-size:12px">done ✓</span>':''}</summary>${wrRefl()}<div class="wr-eye" style="margin:16px 0 8px">Gym recap</div>${gr}<button type="button" class="ttgo" data-wrgo="1" style="margin-top:10px">Open week review</button> <button type="button" class="ttgo" data-grgo="1" style="margin-top:10px">Open gym recap</button></details></div>`;
+  el.innerHTML=`<div class="wr-card wr-today"><details${done?'':' open'}><summary><span class="wr-eye">Week review ${esc(WK)}</span>${done?'<span class="dim" style="font-size:12px">done ✓</span>':''}</summary>${wrRefl()}<div class="wr-eye" style="margin:16px 0 8px">Gym recap</div>${gr}<button type="button" class="ttgo" data-wrgo="1" style="margin-top:10px">Open week review</button> <button type="button" class="ttgo" data-grgo="1" style="margin-top:10px">Open gym recap</button></details></div>`;
   el.onclick=e=>{if(e.target.closest('[data-grgo]')){GYMV='stats';go('gym');return}if(e.target.closest('[data-wrgo]')){go('week');setTimeout(()=>{const r=$('wkReview');if(r)r.scrollIntoView({behavior:'smooth',block:'start'})},400)}}}

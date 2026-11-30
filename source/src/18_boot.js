@@ -3,7 +3,7 @@ const BK=CLEAN?'2':'';
 /* ================= BOOT: sign in, then load ================= */
 let booted=false,loginBusy=false;
 const BFX=(m,p,ok)=>{try{window.BOOTFX&&BOOTFX.step(m,p,ok)}catch(e){}};const BFXdone=m=>{try{window.BOOTFX&&BOOTFX.done(m)}catch(e){}};
-function showLogin(msg){BFXdone('auth required · awaiting operator');$('login').hidden=false;document.body.classList.add('locked');$('loginMsg').textContent=msg||'';setTimeout(()=>{const e=$('lEmail');if(e&&!e.value)e.focus()},50)}
+function showLogin(msg){BFXdone('auth required awaiting operator');$('login').hidden=false;document.body.classList.add('locked');$('loginMsg').textContent=msg||'';setTimeout(()=>{const e=$('lEmail');if(e&&!e.value)e.focus()},50)}
 function hideLogin(){$('login').hidden=true;document.body.classList.remove('locked')}
 $('loginForm').onsubmit=async e=>{e.preventDefault();if(loginBusy)return;loginBusy=true;$('loginMsg').textContent='signing in…';
   try{const {data,error}=await SB.auth.signInWithPassword({email:$('lEmail').value.trim(),password:$('lPass').value});if(error)throw error;$('lPass').value='';await startApp(data.session)}
@@ -43,12 +43,12 @@ async function startApp(session){
   try{const lx=await load('sys/lex');if(lx&&JSON.stringify(lx)!==JSON.stringify(LEX)){LEX=lx;applyLex();
       if(!sessionStorage.getItem('ds-lex-'+JSON.stringify(lx).length)){sessionStorage.setItem('ds-lex-'+JSON.stringify(lx).length,1);safeReload()}}}catch(e){}
   await loadEdits();BFX('edit queue synced',48);
-  const ok=await loadGridsFromDb(true);BFX(ok?'sheets pulled · stack/money/plan':'sheets: using local cache',ok?66:66,ok?undefined:false);
+  const ok=await loadGridsFromDb(true);BFX(ok?'sheets pulled stack/money/plan':'sheets: using local cache',ok?66:66,ok?undefined:false);
   $('nodata').hidden=ok||!!GMETA.at;
   try{const [tt,np,ni]=await Promise.all([load('today/titles'),load('today/nopct'),load('push/items')]);TITLES=tt||{};NOPCT=np?{m:{},...np}:{m:{}};if(ni)NITEMS={m:{},...ni}}catch(e){nxErr(e,'boot')}
   rebuild();booted=true;jNightTask().catch(e=>console.warn(e));if(typeof loadProto==='function')loadProto().catch(()=>{});await Promise.all([loadStackStatus(),loadActuals()]);renderPend();renderStack();renderMoney();renderTargets();
   cur=null;go(location.hash.slice(1)||HOME,true);
-  BFX('ui compiled · '+(cur||'today'),78);
+  BFX('ui compiled '+(cur||'today'),78);
   await loadDay();await loadTools();loadBody();BFX('day state + tools restored',90);
   startRealtime();startAgentLink();loadArtImages();flushOutbox();
   setSync(ONLINE?'on':'',ONLINE?'synced':'offline');BFX('realtime channel open',96);BFXdone('system ready');setTimeout(cacheBootVideo,600);setTimeout(()=>wotdShow(),1800);
@@ -108,13 +108,13 @@ async function cacheBootVideo(){try{if(!window.caches||!SB||!UID)return;
 
 /* boot video controls (search menu → "boot video") */
 async function bvStatus(){const el=$('bvStat');if(!el)return;try{const c=window.caches?await caches.open('ds-media'):null;const r=c?await c.match('bootvid'+BK):null;
-  if(r){const b=await r.blob();el.textContent=`on this device · ${(b.size/1048576).toFixed(1)} MB`}else el.textContent='not on this device yet'}catch(e){el.textContent=''}}
-function openBootVideo(){openSheet('boot video',`<p class="dim" style="margin:0 0 10px;font-size:12px">Plays full screen on open</p><div class="dim" id="bvStat" style="margin-bottom:10px"></div>
+  if(r){const b=await r.blob();el.textContent=`on this device ${(b.size/1048576).toFixed(1)} MB`}else el.textContent='not on this device yet'}catch(e){el.textContent=''}}
+function openBootVideo(){openSheet('boot video',`<div class="dim" id="bvStat" style="margin-bottom:10px"></div>
   <div class="bigbtns"><label class="btn p" style="cursor:pointer">Upload new<input type="file" id="bvFile" accept="video/mp4,video/*" hidden></label><button class="btn" type="button" id="bvRefresh">Re-download here</button><button class="btn" type="button" id="bvDel">Remove</button></div>`);bvStatus();
   $('bvFile').onchange=async e=>{const f=e.target.files&&e.target.files[0];e.target.value='';if(!f||!SB||!UID)return;
     if(f.size>50*1048576){$('bvStat').textContent='over 50 MB: trim it first';return}
     $('bvStat').textContent='uploading…';const {error}=await SB.storage.from('vault').upload(UID+'/boot'+BK+'.mp4',f,{upsert:true,contentType:f.type||'video/mp4'});
-    if(error){$('bvStat').textContent='upload failed: '+error.message;return}LS.set('bootvidStamp'+BK,null);LS.set('bootvidRemoved'+BK,null);$('bvStat').textContent='uploaded · saving here…';await cacheBootVideo();flash('boot_video_set')};
+    if(error){$('bvStat').textContent='upload failed: '+error.message;return}LS.set('bootvidStamp'+BK,null);LS.set('bootvidRemoved'+BK,null);$('bvStat').textContent='Uploaded. Saving…';await cacheBootVideo();flash('boot_video_set')};
   $('bvRefresh').onclick=async()=>{LS.set('bootvidStamp'+BK,null);$('bvStat').textContent='downloading…';await cacheBootVideo();bvStatus()};
   $('bvDel').onclick=async()=>{if(!SB||!UID)return;await SB.storage.from('vault').remove([UID+'/boot'+BK+'.mp4']);LS.set('bootvidRemoved'+BK,1);if(window.caches){const c=await caches.open('ds-media');await c.delete('bootvid'+BK)}LS.set('bootvidStamp'+BK,null);bvStatus()}}
 

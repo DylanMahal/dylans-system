@@ -48,7 +48,7 @@ async function loadKeys(){PV.bioAv=await pvBioOk();PV.doc=await load('tools/keys
 function renderKeys(){const el=$('t-keys');if(!el)return;if(!PV.loaded){el.innerHTML='<div class="panel"><div class="pb pv-dim">loading…</div></div>';loadKeys();return}
   pvBind();
   if(!PV.key){const fresh=!PV.doc;
-    el.innerHTML=`<div class="panel pv-gate"><div class="ph"><span>${fresh?'new vault':'locked'}</span><span class="tag">AES-256 · on device</span></div><div class="pb">
+    el.innerHTML=`<div class="panel pv-gate"><div class="ph"><span>${fresh?'new vault':'locked'}</span><span class="tag">AES-256 on device</span></div><div class="pb">
       <div class="pv-lk"><svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><rect x="5" y="10.5" width="14" height="10" rx="2.5"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/><circle cx="12" cy="15.5" r="1.3" fill="currentColor"/></svg></div>
       ${fresh?`<p class="pv-p">Pick a master passphrase. Everything is encrypted on this device before it's saved, so the database, GitHub and anyone else only ever see scrambled data.</p><p class="pv-p pv-warn">There is no reset. Forget it and the vault can't be opened by anyone, including you.</p>`:''}
       <form id="pvGate" class="pv-form">${!fresh&&pvBioGet()?`<button type="button" class="btn p" id="pvBio">Unlock with ${pvBioName()}</button>`:''}<input class="inp" type="password" id="pvPass" placeholder="${fresh?'master passphrase (10+ characters)':'master passphrase'}" ${PVI}>

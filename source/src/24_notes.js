@@ -1,5 +1,5 @@
-/* ================= JOURNAL tabs: journal · notes (Apple Notes) · tasks (Todoist) =================
-   notes: notes/n-<id> {id,html,folder,pin,created,upd} · notes/folders {list:[name]}
+/* ================= JOURNAL tabs: journal notes (Apple Notes) tasks (Todoist) =================
+   notes: notes/n-<id> {id,html,folder,pin,created,upd} notes/folders {list:[name]}
    tasks: tasks/all {list:[task],projects:[{id,n,col}]}  task {id,t,d,tm,p,proj,rep,note,sub:[{t,x}],done,created} */
 let JTAB=LS.get('jtab')||'journal';if(JTAB==='people')JTAB='journal';
 function setJTab(t){if(t==='people')t='journal';if(typeof inkExitFull==='function')inkExitFull();JTAB=t;LS.set('jtab',t);document.querySelectorAll('#jTabs [data-jt]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.jt===t));
@@ -20,12 +20,12 @@ const nTitle=n=>{const d=document.createElement('div');d.innerHTML=n.html||'';co
 function nAgo(t){const d=new Date(t),n=new Date();return ymd(d)===ymd(n)?d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'}):((n-d)<6*864e5?d.toLocaleDateString('en-GB',{weekday:'long'}):d.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'2-digit'})).toLowerCase()}
 function renderNotes(listOnly){const el=$('jPaneN');if(!el)return;const q=(($('nQ')||{}).value||'').toLowerCase();
   const qw=q.trim().split(/\s+/).filter(Boolean);const all=Object.values(NOTES).filter(n=>NF==='all'||n.folder===NF||qw.length).filter(n=>{if(!qw.length)return true;const tx=(nText(n.html)+' '+(n.folder||'')).toLowerCase();return qw.every(w=>tx.includes(w))}).sort((a,b)=>(b.pin?1:0)-(a.pin?1:0)||(b.upd>a.upd?1:-1));
-  const listHtml=`${all.map(n=>{const t=nTitle(n);const body=nText(n.html).slice(t.length).trim();const th=nThumb(n);return `<button type="button" class="nitem nitav${n.id===NCUR?' on':''}${th?' hasth':''}" data-n="${n.id}">${nAvatar(n)}<span class="nit-t"><b>${n.pin?'📌 ':''}${qw.length?nHit(t,qw):esc(t)}</b><span class="dim"><span class="num">${nAgo(n.upd)}</span>${qw.length?' '+nSnip(body,qw):n.folder&&NF==='all'?' · '+esc(n.folder):''}</span></span>${th}</button>`}).join('')||'<div class="dim" style="padding:14px 4px">No notes</div>'}`;
+  const listHtml=`${all.map(n=>{const t=nTitle(n);const body=nText(n.html).slice(t.length).trim();const th=nThumb(n);return `<button type="button" class="nitem nitav${n.id===NCUR?' on':''}${th?' hasth':''}" data-n="${n.id}">${nAvatar(n)}<span class="nit-t"><b>${n.pin?'📌 ':''}${qw.length?nHit(t,qw):esc(t)}</b><span class="dim"><span class="num">${nAgo(n.upd)}</span>${qw.length?' '+nSnip(body,qw):n.folder&&NF==='all'?' '+esc(n.folder):''}</span></span>${th}</button>`}).join('')||'<div class="dim" style="padding:14px 4px">No notes</div>'}`;
   if(listOnly&&$('nList')){$('nList').innerHTML=listHtml;return}
   el.innerHTML=`<div class="ngrid${NCUR?' editing':''}"><div class="nside"><div class="row" style="gap:6px"><input class="inp" id="nQ" type="search" placeholder="Search notes" value="${esc(q)}" style="flex:1"><button class="btn p" type="button" id="nNew" title="new note">✎</button></div>
     <div class="chips" id="nFolders" style="margin:8px 0">${['all',...NFOLD.list].map(f=>`<button type="button" class="chip${NF===f?' on':''}" data-nf="${esc(f)}">${esc(f)}</button>`).join('')}<button type="button" class="chip" id="nAddF">+ Folder</button></div>
     <div class="nlistw" id="nList">${listHtml}</div></div>
-    <div class="neditor panel">${NCUR&&NOTES[NCUR]?nEditorHtml(NOTES[NCUR]):'<div class="pb dim nempty">pick a note or start a new one ✎</div>'}</div></div>`;
+    <div class="neditor panel">${NCUR&&NOTES[NCUR]?nEditorHtml(NOTES[NCUR]):'<div class="pb dim nempty">No note selected</div>'}</div></div>`;
   nBind();if(NCUR&&NOTES[NCUR])nInkMount();else inkExitFull()}
 const NSV=d=>`<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const NFMT=[['h','<span class="ft">H</span>','Heading'],['b','<span class="ft fb">B</span>','Bold'],['i','<span class="ft fi">I</span>','Italic'],['u','<span class="ft fu">U</span>','Underline'],['s','<span class="ft fs">S</span>','Strikethrough'],['hl',NSV('<path d="M14 4l6 6-8 8H7l-3-3 10-11z"/><path d="M5 21h14"/>'),'Highlight text'],'|',
@@ -138,7 +138,7 @@ function renderTasks(){const el=$('jPaneT');if(!el)return;tKeys();const L=TASKS.
   const P=TASKS.projects.find(x=>x.id===JB.p);const name=JB.p==='all'?'All work':JB.p==='inbox'?'Inbox':P.n;
   const openN=vis.filter(t=>!t.done).length;
   let body='';
-  if(JB.v==='board')body=`<div class="jboard">${JST.map(([k,l])=>{const r=by(k);return `<section class="jcol" data-col="${k}"><header class="jcol-h"><span>${l}</span><span class="num">${vis.filter(t=>tSt(t)===k).length}${(()=>{const p=vis.filter(t=>tSt(t)===k).reduce((a,t)=>a+(+t.sp||0),0);return p?` · ${p} pts`:''})()}</span></header><div class="jcol-b">${k==='todo'?'<!--ADD-->':''}${r.map(jCard).join('')}</div></section>`}).join('')}</div>`;
+  if(JB.v==='board')body=`<div class="jboard">${JST.map(([k,l])=>{const r=by(k);return `<section class="jcol" data-col="${k}"><header class="jcol-h"><span>${l}</span><span class="num">${vis.filter(t=>tSt(t)===k).length}${(()=>{const p=vis.filter(t=>tSt(t)===k).reduce((a,t)=>a+(+t.sp||0),0);return p?` ${p} pts`:''})()}</span></header><div class="jcol-b">${k==='todo'?'<!--ADD-->':''}${r.map(jCard).join('')}</div></section>`}).join('')}</div>`;
   else body=JST.map(([k,l])=>{const r=by(k);return `<div class="jlg"><div class="jlg-h"><span class="jst ${JSC[k]}">${l}</span><span class="num">${vis.filter(t=>tSt(t)===k).length} task${vis.filter(t=>tSt(t)===k).length===1?'':'s'}</span></div>${r.length?`<div class="jlist">${r.map(jRow).join('')}</div>`:'<div class="jlg-e">Nothing here</div>'}</div>`}).join('');
   const chip=(k,l,dot)=>`<button type="button" class="jchip${JB.p===k?' on':''}" data-jp="${esc(k)}">${dot?`<i class="tkdot" style="background:${dot}"></i>`:''}${esc(l)}</button>`;
   const fchip=(k,l)=>`<button type="button" class="jfch${JB.f===k?' on':''}" data-jf="${k}">${l}</button>`;
@@ -158,7 +158,7 @@ let tHeld=0;
 document.addEventListener('pointerdown',()=>{tHeld=0},true);
 document.addEventListener('click',e=>{if(tHeld){tHeld=0;e.stopPropagation();e.preventDefault()}},true);
 function tHold(el,sel,open){let tmr=null,sx=0,sy=0;
-  el.addEventListener('pointerdown',e=>{const c=e.target.closest(sel);if(!c||e.target.closest('[data-tc],[data-ttc],[data-cyc],input'))return;sx=e.clientX;sy=e.clientY;clearTimeout(tmr);
+  el.addEventListener('pointerdown',e=>{const c=e.target.closest(sel);if(!c||e.target.closest('[data-tc],[data-ttc],[data-cyc],input'))return;if(e.pointerType!=='mouse'&&c.classList.contains('jc'))return;sx=e.clientX;sy=e.clientY;clearTimeout(tmr);
     tmr=setTimeout(()=>{tHeld=1;try{navigator.vibrate&&navigator.vibrate(10)}catch(x){}c.classList.add('held');setTimeout(()=>c.classList.remove('held'),300);open(c)},380)});
   const stop=()=>clearTimeout(tmr);el.addEventListener('pointerup',stop);el.addEventListener('pointercancel',stop);el.addEventListener('pointerleave',stop);
   el.addEventListener('pointermove',e=>{if(Math.abs(e.clientX-sx)>8||Math.abs(e.clientY-sy)>8)stop()});
@@ -168,7 +168,7 @@ function tBind(){const el=$('jPaneT');
   if(!el.dataset.hold){el.dataset.hold=1;tHold(el,'[data-te]',c=>tEdit(c.dataset.te))}
   $('tAddF').onsubmit=e=>{e.preventDefault();const v=$('tAdd').value.trim();if(!v)return;const r=tParse(v);if(!r.t)return;if(!r.proj&&JB.p!=='all'&&JB.p!=='inbox')r.proj=JB.p;
     TASKS.list.push({id:rid()+rid(),...r,st:'todo',note:'',sub:[],done:null,created:new Date().toISOString()});tSave();renderTasks();$('tAdd').focus()};
-  $('tAdd').oninput=e=>{const v=e.target.value.trim();if(!v){$('tPrev').textContent='';return}const r=tParse(v);const P=TASKS.projects.find(x=>x.id===r.proj);$('tPrev').textContent=[r.d?tCap(tWhen(r)):'',r.rep?'Repeats '+r.rep:'',(JPR[r.p]||JPR[3])[0]+' priority',P?P.n:''].filter(Boolean).join('  ·  ')};
+  $('tAdd').oninput=e=>{const v=e.target.value.trim();if(!v){$('tPrev').textContent='';return}const r=tParse(v);const P=TASKS.projects.find(x=>x.id===r.proj);$('tPrev').textContent=[r.d?tCap(tWhen(r)):'',r.rep?'Repeats '+r.rep:'',(JPR[r.p]||JPR[3])[0]+' priority',P?P.n:''].filter(Boolean).join('   ')};
   $('jQ').oninput=e=>{JB.q=e.target.value;const p=e.target.selectionStart;renderTasks();const i=$('jQ');i.focus();try{i.setSelectionRange(p,p)}catch(x){}};
   el.onclick=e=>{const b=e.target.closest('button,[data-te]');if(!b)return;const d=b.dataset;
     if(d.jv){JB.v=d.jv;jSaveV();renderTasks();return}
@@ -178,6 +178,17 @@ function tBind(){const el=$('jPaneT');
     if(b.id==='tNewP'){const n=prompt('Project name');if(n&&n.trim()){const id=rid();TASKS.projects.push({id,n:n.trim(),col:HCOLS[TASKS.projects.length%HCOLS.length]});JB.p=id;jSaveV();tSave();renderTasks()}return}
     if(d.cyc){const tk=TASKS.list.find(x=>x.id===d.cyc);if(!tk)return;const i=JST.findIndex(s=>s[0]===tSt(tk));tSetSt(tk,JST[(i+1)%JST.length][0]);try{navigator.vibrate&&navigator.vibrate(8)}catch(x){}tSave();renderTasks();return}
     if(d.te)return tEdit(d.te)};
+  /* touch: hold a board card, then drag it to another column (tap still opens it) */
+  if(!el.dataset.tdrag){el.dataset.tdrag=1;let jT=null;
+    document.addEventListener('touchmove',e=>{if(jT)e.preventDefault()},{passive:false});
+    el.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse')return;const c=e.target.closest('.jc');if(!c||e.target.closest('[data-cyc],[data-tc],input,button'))return;const sx=e.clientX,sy=e.clientY;
+      const end=()=>{clearTimeout(tm);removeEventListener('pointermove',mv);removeEventListener('pointerup',up);removeEventListener('pointercancel',cancel)};
+      const clear=()=>el.querySelectorAll('.drag,.dropok').forEach(x=>x.classList.remove('drag','dropok'));
+      const cancel=()=>{if(jT){jT.g.remove();jT=null;clear()}end()};
+      const mv=ev=>{if(!jT){if(Math.abs(ev.clientX-sx)>8||Math.abs(ev.clientY-sy)>8)end();return}jT.g.style.transform=`translate(${ev.clientX-sx}px,${ev.clientY-sy}px)`;const t=document.elementFromPoint(ev.clientX,ev.clientY);const col=t&&t.closest('.jcol');el.querySelectorAll('.dropok').forEach(x=>x!==col&&x.classList.remove('dropok'));if(col)col.classList.add('dropok');jT.col=col};
+      const up=()=>{if(jT){const col=jT.col,tk=TASKS.list.find(x=>x.id===jT.id);jT.g.remove();jT=null;clear();if(tk&&col&&tSt(tk)!==col.dataset.col){tSetSt(tk,col.dataset.col);tSave()}renderTasks()}end()};
+      const tm=setTimeout(()=>{tHeld=1;try{navigator.vibrate&&navigator.vibrate(10)}catch(x){}const r=c.getBoundingClientRect();const g=c.cloneNode(true);g.classList.add('jghost');g.style.cssText=`position:fixed;left:${r.left}px;top:${r.top}px;width:${r.width}px;pointer-events:none;z-index:999`;document.body.appendChild(g);c.classList.add('drag');jT={id:c.dataset.tk,g,col:null}},300);
+      addEventListener('pointermove',mv);addEventListener('pointerup',up);addEventListener('pointercancel',cancel)})}
   /* drag a card between columns (mouse / trackpad) */
   el.ondragstart=e=>{const c=e.target.closest('.jc');if(!c)return;jDrag=c.dataset.tk;c.classList.add('drag');try{e.dataTransfer.setData('text/plain',jDrag);e.dataTransfer.effectAllowed='move'}catch(x){}};
   el.ondragend=e=>{jDrag=null;el.querySelectorAll('.drag,.dropok').forEach(x=>x.classList.remove('drag','dropok'))};

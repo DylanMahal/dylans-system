@@ -11,7 +11,7 @@ async function renderDash(){const el=$('todayDash');if(!el||typeof booted==='und
   /* sleep: last night */
   try{const n=(typeof SNIGHTS!=='undefined'&&SNIGHTS[DAYK])||await dashOnce('sl'+DAYK,3e5,()=>load('sleep/w-'+DAYK));
     let q=null;try{q=n&&typeof sQ==='function'?sQ(n):null}catch(e){}
-    T.push({k:'sleep',l:'Sleep',v:n&&n.asleep?(q!=null?q+'':Math.floor(n.asleep/60)+'h'+pad(n.asleep%60)):'–',s:n&&n.asleep?Math.floor(n.asleep/60)+'h '+pad(n.asleep%60)+'m asleep':'',t:q!=null?dashTone(q,80,65,1):n&&n.asleep?dashTone(n.asleep,420,360,1):'r',go:'sleep'})}catch(e){nxErr(e,'dash sleep')}
+    T.push({k:'sleep',l:'Sleep',v:n&&n.asleep?(q!=null?q+'':Math.floor(n.asleep/60)+'h'+pad(n.asleep%60)):'–',s:n&&n.asleep?Math.floor(n.asleep/60)+'h '+pad(n.asleep%60)+'m':'',t:q!=null?dashTone(q,80,65,1):n&&n.asleep?dashTone(n.asleep,420,360,1):'r',go:'sleep'})}catch(e){nxErr(e,'dash sleep')}
   /* mood */
   try{const xs=(typeof MOODD!=='undefined'?MOODD.in:[]).filter(x=>x.m!=null);const m=xs.length?avg(xs.map(moodV)):null;
     T.push({k:'mood',l:'Mood',v:m!=null?m.toFixed(1):'–',s:'',t:dashTone(m,7,5,1),go:'journal/mood'})}catch(e){nxErr(e,'dash mood')}
@@ -33,12 +33,12 @@ async function renderDash(){const el=$('todayDash');if(!el||typeof booted==='und
   /* habits */
   try{if(typeof habLoaded!=='undefined'&&!habLoaded&&typeof loadHabits==='function'){await dashOnce('hab',6e5,()=>loadHabits().then(()=>1))}
     if(typeof hAll==='function'&&habLoaded){const due=hAll().filter(h=>hDue(h,DAYK)),ok=due.filter(h=>hDone(h,DAYK)).length;
-      T.push({k:'hab',l:'Habits',v:ok+'/'+due.length,s:due.length?Math.round(ok/due.length*100)+'% done today':'nothing due',t:due.length?dashTone(ok/due.length,.8,.5,1):'',go:'streaks'})}}catch(e){nxErr(e,'dash habits')}
+      T.push({k:'hab',l:'Habits',v:ok+'/'+due.length,s:due.length?'':'Nothing due',t:due.length?dashTone(ok/due.length,.8,.5,1):'',go:'streaks'})}}catch(e){nxErr(e,'dash habits')}
   /* backup freshness: the PC agent saves every document to OneDrive nightly */
   let warn='';try{const b=await dashOnce('bk',36e5,()=>load('agent/backup'));const age=b&&b.at?(Date.now()-new Date(b.at))/864e5:null;
-    if(age==null||age>2)warn=`<button type="button" class="dash-warn" data-dgo="tools">⚠ ${age==null?'No backup found yet':'Last backup '+Math.floor(age)+' days ago'} · the PC sync agent saves one nightly</button>`}catch(e){}
+    if(age==null||age>2)warn=`<button type="button" class="dash-warn" data-dgo="tools">⚠ ${age==null?'No backup found yet':'Last backup '+Math.floor(age)+' days ago'}</button>`}catch(e){}
   const good=T.filter(x=>x.t==='g').length,rated=T.filter(x=>x.t).length;
-  el.innerHTML=`<div class="dash"><div class="dash-h"><b>${rated?good===rated?'On track':good>=rated/2?'Mostly on track':'Off track':'Today'}</b><span class="dim num">${good}/${rated} green</span></div>
+  el.innerHTML=`<div class="dash"><div class="dash-h"><b>${rated?good===rated?'On track':good>=rated/2?'Mostly on track':'Off track':'Today'}</b><span class="dim num">${good}/${rated}</span></div>
     <div class="dash-g">${T.map(x=>`<button type="button" class="dash-t ${x.t||''}" data-dgo="${x.go}"><span class="dash-l">${x.l}</span><b class="num">${esc(x.v)}</b>${x.s?`<small>${esc(x.s)}</small>`:""}</button>`).join('')}</div>${warn}</div>`}
 document.addEventListener('click',e=>{const b=e.target.closest('#todayDash [data-dgo]');if(!b)return;const v=b.dataset.dgo;if(v==='today'){const x=$('blocks');if(x)x.scrollIntoView({behavior:'smooth',block:'start'});return}go(v)});
 setInterval(()=>{if(!document.hidden&&cur==='today')dashSoon()},60e3);

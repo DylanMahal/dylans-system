@@ -1,4 +1,4 @@
-/* ================= TOOLS: focus · protocols · leetcode ================= */
+/* ================= TOOLS: focus protocols leetcode ================= */
 let lc=0,WK=isoWeek(logical()),SET={},TOOLV=LS.get('toolv')||'focus';if(!['focus','brick','keys'].includes(TOOLV))TOOLV='focus';
 function renderTools(){
   $('toolSeg').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===TOOLV));
@@ -66,7 +66,7 @@ function renderFocus(){const el=$('t-focus');if(!el)return;const live=YTP&&$('mB
   </div></div>
   <div class="fside">
     <div class="panel fz-today"><div class="ph"><span class="tag">Today</span><span class="dim">${today.length} session${today.length===1?'':'s'}</span></div><div class="pb">
-      <div class="fz-big num">${Math.floor(dw/60)}<small>h</small> ${pad(dw%60)}<small>m</small></div><div class="fz-goal">of ${fzHm(DW_TARGET)} deep work · ${pct}%</div>
+      <div class="fz-big num">${Math.floor(dw/60)}<small>h</small> ${pad(dw%60)}<small>m</small></div><div class="fz-goal">of ${fzHm(DW_TARGET)} deep work ${pct}%</div>
       <div class="meter"><span style="width:${pct}%"></span></div>
       <div class="fz-wk"><div class="gl" style="bottom:calc(22px + (100% - 22px) * ${(DW_TARGET/mx).toFixed(3)})"></div>${per.map((v,i)=>`<div class="d${i===6?' now':''}${v>=DW_TARGET?' hit':''}"><div class="bw"><div class="b" style="height:${(v/mx*100).toFixed(1)}%" title="${fzHm(v)}"></div></div><span class="l">${new Date(days[i]+'T12:00').toLocaleDateString('en-GB',{weekday:'narrow'})}</span></div>`).join('')}</div>
       ${today.length?`<div class="fz-log">${today.map(s=>`<div><span class="t num">${new Date(s.at).toTimeString().slice(0,5)}</span><span class="n">${esc(s.task||'Focus session')}${(s.tasks||[]).length?`<small>${s.tasks.filter(x=>x.x).length}/${s.tasks.length} tasks</small>`:''}</span><b class="num">${s.min} min</b></div>`).join('')}</div>`:`<div class="fz-empty">No sessions yet today</div>`}
@@ -97,7 +97,7 @@ function fzBrkLog(m){if(!(m>=1))return;(FOCUS.brks=FOCUS.brks||[]).unshift({d:DA
 async function renderWkFocus(){const el=$('wkFocus');if(!el)return;if(!FOCUS.sessions.length){const f=await load('tools/focus').catch(()=>null);if(f)FOCUS={...FOCUS,...f}}
   const days=wrDays(0).filter(d=>d<=DAYK).reverse();const rows=days.map(d=>{const ss=FOCUS.sessions.filter(s=>s.d===d);const br=(FOCUS.brks||[]).filter(b=>b.d===d).reduce((a,b)=>a+b.min,0);return {d,ss,min:ss.reduce((a,s)=>a+s.min,0),br,done:ss.flatMap(s=>(s.tasks||[]).filter(x=>x.x).map(x=>x.t))}}).filter(r=>r.ss.length);
   const tot=rows.reduce((a,r)=>a+r.min,0),tasks=rows.reduce((a,r)=>a+r.done.length,0);
-  el.innerHTML=`<div class="panel"><div class="ph"><span class="tag">Focus this week</span><span class="dim num">${fzHm(tot)} · ${tasks} tasks</span></div><div class="pb">${rows.length?rows.map(r=>`<details class="fzw"${r.d===DAYK?' open':''}><summary><b>${new Date(r.d+'T12:00').toLocaleDateString('en-GB',{weekday:'long'})}</b><span class="num">${fzHm(r.min)} focus · ${r.ss.length} session${r.ss.length>1?'s':''}${r.br?' · '+r.br+'m breaks':''}</span></summary>
+  el.innerHTML=`<div class="panel"><div class="ph"><span class="tag">Focus this week</span><span class="dim num">${fzHm(tot)} ${tasks} tasks</span></div><div class="pb">${rows.length?rows.map(r=>`<details class="fzw"${r.d===DAYK?' open':''}><summary><b>${new Date(r.d+'T12:00').toLocaleDateString('en-GB',{weekday:'long'})}</b><span class="num">${fzHm(r.min)} focus ${r.ss.length} session${r.ss.length>1?'s':''}${r.br?' '+r.br+'m breaks':''}</span></summary>
     <div class="fz-log">${r.ss.slice().reverse().map(s=>`<div><span class="t num">${new Date(s.at).toTimeString().slice(0,5)}</span><span class="n">${esc(s.task||'Focus session')}</span><b class="num">${s.min} min</b></div>`).join('')}</div>
     ${r.done.length?`<div class="fzw-t">${r.done.map(t=>`<span>✓ ${esc(t)}</span>`).join('')}</div>`:''}</details>`).join(''):'<div class="dim" style="font-size:12.5px">No focus sessions this week yet.</div>'}</div></div>`}
 function setLen(m){TM={len:m,end:null,left:m*60,phase:'focus'};LS.set('timer',TM);drawTimer()}
@@ -145,7 +145,7 @@ function openFocusMode(){let fm=$('focusMode');if(!fm){fm=document.createElement
   $('fmGo').onclick=()=>$('tmGo')?$('tmGo').click():null;$('fmStop').onclick=()=>$('tmReset')?$('tmReset').click():null;
   if($('fmMus'))$('fmMus').onclick=()=>ytToggle();if($('fmVid'))$('fmVid').onclick=()=>vidFull(true);drawTimer();ytNow();vizAttach($('fmViz'))}
 
-/* music deck: lofi / private picks (audio + visualiser) · jvscholz (random livestream, video) · mine (other playlists) */
+/* music deck: lofi / private picks (audio + visualiser) jvscholz (random livestream, video) mine (other playlists) */
 const SCHOLZ='UULVMwo6hT5hI3R56rO2HYP-wQ'; /* James Scholz — live streams uploads list */
 const DECKS={lofi:{label:'lofi',sub:'your lofi playlist',audio:true},[LX('dk','picks')]:{label:LX('dk','picks'),sub:LW('dks','your private picks'),audio:true,random:true},scholz:{label:'jvscholz',sub:'random old pomodoro stream',audio:false,random:true},mine:{label:'custom',sub:'your other playlists',audio:true}};
 let VLIST={},VHIST=[];const DSEEN=new Set();

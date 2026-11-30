@@ -17,7 +17,7 @@
 </header>
 
 <main id="main">
-  <div class="nodata panel" id="nodata" hidden><div class="pb">No sheet data yet. Once the laptop sync agent runs, your plan, stack and money fill in here automatically.</div></div>
+  <div class="nodata panel" id="nodata" hidden><div class="pb">No sheet data yet.</div></div>
   <!-- TODAY -->
   <section class="view" id="v-today" aria-label="Today">
     <div class="banner"><div class="art"></div><div class="bover"><span class="eyebrow"></span><h2 class="glitch" data-text="Today">Today</h2><span class="sub" id="todaySub"></span></div></div>
@@ -142,11 +142,11 @@
     <div id="habBody"></div>
   </section>
   <section class="view" id="v-looks" aria-label="Looks">
-    <div class="banner"><div class="art"></div><div class="bover"><span class="eyebrow"></span><h2 class="glitch" data-text="Looks" data-lx="looks">Looks</h2><span class="sub">Routine · log · measurements · photos</span></div></div>
+    <div class="banner"><div class="art"></div><div class="bover"><span class="eyebrow"></span><h2 class="glitch" data-text="Looks" data-lx="looks">Looks</h2><span class="sub">Routine log measurements photos</span></div></div>
     <div id="lkBody"></div>
   </section>
   <section class="view" id="v-media" aria-label="Media">
-    <div class="banner"><div class="art"></div><div class="bover"><span class="eyebrow"></span><h2 class="glitch" data-text="Media">Media</h2><span class="sub">Anime · movies · manga · books · games</span></div></div>
+    <div class="banner"><div class="art"></div><div class="bover"><span class="eyebrow"></span><h2 class="glitch" data-text="Media">Media</h2><span class="sub">Anime movies manga books games</span></div></div>
     <div class="toolcards four" id="mediaCards">
       <button type="button" data-mk="anime"><i><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z"/></svg></i><b>Anime</b><span></span></button>
       <button type="button" data-mk="movies"><i><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9.5v5l4.5-2.5z" fill="currentColor"/></svg></i><b>Film &amp; TV</b><span></span></button>
@@ -161,7 +161,7 @@
   <section class="view" id="v-tools" aria-label="Tools">
     <div class="banner"><div class="art"></div><div class="bover"><span class="eyebrow"></span><h2 class="glitch" data-text="Tools">Tools</h2><span class="sub" id="toolsSub"></span></div></div>
     <div class="toolcards" id="toolSeg">
-      <button type="button" data-t="focus"><i><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/></svg></i><b>Focus</b><span id="tcFocus">Timer · music · sound</span></button>
+      <button type="button" data-t="focus"><i><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2M9 2h6"/></svg></i><b>Focus</b><span id="tcFocus">Timer music sound</span></button>
       <button type="button" data-t="brick"><i><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></i><b>Brick</b><span id="tcBrick">Lock the phone</span></button>
       <button type="button" data-t="keys"><i><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l3 3M15 8l2 2"/></svg></i><b>Keys</b><span>Encrypted passwords</span></button>
     </div>
@@ -190,7 +190,7 @@
     <div class="banner"><div class="art"></div><div class="bover"><span class="eyebrow"></span><h2 class="glitch" data-text="Week">Week</h2><span class="sub" id="weekSub">review Sundays 19:00</span></div></div>
     <div class="gcal" id="gcal"></div>
     <div class="two" style="margin-top:12px">
-      <div class="panel"><div class="ph"><span class="tag">Plan adherence · last 7 days</span></div><div class="pb"><div class="days" id="days"></div><div class="dim" id="daysNote" style="font-size:12px;margin-top:10px"></div></div></div>
+      <div class="panel"><div class="ph"><span class="tag">Plan adherence</span></div><div class="pb"><div class="days" id="days"></div><div class="dim" id="daysNote" style="font-size:12px;margin-top:10px"></div></div></div>
       <div class="panel"><div class="ph"><span class="tag">Top streaks</span></div><div class="pb"><div class="streaks" id="streaks"></div></div></div>
     </div>
     <div id="weekChange" style="margin-top:12px"></div>
@@ -255,7 +255,7 @@
   <div class="box2">
     <div class="in"><span class="pink">&gt;</span><input id="palIn" type="text" placeholder="Jump to an item, bill or view…" autocomplete="off" aria-label="Search"></div>
     <ul id="palList"></ul>
-    <div class="hint"><span class="kbd">↑↓</span> move · <span class="kbd">enter</span> open · <span class="kbd">esc</span> close · keys: <span class="kbd">1–8</span> views <span class="kbd">/</span> search <span class="kbd">e</span> edit mode <span class="kbd">n</span> now <span class="kbd">j k</span> move <span class="kbd">x</span> tick <span class="kbd">f</span> fx</div>
+    <div class="hint"><span class="kbd">↑↓</span> move <span class="kbd">enter</span> open <span class="kbd">esc</span> close keys: <span class="kbd">1–8</span> views <span class="kbd">/</span> search <span class="kbd">e</span> edit mode <span class="kbd">n</span> now <span class="kbd">j k</span> move <span class="kbd">x</span> tick <span class="kbd">f</span> fx</div>
   </div>
 </div>
 

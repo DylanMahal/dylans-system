@@ -55,7 +55,7 @@ function nxErr(e,where){try{
   console.warn('[nx]',m,e);NXERR.unshift({t:new Date().toISOString(),m,v:window.APP_V||''});NXERR=NXERR.slice(0,40);LS.set('diag/errs',NXERR);
   if(typeof R!=='undefined'&&R)save('diag/errors',{list:NXERR});
   let b=$('nxBadge');if(!b){b=document.createElement('div');b.id='nxBadge';b.className='nx-badge';b.setAttribute('role','status');b.innerHTML='<b>!</b><span></span><button type="button">Dismiss</button>';document.body.appendChild(b);b.querySelector('button').onclick=()=>{b.hidden=true}}
-  b.querySelector('span').textContent='Something failed · '+m;b.hidden=false;clearTimeout(nxBadgeT);nxBadgeT=setTimeout(()=>{b.hidden=true},9000);if(typeof errBadge==='function')errBadge();
+  b.querySelector('span').textContent='Something failed '+m;b.hidden=false;clearTimeout(nxBadgeT);nxBadgeT=setTimeout(()=>{b.hidden=true},9000);if(typeof errBadge==='function')errBadge();
 }catch(_){}}
 window.nxErr=nxErr;
 
@@ -77,7 +77,7 @@ const NX_CMDS=[];
 function nxCmd(l,s,run){NX_CMDS.push({l,s,run})}
 nxCmd('export all data','backup',()=>nxExport());
 
-/* ---------- sub-pages: #stack/meds style links, and the Stack seg (Stack · Protocols · Meds) ---------- */
+/* ---------- sub-pages: #stack/meds style links, and the Stack seg (Stack Protocols Meds) ---------- */
 const NX_SUB=window.NX_SUB={};
 let STACKV=LS.get('stackv')||'stack';
 function setStackV(v){if(!['stack','protocols','meds'].includes(v))v='stack';STACKV=v;LS.set('stackv',v);
