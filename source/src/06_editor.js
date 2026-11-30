@@ -1,7 +1,7 @@
 /* ================= EDITOR MODAL ================= */
 let mCfg=null;
 function openEditor(cfg){
-  mCfg=cfg;$('mTitle').textContent=cfg.title;
+  mCfg=cfg;$('mTitle').textContent=cfg.title.split(/\s·\s/)[0];
   $('mForm').innerHTML=cfg.fields.map(f=>{const v=cfg.values[f.k];const id='f_'+f.k;
     let inp;
     if(f.type==='select')inp=`<select id="${id}">${f.options.map(o=>`<option ${String(o)===String(v??'')?'selected':''}>${esc(o)}</option>`).join('')}</select>`;
@@ -60,5 +60,5 @@ function editIncome(){openEditor({title:'edit · income (Expenses Summary B15–
 /* £ / $ toggle on money fields: in $ mode the field shows a live £ preview and saves as £ */
 $('mForm').addEventListener('click',e=>{const b=e.target.closest('[data-cur]');if(!b)return;e.preventDefault();b.textContent=b.textContent==='£'?'$':'£';b.classList.toggle('usd',b.textContent==='$');FXR.get();curHint(b)});
 $('mForm').addEventListener('input',e=>{const b=e.target.closest('.curw');if(b)curHint(b.querySelector('[data-cur]'))});
-function curHint(b){const w=b.closest('.curw'),i=w.querySelector('input');let h=w.nextElementSibling;if(!h||!h.classList.contains('curh')){h=document.createElement('div');h.className='curh dim';w.after(h)}
+function curHint(b){const w=b.closest('.curw'),i=w.querySelector('input');let h=w.querySelector('.curh');if(!h){h=document.createElement('div');h.className='curh dim';w.appendChild(h)}
   const v=i.value.trim(),u=parseUsd(v);const g=u!=null?u:(b.textContent==='$'&&v!==''&&isFinite(+v)?usd2gbp(+v):null);h.textContent=g!=null?`= ${gbp(g,2)} (rate ${FXR.r.toFixed(3)})`:''}
