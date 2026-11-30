@@ -298,7 +298,8 @@ input[type=checkbox]:not(.sl-sw):not(.me-sw){border-radius:50%;border-color:var(
    after the icon/wallpaper: two hairline rays crossing the whole screen, a hot core, and four soft beams of
    stippled light fanning out in an X. it sits fixed behind every page; flareIgnite() replays the entrance on
    each page change: the core flashes and the rays shoot out to the edges. */
-.inkflare{--cx:72vw;--cy:118px;--ro:.5;position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden}
+.inkflare{--cx:72vw;--cy:118px;--ro:.5;position:absolute;left:0;right:0;top:0;height:min(100vh,900px);z-index:-1;pointer-events:none;overflow:hidden;
+  -webkit-mask-image:linear-gradient(#000 45%,transparent);mask-image:linear-gradient(#000 45%,transparent)}
 @media (min-width:900px){.inkflare{--cx:64vw;--cy:250px;--ro:.7}}
 .inkflare i{position:absolute;display:block}
 /* hairline rays, brightest at the core, still visible at the screen edges */
@@ -315,8 +316,12 @@ input[type=checkbox]:not(.sl-sw):not(.me-sw){border-radius:50%;border-color:var(
   -webkit-mask-composite:source-in;mask-image:conic-gradient(from 0deg,transparent 0deg,#000 28deg,transparent 62deg,transparent 118deg,#000 152deg,transparent 186deg,transparent 208deg,#000 236deg,transparent 268deg,transparent 296deg,#000 326deg,transparent 360deg),radial-gradient(closest-side,#000 2%,rgba(0,0,0,.75) 14%,rgba(0,0,0,.28) 34%,transparent 62%);
   mask-composite:intersect}
 /* the hot core: a pin of white, a tight bloom and a wide soft glow */
-.if-core{left:var(--cx);top:var(--cy);width:420px;height:420px;transform:translate(-50%,-50%);border-radius:50%;
-  background:radial-gradient(circle,#fff 0,#fff 1.4%,rgba(255,255,255,.85) 2.6%,rgba(255,255,255,.35) 7%,rgba(255,255,255,.12) 18%,rgba(255,255,255,.04) 34%,transparent 62%)}
+.if-core{left:var(--cx);top:var(--cy);width:640px;height:640px;transform:translate(-50%,-50%);
+  background:radial-gradient(circle,#fff 0,rgba(255,255,255,.95) .5%,rgba(255,255,255,.55) 1.4%,rgba(255,255,255,.18) 4%,rgba(255,255,255,.06) 10%,rgba(255,255,255,.02) 20%,rgba(255,255,255,0) 40%)}
+.if-core::before{content:"";position:absolute;left:50%;top:50%;width:70%;height:7%;transform:translate(-50%,-50%) rotate(-10.5deg);
+  background:radial-gradient(closest-side,rgba(255,255,255,.55),rgba(255,255,255,.12) 45%,rgba(255,255,255,0))}
+.if-core::after{content:"";position:absolute;left:50%;top:50%;width:9%;height:9%;transform:translate(-50%,-50%) rotate(45deg);
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,.8) 50%,transparent) center/100% 1px no-repeat,linear-gradient(0deg,transparent,rgba(255,255,255,.8) 50%,transparent) center/1px 100% no-repeat;opacity:.7}
 
 @media (prefers-reduced-motion:no-preference){
   .inkflare .if-core{animation:ifpulse 5s ease-in-out infinite}
@@ -327,9 +332,9 @@ input[type=checkbox]:not(.sl-sw):not(.me-sw){border-radius:50%;border-color:var(
   .inkflare.go .if-rays{animation:ifrays 1.4s .1s cubic-bezier(.2,.8,.2,1) both,ifbreathe 9s 1.5s ease-in-out infinite}
 }
 @keyframes ifshoot{0%{transform:translate(-50%,-50%) rotate(var(--a)) scaleX(0);opacity:0}8%{opacity:1}100%{transform:translate(-50%,-50%) rotate(var(--a)) scaleX(1);opacity:1}}
-@keyframes ifflash{0%{transform:translate(-50%,-50%) scale(.2);opacity:0}25%{transform:translate(-50%,-50%) scale(1.5);opacity:1;filter:brightness(2.2)}100%{transform:translate(-50%,-50%) scale(1);filter:none}}
+@keyframes ifflash{0%{opacity:0;transform:translate(-50%,-50%) scale(.6)}18%{opacity:1;transform:translate(-50%,-50%) scale(1.25)}100%{opacity:1;transform:translate(-50%,-50%) scale(1)}}
 @keyframes ifrays{from{opacity:0;transform:translate(-50%,-50%) rotate(-14deg) scale(.6)}to{opacity:var(--ro,.62);transform:translate(-50%,-50%) rotate(-6deg) scale(1)}}
-@keyframes ifpulse{0%,100%{transform:translate(-50%,-50%) scale(1);opacity:1}50%{transform:translate(-50%,-50%) scale(1.12);opacity:.85}}
+@keyframes ifpulse{0%,100%{opacity:1}50%{opacity:.72}}
 @keyframes ifbreathe{0%,100%{opacity:var(--ro,.62)}50%{opacity:calc(var(--ro,.62) * .65)}}
 
 /* charts drawn from script still carry the old pink/cyan as SVG attributes: monochrome them */
@@ -337,3 +342,48 @@ input[type=checkbox]:not(.sl-sw):not(.me-sw){border-radius:50%;border-color:var(
 [stop-color="#ff453a"]{stop-color:#fff}[stop-color="#ff9f0a"]{stop-color:#8a8a8a}
 [stroke="#05d9e8"]{stroke:#8a8a8a}[fill="#05d9e8"]{fill:#8a8a8a}
 .fh2-ring svg,.fh2-ring circle{filter:none!important}
+
+/* ================================================================ an ego's page (aRenderEgoB in 29_alter.js) */
+.athemes{display:none!important}
+html:has(#v-alter.aego.on) header.bar{display:none}
+html:has(#v-alter.aego.on) .inkflare{display:none}
+.eg{position:relative}
+.eg-hero{position:relative;width:100vw;margin:calc(-22px - env(safe-area-inset-top)) 0 0 calc(50% - 50vw);min-height:min(78vh,720px);display:flex;flex-direction:column;justify-content:space-between;overflow:hidden;isolation:isolate}
+@media (min-width:901px){.eg-hero{margin-top:-30px}}
+.eg-media{position:absolute;inset:0;z-index:-1;background:#000}
+.eg-media img,.eg-media video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:grayscale(1) contrast(1.12) brightness(.78)}
+.eg-media::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.55),rgba(0,0,0,0) 22%,rgba(0,0,0,0) 45%,rgba(0,0,0,.7) 78%,#000)}
+.eg-media.blank{background:radial-gradient(80% 60% at 70% 20%,rgba(255,255,255,.08),#000 70%)}
+.eg-top{display:flex;align-items:center;justify-content:space-between;padding:calc(14px + env(safe-area-inset-top)) 16px 0}
+@media (min-width:901px) and (pointer:coarse){.eg-top{padding-top:max(calc(env(safe-area-inset-top) + 14px),70px)}}
+.eg-back{-webkit-appearance:none;appearance:none;width:42px;height:42px;border-radius:50%;display:grid;place-items:center;color:#fff;cursor:pointer;
+  background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.22);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+.eg-acts{display:flex;gap:8px}
+.eg-acts button{-webkit-appearance:none;appearance:none;height:38px;padding:0 16px;border-radius:999px;cursor:pointer;color:#fff;font:500 10.5px var(--cap);letter-spacing:.16em;text-transform:uppercase;
+  background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.22);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+.eg-acts #aeAdd{background:#fff;color:#000;border-color:#fff}
+.eg-title{padding:0 16px 26px}
+.eg-n{display:block;font:500 11px var(--cap);letter-spacing:.16em;color:rgba(255,255,255,.7);margin-bottom:10px}
+.eg-title h1{margin:0;font:800 clamp(72px,24vw,168px)/.8 var(--disp);font-stretch:62%;text-transform:uppercase;letter-spacing:-.005em;color:#fff;word-break:break-word}
+.eg-title p{margin:14px 0 0;max-width:30ch;font:italic 400 22px/1.25 var(--serif);color:rgba(255,255,255,.88)}
+@media (prefers-reduced-motion:no-preference){.view.on .eg-title{animation:titlein .8s .1s cubic-bezier(.2,.8,.2,1) both}.view.on .eg-media{animation:egin 1.2s cubic-bezier(.2,.8,.2,1) both}}
+@keyframes egin{from{transform:scale(1.08)}to{transform:none}}
+.eg-notes{position:relative;padding:22px 0 26px;border-top:1px solid var(--hair);border-bottom:1px solid var(--hair);margin-bottom:22px}
+.eg-notes textarea{display:block;width:100%;min-height:96px;resize:none;overflow:hidden;background:transparent;border:0;outline:0;padding:0;color:#f2f2f2;
+  font:italic 400 23px/1.35 var(--serif);letter-spacing:0}
+.eg-notes textarea::placeholder{color:rgba(255,255,255,.35)}
+.eg-saved{position:absolute;right:0;bottom:8px;font:500 9.5px var(--cap);letter-spacing:.16em;text-transform:uppercase;color:var(--dim)}
+.eg-grid{--cols:2;gap:6px!important}
+@media (min-width:700px){.eg-grid{--cols:3}}
+@media (min-width:1100px){.eg-grid{--cols:4}}
+.eg-grid .apin{position:relative;margin:0;border:0!important;border-radius:4px!important;overflow:hidden;background:#0b0b0b;box-shadow:none!important;transform:none!important}
+.eg-grid .apin img,.eg-grid .apin video{width:100%;height:100%;object-fit:cover;filter:grayscale(1) contrast(1.06);transition:filter .5s var(--ease)}
+.eg-grid .apin:active img,.eg-grid .apin:active video,.eg-grid .apin.snd img,.eg-grid .apin.snd video{filter:none}
+.eg-grid .apix{position:absolute;left:8px;bottom:7px;z-index:2;font:500 9.5px var(--cap);letter-spacing:.14em;color:rgba(255,255,255,.8);text-shadow:0 1px 6px rgba(0,0,0,.8)}
+.eg-grid .apin.snd{box-shadow:inset 0 0 0 1.5px #fff!important}
+.eg-empty{padding:40px 0;text-align:center;font:italic 400 20px var(--serif);color:var(--dim)}
+/* the old themed ego page set its own padding, background and overlay on the section: neutral here */
+#v-alter.aego.ink{overflow:visible!important;padding:0 0 40px!important;background:transparent!important;color:var(--fg);font-family:var(--sf);min-height:0}
+#v-alter.aego.ink::before,#v-alter.aego.ink::after{display:none!important}
+
+html:has(#v-alter.aego.on){overflow-x:clip}

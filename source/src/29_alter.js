@@ -73,7 +73,7 @@ function csSnd(){const w=$('csWin');if(!w)return;w.classList.toggle('snd',CSND);
 /* leaving the section: nothing of it keeps sounding */
 function aQuiet(){document.querySelectorAll('#v-alter video,#g-motivation video').forEach(v=>{try{v.muted=true;if(v.classList.contains('csvid'))v.pause()}catch(e){}});
   document.querySelectorAll('.apin.snd').forEach(f=>f.classList.remove('snd'));if(typeof aPeekClose==='function'&&APK)aPeekClose()}
-const csList=()=>ALTER.egos.concat([{id:'__new',name:'new alter ego',tag:'name it, theme it, build the board',theme:'ghost'}]);
+const csList=()=>CLEAN?ALTER.egos.slice():ALTER.egos.concat([{id:'__new',name:'new alter ego',tag:'name it, theme it, build the board',theme:'ghost'}]);
 function csStep(d){const L=csList();CSI=((CSI+d)%L.length+L.length)%L.length;csDraw(d)}
 async function csDraw(d){const win=$('csWin');if(!win)return;const L=csList();const e=L[CSI];
   const t=ATHEME[e.theme]||ATHEME.ghost;const isNew=e.id==='__new';
@@ -104,7 +104,7 @@ function csPick(){const L=csList();const e=L[CSI];if(!e)return;
    (or its clip, muted). tap a name to select it, tap it again (or ENTER) to go in. styles: .ax-* in style3.css */
 let API=0;
 function apRender(el){const L=csList();
-  const last=LS.get('apLast');API=Math.max(0,L.findIndex(e=>e.id===last));if(L[API]&&L[API].id==='__new'&&L.length>1)API=0;
+  const last=LS.get('apLast');API=Math.max(0,L.findIndex(e=>e.id===last));
   const row=(e,i)=>e.id==='__new'
     ?`<li><button type="button" class="ax-row ax-new" data-i="${i}"><span class="ax-n">+</span><span class="ax-name">New</span></button></li>`
     :`<li><button type="button" class="ax-row" data-i="${i}"><span class="ax-n">${String(i+1).padStart(2,'0')}</span><span class="ax-name">${esc(e.name||'untitled')}</span><span class="ax-go">Enter</span></button>${e.tag?`<p class="ax-tag">${esc(e.tag)}</p>`:''}</li>`;
@@ -115,9 +115,9 @@ function apRender(el){const L=csList();
     if(it.id==='__new')return aEdit(null);if(i!==API)return apSet(i);apPick()};
   document.onkeydown=e=>{if(AEGO||!$('axList'))return;const n=L.length-1;
     if(e.key==='ArrowUp'||e.key==='ArrowLeft'){e.preventDefault();apSet(Math.max(0,API-1))}
-    else if(e.key==='ArrowDown'||e.key==='ArrowRight'){e.preventDefault();apSet(Math.min(n-1,API+1))}
+    else if(e.key==='ArrowDown'||e.key==='ArrowRight'){e.preventDefault();apSet(Math.min(n,API+1))}
     else if(e.key==='Enter')apPick()};
-  if(L.length>1)apSet(API);else $('axList').classList.add('none')}
+  if(L.length)apSet(API)}
 /* the backdrop: crossfade by fading the previous layer out */
 async function apSet(i){const L=csList();const e=L[i];if(!e||e.id==='__new')return;API=i;LS.set('apLast',e.id);
   document.querySelectorAll('#axList .ax-row').forEach(b=>b.classList.toggle('on',+b.dataset.i===i));
@@ -259,7 +259,7 @@ function aBoardHTML(sk,items){
   if(sk==='ghost')return `<div class="aewall aemason">${items.map((it,i)=>aTile(it,i)).join('')}</div>`;
   return `<div class="aboard aemason">${items.map((it,i)=>aTile(it,i)).join('')}</div>`}
 const aRom=n=>['','I','II','III','IV','V','VI','VII','VIII','IX','X','XI','XII'][n]||String(n);
-function aRenderEgo(){const el=$('v-alter');if(!el||!AE)return;const t=ATHEME[AE.theme]||ATHEME.ghost;const sk=AE.theme||'ghost';
+function aRenderEgo(){const el=$('v-alter');if(!el||!AE)return;if(CLEAN)return aRenderEgoB(el);const t=ATHEME[AE.theme]||ATHEME.ghost;const sk=AE.theme||'ghost';
   if(typeof cur==='undefined'||cur==='alter')document.body.classList.add('asolo');else aLeave();
   el.className=aBase(el)+' aego fx-'+t.fx+' sk-'+sk;el.setAttribute('style',`--ac:${t.ac};--abg:${t.bg};--afg:${t.fg};--af:${t.f}`);
   const items=AE.items||[];const nm=esc(AE.name||'');
@@ -269,6 +269,33 @@ function aRenderEgo(){const el=$('v-alter');if(!el||!AE)return;const t=ATHEME[AE
     `<div class="aenotes"><i class="aenb"></i><textarea id="aeNotes" placeholder="${esc(APH[sk]||APH.ghost)}">${esc(AE.notes||'')}</textarea><span class="aesave" id="aeSaved"></span></div>
      <div class="aboardwrap" id="aBoard">${aBoardHTML(sk,items)}</div>`;
   aMason();requestAnimationFrame(()=>aMason());aHydrate();aBindEgo()}
+/* ---------- an ego's page in the second app ----------
+   a full-bleed hero (portrait, clip, or the first thing pinned) in black and white with the name set huge,
+   the notes as a page of serif writing, and the board as a quiet masonry. no themes. styles: .eg-* in style3.css */
+function aRenderEgoB(el){const items=AE.items||[];const L=ALTER.egos;const ix=Math.max(0,L.findIndex(e=>e.id===AE.id));
+  el.className=aBase(el)+' aego ink';el.removeAttribute('style');aLeave();
+  el.innerHTML=`<div class="eg">
+    <header class="eg-hero"><div class="eg-media" id="egMedia"></div>
+      <nav class="eg-top"><button type="button" class="eg-back" id="aeBack" aria-label="back to alter egos"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+        <span class="eg-acts"><button type="button" id="aeAdd" aria-label="add pics or videos">Add</button><button type="button" id="aeEdit">Edit</button></span></nav>
+      <div class="eg-title"><span class="eg-n">${String(ix+1).padStart(2,'0')}</span><h1>${esc(AE.name||'untitled')}</h1>${AE.tag?`<p>${esc(AE.tag)}</p>`:''}</div>
+    </header>
+    <section class="eg-notes"><textarea id="aeNotes" rows="3" placeholder="Write it as if it is already true.">${esc(AE.notes||'')}</textarea><span class="eg-saved" id="aeSaved"></span></section>
+    <section class="eg-board"><div class="aboardwrap" id="aBoard">${items.length?`<div class="aboard aemason eg-grid">${items.map((it,i)=>aTile(it,i)).join('')}</div>`:'<div class="eg-empty">Nothing pinned yet.</div>'}</div></section>
+  </div>`;
+  aMason();requestAnimationFrame(()=>aMason());aHydrate();aBindEgo();
+  const ta=$('aeNotes');const fit=()=>{ta.style.height='auto';ta.style.height=ta.scrollHeight+'px'};ta.addEventListener('input',fit);requestAnimationFrame(fit);if(document.fonts&&document.fonts.ready)document.fonts.ready.then(fit);
+  aEgoHero()}
+/* the hero: the ego's own portrait or clip, else the first thing on its board */
+async function aEgoHero(){const box=$('egMedia');if(!box||!AE)return;const id=AE.id;
+  let img='',vid='';
+  if(AE.cover||AE.v){const ps=[AE.cover,AE.v].filter(Boolean);const us=await aSign(ps);img=AE.cover?us[0]:'';vid=AE.v?us[AE.cover?1:0]:''}
+  else{const it=(AE.items||[])[0];if(it){const ps=[aPath(id,it.f)].concat(it.p?[aPath(id,it.p)]:[]);const us=await aSign(ps);
+    if(it.k==='v'){vid=us[0];img=us[1]||''}else img=us[0]}}
+  if(!AE||AE.id!==id||!$('egMedia'))return;
+  if(img){const im=document.createElement('img');im.alt='';im.src=img;box.appendChild(im)}
+  if(vid){const v=document.createElement('video');v.muted=true;v.loop=true;v.playsInline=true;v.setAttribute('playsinline','');if(img)v.poster=img;v.src=vid;box.appendChild(v);const p=v.play();if(p&&p.catch)p.catch(()=>{})}
+  if(!img&&!vid)box.classList.add('blank')}
 async function aHydrate(root){const el=root||$('v-alter');if(!el)return;
   const nodes=[...el.querySelectorAll('[data-src]')];if(!nodes.length)return;
   const urls=await aSign(nodes.map(n=>n.dataset.src));
