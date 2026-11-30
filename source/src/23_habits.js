@@ -21,6 +21,9 @@ function hLinked(){if(!M.plans)return [];const hide=new Set(HAB.hide||[]);const 
     map.set(id,{id,n,ic:m[0],col:m[1],grp:m[2],type:'daily',link:n,names:[n],created:hFirstDay()})}));
   /* combined habits: several Today items counted as one streak (config lives in habits/list .combo) */
   (HAB.combo||[]).forEach(c=>{const mem=(c.names||[]).map(n=>map.get('tl:'+String(n).trim().toLowerCase())).filter(Boolean);if(!mem.length)return;mem.forEach(x=>map.delete(x.id));const f=mem[0];map.set('cb:'+c.id,{id:'cb:'+c.id,n:c.n||f.n,ic:c.ic||f.ic,col:c.col||f.col,grp:f.grp,type:'daily',names:mem.map(x=>x.n),once:!!c.once,every:!!c.every,combo:c.id,created:hFirstDay()})});
+  /* built-in merges: every deep work block is one streak (any one ticked counts); every gym session is one weekly streak (3 a week) */
+  [{id:'deepwork',n:'Deep work',re:/deep ?work/i},{id:'gym',n:'Gym',re:/gym/i,grp:'training',per:3}].forEach(g=>{const mem=[...map.values()].filter(h=>!h.combo&&g.re.test(h.n)&&(!g.grp||h.grp===g.grp));if(!mem.length)return;mem.forEach(x=>map.delete(x.id));const f=mem[0];
+    map.set('mg:'+g.id,{id:'mg:'+g.id,n:g.n,ic:f.ic,col:f.col,grp:f.grp,type:g.per?'week':'daily',per:g.per,names:mem.flatMap(x=>x.names),once:true,every:!!g.per,created:hFirstDay()})});
   return [...map.values()].filter(h=>!hide.has(h.id))}
 const hName=h=>(HAB.ren&&HAB.ren[h.id])||hDisp(h.n);
 const hDisp=n=>String(n).replace(/\s*[\(\[][^\)\]]*[\)\]]/g,'').replace(/\s{2,}/g,' ').trim()||String(n);
