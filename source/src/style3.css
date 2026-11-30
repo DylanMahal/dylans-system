@@ -184,3 +184,7 @@ input[type=checkbox]:not(.sl-sw):not(.me-sw){border-radius:50%}
   box-shadow:0 14px 34px -12px color-mix(in srgb,var(--apac,#fff) 70%,transparent);transition:background .4s var(--ease),box-shadow .4s,transform .12s}
 .ap-go:first-letter{text-transform:uppercase}
 .ap-go:active{transform:scale(.97)}
+
+/* iPad / wide screens: the top bar scrolls with the page instead of sticking under the status bar,
+   where iPadOS 26 dims anything that sits beneath its top edge */
+@media (min-width:901px){.bar{position:relative;background:transparent;-webkit-backdrop-filter:none;backdrop-filter:none}}
