@@ -94,7 +94,12 @@ async function loadStackStatus(){const d=await load('stack/status');STOVR={map:{
   if(!STOVR.v&&(M.stack||[]).length){/* first run: anything sitting "paused" but still counted in budget becomes "not in plan" */
     (M.stack||[]).filter(s=>s.status==='paused'&&s.inb).forEach(s=>STOVR.map[norm(s.name)]='notinplan');STOVR.v=1;save('stack/status',STOVR)}
   rebuild()}
-function setStackStatus(name,st){STOVR.map[norm(name)]=st;save('stack/status',STOVR);rebuild()}
+function setStackStatus(name,st){const was=(M.stack||[]).find(x=>norm(x.name)===norm(name));STOVR.map[norm(name)]=st;save('stack/status',STOVR);rebuild();
+  if(st==='active'&&was&&was.status!=='active')backInToday(name)}
+/* an item moved back to "in plan" reappears on today: say where */
+function backInToday(name){const n=norm(name),hits=[];
+  for(const kind of ['weekday','weekend'])(M.plans[kind]||[]).forEach(b=>b.items.forEach(i=>{if(norm(i.item)===n)hits.push((i.time||'any time')+' · '+b.short+(kind!==planKind?' ('+kind+')':''))}));
+  bToast(hits.length?dn(name)+' is back in today · '+[...new Set(hits)].join(', '):dn(name)+' is in plan, but has no slot in today yet')}
 watch('stack/status',d=>{if(d){STOVR={map:{},...d};rebuild()}});
 
 /* ---- personal trial: a start and a review date per item, and sleep / mood / recovery before vs since ---- */
