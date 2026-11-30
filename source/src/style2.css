@@ -2987,3 +2987,14 @@ html.inkfull-on .inkfull{z-index:2147483000;background:#0a0a0a!important;backdro
 #v-today .prog .pb{padding:18px 20px!important}
 /* calmer overlays on phones so surfaces read clean */
 @media (max-width:600px){.fx .scanfx{background:repeating-linear-gradient(to bottom,rgba(255,255,255,.02) 0 1px,transparent 1px 3px)}.fx #noise{opacity:.03}}
+/* today: block strip as a scrollable row of chips */
+#v-today .strip{height:auto;display:flex;gap:8px;margin:14px -2px 4px;padding:2px 2px 6px;border:0;background:none;border-radius:0;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;scroll-snap-type:x proximity}
+#v-today .strip::-webkit-scrollbar{display:none}
+#v-today .strip button{flex:none!important;display:flex;flex-direction:column;gap:3px;min-width:88px;padding:10px 14px 12px;border:1px solid var(--thair)!important;border-radius:14px!important;background:var(--tcard);color:#fff;overflow:hidden;scroll-snap-align:start}
+#v-today .strip button .t{font:500 12px var(--sf);color:#8e8e93}
+#v-today .strip button .n{display:block!important;font:600 14px var(--sf);color:#fff;letter-spacing:-.01em}
+#v-today .strip button.past{opacity:.45}
+#v-today .strip button.cur{background:rgba(255,42,109,.13);border-color:rgba(255,42,109,.55)!important}
+#v-today .strip button.cur .t{color:#ff6b97}
+#v-today .strip button .fill{left:0;bottom:0;height:3px;border-radius:0;background:var(--pink);opacity:.9}
+#v-today .strip .nowline{display:none}
