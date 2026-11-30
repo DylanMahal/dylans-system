@@ -27,8 +27,11 @@ const hDisp=n=>String(n).replace(/\s*[\(\[][^\)\]]*[\)\]]/g,'').replace(/\s{2,}/
 function hFirstDay(){const k=Object.keys(DNAMES).sort()[0];return k||DAYK}
 function hTodayTicked(name){return visibleItems().filter(i=>i.item.trim()===name&&DAY.ticks[i.tk])}
 const hItemsFor=(d,h)=>h.names.flatMap(n=>hlItems(d,n));
+/* a day's saved names match a habit even after the plan item is renamed between a name and its bracketed alias, e.g. "A (B)" -> "B" */
+const _hk=new Map();function hKeys(x){x=String(x);let k=_hk.get(x);if(!k){const al=[];(x.match(/[\(\[]([^\)\]]*)[\)\]]/g)||[]).forEach(m=>{const a=norm(m.slice(1,-1));if(a.length>=3&&!/\d/.test(a))al.push(a)});k={b:norm(x.replace(/\s*[\(\[][^\)\]]*[\)\]]/g,'').replace(/\s+/g,' ')),al};_hk.set(x,k)}return k}
+const hNm=(names,x)=>{x=String(x).trim();if(names.includes(x))return true;const a=hKeys(x);return names.some(n=>{const b=hKeys(n);return !!a.b&&(a.b===b.b||b.al.includes(a.b))||!!b.b&&a.al.includes(b.b)})};
 const hMan=(h,d)=>((HLOG.d[d]||{})[h.id])||0;
-const hCnt=(h,d)=>{if(h.names){let c=hMan(h,d);if(d===DAYK&&M.plans)c+=visibleItems().filter(i=>h.names.includes(i.item.trim())&&DAY.ticks[i.tk]).length;else c+=(DNAMES[d]||[]).filter(x=>h.names.includes(String(x).trim())).length;return c}return hMan(h,d)};
+const hCnt=(h,d)=>{if(h.names){let c=hMan(h,d);if(d===DAYK&&M.plans)c+=visibleItems().filter(i=>h.names.includes(i.item.trim())&&DAY.ticks[i.tk]).length;else c+=(DNAMES[d]||[]).filter(x=>hNm(h.names,x)).length;return c}return hMan(h,d)};
 const hTarget=(h,d)=>h.names?(h.once?1:Math.max(1,hItemsFor(d||DAYK,h).length)):Math.max(1,+h.q||1);
 const hDone=(h,d)=>h.type==='neg'?hCnt(h,d)===0:hCnt(h,d)>=hTarget(h,d);
 const hDue=(h,d)=>{if(h.names)return !!h.every||hItemsFor(d,h).length>0;const dow=new Date(d+'T12:00').getDay();return h.type==='days'?(h.days||[]).includes(dow):true};
@@ -90,7 +93,7 @@ function hHeat(h,weeks=12,mini){const s=hAdd(hWeekStart(DAYK),-7*(weeks-1));cons
   return `<div class="hheat${mini?' mini':''}">${mini?'':`<div class="hmon">${mon}</div>`}<div class="hcells">${cells}</div></div>`}
 /* log / undo a past day for a Today-linked habit: edits that day's doc so Today and streaks stay one source */
 async function hPast(h,d){if(d>DAYK)return;const p='days/d-'+d;const doc=(await load(p))||{};let nm=(doc.names||[]).slice();
-  if(hDone(h,d)){nm=nm.filter(x=>!h.names.includes(String(x).trim()));const m=HLOG.d[d];if(m&&m[h.id]){delete m[h.id];if(!Object.keys(m).length)delete HLOG.d[d];hSaveLog()}}
+  if(hDone(h,d)){nm=nm.filter(x=>!hNm(h.names,x));const m=HLOG.d[d];if(m&&m[h.id]){delete m[h.id];if(!Object.keys(m).length)delete HLOG.d[d];hSaveLog()}}
   else{const need=hTarget(h,d)-hCnt(h,d);let pool=h.once?[h.names[0]]:h.names.flatMap(n=>Array(hlItems(d,n).length).fill(n));if(!pool.length)pool=[h.names[0]];nm=nm.concat(pool.slice(0,Math.max(1,need)))}
   doc.names=nm;DNAMES[d]=nm;save(p,doc);try{navigator.vibrate&&navigator.vibrate(10)}catch(e){}}
 function hRename(h){openSheet('rename','');$('sheetBody').innerHTML=`<label class="fl">Name<input class="inp" id="hrN" value="${esc(hName(h))}"></label><div class="bigbtns" style="margin-top:12px"><button class="btn" type="button" id="hrR">Reset</button><span style="flex:1"></span><button class="btn p" type="button" id="hrOk">Save</button></div>`;
