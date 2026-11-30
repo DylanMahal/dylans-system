@@ -15,8 +15,8 @@ function daysFrom(str){if(!str)return null;const s=String(str);const set=new Set
 /* max budget: every item. live budget: in plan and flagged to count */
 const inLive=s=>s.status==='active'&&!!s.inb;
 /* block header names: two renamed, first letter capitalised, lm -> LM */
-function blockName(t){t=String(t||'').trim();if(/^life admin/i.test(t))t='Train';else if(/^walk/i.test(t))t='Afternoon';
-  return t.replace(/lm/gi,'LM').replace(/^[a-z]/,c=>c.toUpperCase())}
+function blockName(t){t=String(t||'').trim();if(/^life admin\b/i.test(t))t='Train';else if(/^walk\b/i.test(t))t='Afternoon';
+  return t.replace(/\blm\b/gi,'LM').replace(/^[a-z]/,c=>c.toUpperCase())}
 function rebuild(){
   // stack
   const st=D.stack.map(s=>{const o=applyP({...s},'st:'+s.row);if(!o)return null;if(o.edited)o.monthly=stackMonthly(o);return o}).filter(Boolean).concat(newOf('st:').map(o=>({...o,monthly:stackMonthly(o)})));
