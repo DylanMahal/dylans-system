@@ -2997,3 +2997,4 @@ html.inkfull-on .inkfull{z-index:2147483000;background:#0a0a0a!important;backdro
 .gymtog[aria-pressed="true"] .gt-sw i{transform:translateX(16px)}
 .jc{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 .jghost{opacity:.92;box-shadow:0 12px 30px rgba(0,0,0,.55);transform-origin:center}
+.mtop #mSeg{margin-bottom:0}

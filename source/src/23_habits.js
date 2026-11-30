@@ -99,7 +99,7 @@ function hHeat(h,weeks=12,mini){const s=hAdd(hWeekStart(DAYK),-7*(weeks-1));cons
   for(let w=0;w<weeks;w++){const d0=hAdd(s,w*7),m=new Date(d0+'T12:00').getMonth();mon+=`<span>${!mini&&m!==lastM&&w<weeks-1?new Date(d0+'T12:00').toLocaleDateString('en-GB',{month:'short'}):''}</span>`;lastM=m;
     cells+='<div class="hcol">';for(let i=0;i<7;i++){const d=hAdd(s,w*7+i);if(d>DAYK){cells+='<i class="fut"></i>';continue}
     const due=L.filter(x=>hDue(x,d)&&d>=(x.created||'0'));const ok=due.filter(x=>hDone(x,d)).length;const v=due.length?ok/due.length:0;
-    cells+=`<i title="${d} ${ok}/${due.length}" style="${v?`background:${h?h.col||HCOLS[0]:'#30d158'};opacity:${(.25+.75*v).toFixed(2)}`:''}" class="${d===DAYK?'td':''}"></i>`}cells+='</div>'}
+    cells+=`<i title="${d} ${ok}/${due.length}" style="${v?`background:${h?h.col||HCOLS[0]:(APP==='main'?'#ff2a6d':'#30d158')};opacity:${(.25+.75*v).toFixed(2)}`:''}" class="${d===DAYK?'td':''}"></i>`}cells+='</div>'}
   return `<div class="hheat${mini?' mini':''}">${mini?'':`<div class="hmon">${mon}</div>`}<div class="hcells">${cells}</div></div>`}
 /* log / undo a past day for a Today-linked habit: edits that day's doc so Today and streaks stay one source */
 async function hPast(h,d){if(d>DAYK)return;const p='days/d-'+d;const doc=(await load(p))||{};let nm=(doc.names||[]).slice();

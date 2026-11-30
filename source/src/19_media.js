@@ -58,10 +58,10 @@ async function menrich(k,it){if(k!=='movies'||it.src!=='imdb')return;try{const t
 /* ---- shell ---- */
 async function renderMedia(){const el=$('v-media-body');if(!el)return;await loadMedia();
   $('mediaCards').querySelectorAll('button').forEach(b=>{b.setAttribute('aria-pressed',b.dataset.mk===MEDIAK);const n=mItems(b.dataset.mk);b.querySelector('span').textContent=`${n.filter(x=>x.st==='done').length} done ${n.filter(x=>x.st==='cur').length} ${MK[b.dataset.mk].ing}`});
-  const tabs=[['library','library'],['diary','diary'],['lists','lists'],['stats','stats']];
-  el.innerHTML=`<div class="row" style="justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px"><div class="seg" id="mSeg">${tabs.map(([k,l])=>`<button type="button" data-mv="${k}" aria-pressed="${MEDIAV===k}">${l}</button>`).join('')}</div><button class="btn p" type="button" id="mAddBtn">+ Add ${MEDIAK==='movies'?'title':MEDIAK==='books'?'book':MEDIAK}</button></div><div id="mBody"></div>`;
+  const tabs=[['library','library'],['diary','diary'],['stats','stats']];if(MEDIAV==='lists')MEDIAV='library';
+  el.innerHTML=`<div class="row mtop" style="justify-content:space-between;gap:16px 8px;flex-wrap:wrap;margin-bottom:16px"><div class="seg" id="mSeg">${tabs.map(([k,l])=>`<button type="button" data-mv="${k}" aria-pressed="${MEDIAV===k}">${l}</button>`).join('')}</div><button class="btn p" type="button" id="mAddBtn">+ Add ${MEDIAK==='movies'?'title':MEDIAK==='books'?'book':MEDIAK}</button></div><div id="mBody"></div>`;
   $('mSeg').onclick=e=>{const b=e.target.closest('[data-mv]');if(b){MEDIAV=b.dataset.mv;renderMedia()}};$('mAddBtn').onclick=()=>mAdd(MEDIAK);
-  ({library:mLibrary,diary:mDiary,lists:mLists,stats:mStats})[MEDIAV](MEDIAK)}
+  ({library:mLibrary,diary:mDiary,stats:mStats})[MEDIAV](MEDIAK)}
 function initMediaNav(){$('mediaCards').onclick=e=>{const b=e.target.closest('[data-mk]');if(!b)return;MEDIAK=b.dataset.mk;LS.set('mediak',MEDIAK);renderMedia();staggerIn($('v-media-body'))}}
 
 function poster(it,cls='mposter'){return it.img?`<img class="${cls}" src="${esc(it.img)}" alt="" loading="lazy">`:`<span class="${cls} ph">${esc((it.title||'?').slice(0,18))}</span>`}
@@ -184,7 +184,6 @@ function mEntry(k,key,fresh){const it=MEDIA[k].items[key];if(!it)return;const ma
   <div class="tes-lab">Diary <span class="num">${lg.length}</span></div><div class="me-card">${lg.map((l,i)=>`<div class="me-row"><span class="me-l">${esc(nice(l.d))}${l.re?`<small>re${K.verb}</small>`:''}</span><span class="me-v">${l.r!=null&&l.r!==''?stars(l.r,max):''}</span><button type="button" class="tes-clr" data-ldi="${i}" aria-label="Delete">${MSVG('<path d="M7 7l10 10M17 7L7 17"/>')}</button></div>`).join('')}
     ${dateRow('meLd','Date','')}${sw('meRe',lg.length,'Re'+K.verb)}<button type="button" class="tes-add" id="meLog">${MSVG('<path d="M12 5v14M5 12h14"/>')} Log ${K.verb==='watch'?'watched':'read'}</button></div>
   ${it.syn?`<details class="me-syn"><summary>Synopsis</summary><p>${esc(it.syn)}</p></details>`:''}
-  <div class="tes-lab">Lists</div><div class="me-lists" id="meLists">${(MEDIA[k].lists||[]).map(l=>`<button type="button" data-li="${esc(l.id)}" aria-pressed="${l.keys.includes(key)}">${esc(l.name)}</button>`).join('')}<button type="button" data-li="new">+ New list</button></div>
   <div class="tes-foot"><button class="tes-del" type="button" id="meDel">Remove</button><span style="flex:1"></span><button class="btn p tes-save" type="button" id="meOk">Done</button></div></div>`);
   const sb=$('sheetBody');if(keep)sb.scrollTop=keep;
   ['mePg','meTot','meEpN'].forEach(id=>{const el=$(id);if(el)el.onfocus=()=>setTimeout(()=>el.select(),0)});
@@ -226,18 +225,10 @@ function epBlock(k,it){if(k==='movies'||k==='games')return '';const U=EPU(k),eps
   ${rateCtl('meEpR',null,true)}<textarea class="me-ta" id="meEpNote" rows="2" placeholder="Thoughts on this ${U}…"></textarea><div class="me-epsave"><button class="btn p tes-save" type="button" id="meEpSave">Save ${U}</button></div></div>
   <div class="me-card eplist" id="meEpList"${ns.length?'':' hidden'}>${ns.map(n=>{const e=eps[n];return `<div class="me-row"><button type="button" class="epmain" data-epo="${n}"><b class="num">${U==='episode'?'EP':'CH'} ${n}</b>${e.r!=null&&e.r!==''?`<span class="epr num">${fmtR(e.r)}</span>`:''}<span class="dim">${esc((e.note||'').slice(0,90))}${(e.note||'').length>90?'…':''}</span></button><button class="tes-clr" type="button" data-epd="${n}" aria-label="Delete">${MSVG('<path d="M7 7l10 10M17 7L7 17"/>')}</button></div>`}).join('')}</div></details>`}
 /* ---- diary (Letterboxd style) ---- */
-function mDiary(k){const rows=[];mItems(k).forEach(it=>(it.log||[]).forEach(l=>rows.push({it,l})));rows.sort((a,b)=>a.l.d<b.l.d?1:-1);const max=MK[k].stars;let lastM='';
+function mDiary(k){const rows=[];mItems(k).forEach(it=>{const lg=it.log||[];lg.forEach(l=>rows.push({it,l}));if(it.st==='cur'&&it.start)rows.push({it,l:{d:it.start,cur:1}});else if(it.fin&&!lg.some(l=>l.d===it.fin))rows.push({it,l:{d:it.fin,r:it.rating}})});rows.sort((a,b)=>a.l.d<b.l.d?1:-1);const max=MK[k].stars;let lastM='';
   $('mBody').innerHTML=`<div class="mdiary">${rows.map(({it,l})=>{const m=l.d.slice(0,7);const head=m!==lastM?`<div class="mdm">${new Date(l.d+'T12:00').toLocaleDateString('en-GB',{month:'long',year:'numeric'})}</div>`:'';lastM=m;
-    return head+`<button type="button" class="mdr" data-mkey="${esc(it.key)}"><span class="mdd num">${+l.d.slice(8)}</span>${poster(it,'msp')}<span class="mdt"><b>${esc(it.title)}</b><span class="dim">${esc(String(it.year||''))}</span></span><span>${l.r!=null&&l.r!==''?stars(l.r,max):''}</span><span class="dim">${l.re?'↻':''}${it.review?' ✎':''}${it.fav?' ♥':''}</span></button>`}).join('')||'<div class="dim">Nothing logged yet</div>'}</div>`;
+    return head+`<button type="button" class="mdr" data-mkey="${esc(it.key)}"><span class="mdd num">${+l.d.slice(8)}</span>${poster(it,'msp')}<span class="mdt"><b>${esc(it.title)}</b><span class="dim">${esc(String(it.year||''))}</span></span><span>${l.r!=null&&l.r!==''?stars(l.r,max):''}</span><span class="dim">${l.cur?'▶':''}${l.re?'↻':''}${it.review?' ✎':''}${it.fav?' ♥':''}</span></button>`}).join('')||'<div class="dim">Nothing logged yet</div>'}</div>`;
   $('mBody').onclick=e=>{const b=e.target.closest('[data-mkey]');if(b)mEntry(k,b.dataset.mkey)}}
-/* ---- lists ---- */
-function mLists(k){const L=MEDIA[k].lists||[];
-  $('mBody').innerHTML=`<div class="row" style="justify-content:flex-end;margin-bottom:8px"><button class="iconbtn" type="button" id="mlNew">+ New list</button></div>${L.map(l=>`<div class="panel" style="margin-bottom:10px"><div class="ph"><span class="tag">${esc(l.name)} ${l.keys.length}</span><span class="row" style="gap:6px"><button class="iconbtn" type="button" data-lren="${esc(l.id)}">Rename</button><button class="iconbtn" type="button" data-ldel="${esc(l.id)}">Delete</button></span></div><div class="pb"><div class="mgrid sm">${l.keys.map(x=>MEDIA[k].items[x]).filter(Boolean).map(it=>mCard(k,it)).join('')||'<span class="dim">Empty list</span>'}</div></div></div>`).join('')||'<div class="dim">No lists yet</div>'}`;
-  $('mBody').onclick=e=>{const b=e.target.closest('button');if(!b)return;
-    if(b.id==='mlNew'){const n=prompt('List name?');if(n){MEDIA[k].lists=[...L,{id:rid(),name:n.trim(),keys:[]}];saveMedia(k);mLists(k)}return}
-    if(b.dataset.lren){const l=L.find(x=>x.id===b.dataset.lren);const n=prompt('Rename list',l.name);if(n){l.name=n.trim();saveMedia(k);mLists(k)}return}
-    if(b.dataset.ldel){if(!b.dataset.arm){b.dataset.arm=1;b.textContent='tap again';return}MEDIA[k].lists=L.filter(x=>x.id!==b.dataset.ldel);saveMedia(k);mLists(k);return}
-    if(b.dataset.mkey)mEntry(k,b.dataset.mkey)}}
 /* ---- wrapped: your top 5, best episodes, year highlights ---- */
 /* an entry counts towards a year only if one of its dates falls in it (or it's being watched right now) */
 const mInYr=(it,Y)=>[it.start,it.fin,...(it.log||[]).map(l=>l.d)].some(d=>(d||'').startsWith(Y))||(it.st==='cur'&&Y===String(new Date().getFullYear()));

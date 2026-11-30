@@ -1,0 +1,244 @@
+/* ======================================================================
+   Main app (index.html) — "terminal editorial". Only the main app loads this: build.py appends it to app.css
+   after the second app has taken its own copy. Same black, same pink, same pixel-art banners and scanlines;
+   what changes is the craft: monospace display type, pink-indexed captions, ruled sections instead of boxes,
+   underline tabs and numbers with real weight. Nothing here is purged.
+   ====================================================================== */
+:root{
+  --hair:rgba(255,255,255,.1);--hair2:rgba(255,255,255,.18);--ink2:#0d0d0f;--ink3:#151518;
+  --cap:"JetBrains Mono",ui-monospace,Menlo,monospace;--disp:"Space Grotesk","JetBrains Mono",ui-monospace,sans-serif;
+  --r-card:10px;--r-c:8px;
+}
+::selection{background:var(--pink);color:#000}
+
+/* ---------------------------------------------------------------- type */
+.num,b.num,.num b{font-family:var(--disp);font-variant-numeric:tabular-nums;letter-spacing:-.03em}
+.tag{font:500 10.5px/1.3 var(--cap)!important;letter-spacing:.16em!important;text-transform:uppercase!important;color:#8a8a8f}
+
+/* ---------------------------------------------------------------- page header
+   the pixel-art banner stays, cut square with a hairline frame; a terminal path for the date, a heavy mono title */
+.banner,.banner.slim{height:clamp(150px,22vw,210px);border-radius:4px;margin:0 0 26px;box-shadow:inset 0 0 0 1px var(--hair)}
+.banner::after{border-radius:inherit;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08);background:linear-gradient(180deg,rgba(0,0,0,0) 30%,rgba(0,0,0,.5) 62%,rgba(0,0,0,.92))}
+.bover{padding:0 18px 16px;gap:8px}
+.bover .eyebrow{font:500 10.5px/1.2 var(--cap)!important;letter-spacing:.16em!important;text-transform:uppercase;color:rgba(255,255,255,.7)!important;text-shadow:none}
+.bover .eyebrow::before{content:"~/ ";color:var(--pink)}
+.bover h2,.banner.slim .bover h2{font:800 clamp(40px,11vw,64px)/.88 var(--disp)!important;letter-spacing:-.06em!important;text-transform:uppercase!important;text-shadow:0 2px 24px rgba(0,0,0,.6)}
+.bover h2::after{content:"_";color:var(--pink);margin-left:.04em;animation:blink 1.1s steps(1) infinite}
+@media (prefers-reduced-motion:reduce){.bover h2::after{animation:none}}
+
+/* ---------------------------------------------------------------- chrome */
+.bar{border-bottom:1px solid var(--hair)!important}
+.sync{font:500 10px var(--cap)!important;letter-spacing:.14em;text-transform:uppercase;color:#8a8a8f}
+.meta .iconbtn{background:transparent!important;border:1px solid var(--hair2)!important;border-radius:50%!important}
+#fxBtn{font:700 11px var(--cap)!important;letter-spacing:.04em}
+#fxBtn[aria-pressed="true"]{background:rgba(255,42,109,.12)!important;border-color:rgba(255,42,109,.6)!important;box-shadow:0 0 18px rgba(255,42,109,.25)}
+.tabs{background:transparent!important;border:1px solid var(--hair);border-radius:6px!important;padding:3px}
+.tabs button{font:500 11px var(--cap)!important;letter-spacing:.1em!important;text-transform:uppercase;border-radius:4px!important}
+.tabs button[aria-current="page"]{background:rgba(255,42,109,.14)!important;color:#fff}
+@media (max-width:900px){
+  .bnav{border-top:1px solid var(--hair)!important;background:rgba(6,6,8,.86)!important}
+  .bnav button{font:500 8.5px/1 var(--cap)!important;letter-spacing:.14em!important;text-transform:uppercase;gap:6px!important;position:relative}
+  .bnav button i,.bnav button i svg{width:22px!important;height:22px!important}
+  .bnav button[aria-current="page"]::before{content:"";position:absolute;left:30%;right:30%;top:-7px;height:2px;background:var(--pink);box-shadow:0 0 12px var(--pink)}
+  .bnav button[aria-current="page"] i{filter:drop-shadow(0 0 10px rgba(255,42,109,.55))!important}
+}
+#nodata{background:transparent!important;border:0!important;border-left:2px solid var(--pink)!important;border-radius:0!important;margin:0 0 18px!important}
+#nodata .pb{padding:4px 0 4px 12px!important;font:500 11px var(--cap)!important;letter-spacing:.06em;text-transform:uppercase;color:#a1a1a6}
+
+/* ---------------------------------------------------------------- sections, not boxes
+   a panel is a section: a hairline on top, a mono caption led by a pink square, the content on the page */
+#main .panel,#main .nx-card,#main .wr-card,#main .dsetup,#main .hk-hero,#main .hk,#main .jlist,#main .jeditor,#main .grep,#main .dp{background:transparent!important;border:0!important;border-top:1px solid var(--hair)!important;border-radius:0!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+#main .panel::before,#main .panel::after{display:none!important}
+#main .panel>.ph{padding:14px 0 4px!important;border:0!important;background:none!important;border-radius:0!important}
+.panel>.ph .tag::before,.sh .tag::before{content:"";display:inline-block;width:6px;height:6px;margin:0 9px 1px 0;background:var(--pink);box-shadow:0 0 8px var(--pink);vertical-align:middle}
+#main .panel>.pb{padding:10px 0 22px!important}
+.nx-card{padding:20px 0!important}
+
+/* ---------------------------------------------------------------- controls */
+.seg{display:flex;gap:22px;padding:0!important;border:0!important;border-bottom:1px solid var(--hair)!important;border-radius:0!important;background:none!important;overflow-x:auto;scrollbar-width:none;-webkit-mask-image:none!important;mask-image:none!important}
+.seg::-webkit-scrollbar{display:none}
+.seg button{position:relative;flex:0 0 auto!important;min-height:0!important;padding:2px 0 12px!important;border:0!important;border-radius:0!important;background:none!important;box-shadow:none!important;
+  font:500 11px/1.2 var(--cap)!important;letter-spacing:.14em!important;text-transform:uppercase!important;color:#6e6e73!important}
+.seg button[aria-pressed="true"]{color:#fff!important}
+.seg button[aria-pressed="true"]::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;background:var(--pink);box-shadow:0 0 10px var(--pink)}
+.seg.mini{border-bottom:0!important;gap:16px}
+.btn{border-radius:6px!important;font:600 12px var(--cap)!important;letter-spacing:.1em!important;text-transform:uppercase;min-height:42px;background:transparent!important;border:1px solid var(--hair2)!important;color:#fff!important}
+.btn:hover{background:rgba(255,255,255,.05)!important}
+.btn.p,.btn.p:hover{background:var(--pink)!important;border-color:var(--pink)!important;color:#000!important;box-shadow:0 0 22px rgba(255,42,109,.28)}
+.btn.d{color:#ff6b6b!important;border-color:rgba(255,107,107,.4)!important}
+.btn.sm{min-height:32px;font-size:11px!important}
+.iconbtn{border-radius:6px!important;background:transparent!important;border:1px solid var(--hair)!important;font-family:var(--cap)!important;font-size:11px!important;letter-spacing:.06em}
+.iconbtn[aria-pressed="true"]{border-color:rgba(255,42,109,.6)!important;color:#fff!important;background:rgba(255,42,109,.1)!important}
+.chip,.chipy{border-radius:4px!important;font-family:var(--cap)!important;font-size:11px!important;letter-spacing:.06em;background:transparent!important;border:1px solid var(--hair2)!important}
+.chipy.hot{border-color:rgba(255,42,109,.6)!important;color:#fff!important}
+.inp,select.inp,textarea.inp{border-radius:6px!important;background:var(--ink2)!important;border:1px solid var(--hair)!important}
+.inp:focus{border-color:var(--pink)!important;box-shadow:0 0 0 3px rgba(255,42,109,.14)!important}
+.pbar{height:4px!important;border-radius:0!important;background:rgba(255,255,255,.08)!important}
+.pbar i{border-radius:0!important}
+.sheet{border-radius:14px 14px 0 0!important;border-top:1px solid var(--hair2)!important;background:#09090b!important}
+.statcards{gap:0!important;border-top:1px solid var(--hair);grid-template-columns:1fr 1fr!important}
+.statcards>div{background:transparent!important;border:0!important;border-bottom:1px solid var(--hair)!important;border-radius:0!important;padding:16px 0!important;box-shadow:none!important}
+.statcards>div:nth-child(odd){border-right:1px solid var(--hair)!important;padding-right:14px!important}
+.statcards>div:nth-child(even){padding-left:16px!important}
+.statcards .dim{font:500 10px/1.3 var(--cap)!important;letter-spacing:.14em;text-transform:uppercase}
+.statcards b.num,.statcards .num{font-size:30px!important;font-weight:800!important}
+
+/* ---------------------------------------------------------------- Today */
+/* dashboard: a ruled grid of readings, not a wall of tiles */
+#v-today .dash-h{margin:0 0 4px!important;padding:0 0 12px;border-bottom:1px solid var(--hair);align-items:baseline}
+#v-today .dash-h b{font:800 22px var(--disp)!important;letter-spacing:-.04em!important;text-transform:uppercase!important}
+#v-today .dash-h .dim{font:500 11px var(--cap)!important;letter-spacing:.1em}
+#v-today .dash-g{gap:0!important;margin-bottom:22px}
+#v-today .dash-t{background:transparent!important;border:0!important;border-bottom:1px solid var(--hair)!important;border-radius:0!important;box-shadow:none!important;padding:16px 4px 16px 0!important}
+#v-today .dash-t:nth-child(odd){border-right:1px solid var(--hair)!important}
+#v-today .dash-t:nth-child(even){padding-left:16px!important}
+#v-today .dash-t:last-child:nth-child(odd){grid-column:1/-1;border-right:0!important}
+#v-today .dash-t::after{top:20px!important;right:12px!important;width:6px!important;height:6px!important}
+#v-today .dash-l{font:500 10px var(--cap)!important;letter-spacing:.16em!important;text-transform:uppercase!important;color:#8a8a8f!important}
+#v-today .dash-l::first-letter{text-transform:uppercase}
+#v-today .dash-t b{font:800 34px/1 var(--disp)!important;letter-spacing:-.05em!important;margin-top:6px}
+#v-today .dash-t small{font:400 12px var(--cap)!important;color:#6e6e73!important}
+#v-today .dash-warn{background:transparent!important;border:0!important;border-left:2px solid #ffd60a!important;border-radius:0!important;font:500 11px var(--cap)!important;letter-spacing:.06em;text-transform:uppercase;padding:6px 0 6px 12px!important;color:#ffd60a!important}
+/* the clock is the hero */
+.clockp{border-top:0!important}
+.clockp>.ph{display:none!important}
+.clock{font:800 clamp(84px,26vw,150px)/.86 var(--disp)!important;letter-spacing:-.08em!important}
+.clock .sec{font:500 .28em var(--cap)!important;letter-spacing:0!important;color:var(--pink)!important;margin-left:.15em;opacity:.9}
+.dateline{font:500 11px var(--cap)!important;letter-spacing:.1em;text-transform:uppercase}
+.dateline .chipy,.dateline span{border-radius:4px!important}
+.nn{gap:0!important}
+.nn .panel>.pb{padding-top:4px!important}
+#nowItem,#nextItem{font:700 22px/1.15 var(--sf)!important;letter-spacing:-.02em}
+.meter{height:3px!important;border-radius:0!important;background:rgba(255,255,255,.08)!important}
+.meter span{background:var(--pink)!important;box-shadow:0 0 10px var(--pink)}
+.prog{border-top:1px solid var(--hair)!important}
+.prog .pct{font:800 64px/.9 var(--disp)!important;letter-spacing:-.07em!important}
+.prog .target-mark{font:500 12px var(--cap)!important;letter-spacing:.06em}
+#v-today .dp{padding:16px 0!important}
+#v-today .dp-h b{font:800 18px var(--disp)!important;letter-spacing:-.03em!important;text-transform:uppercase!important}
+#v-today .dp-r{background:transparent!important;border:0!important;border-bottom:1px solid rgba(255,255,255,.06)!important;border-radius:0!important}
+#v-today .dp-r.on{background:transparent!important}
+#v-today .strip{border-top:1px solid var(--hair)!important;padding-top:14px!important}
+#v-today .strip button{border-radius:4px!important;background:transparent!important}
+#v-today .strip button.cur{background:rgba(255,42,109,.1)!important}
+#v-today .strip button .t{font:500 10.5px var(--cap)!important;letter-spacing:.08em}
+#v-today .strip button .n{font:700 13px var(--cap)!important;letter-spacing:-.02em}
+#v-today .blk{background:transparent!important;border:0!important;border-top:1px solid var(--hair)!important;border-radius:0!important;box-shadow:none!important}
+#v-today .blk.cur{border-top-color:var(--pink)!important;box-shadow:inset 0 1px 0 var(--pink),0 -8px 24px -16px var(--pink)!important}
+#v-today .tools{gap:10px!important;margin:8px 0 10px}
+
+/* ---------------------------------------------------------------- Goals, Week, Streaks */
+.nx-card .nx-h b,.nx-card h3{font:800 20px var(--disp)!important;letter-spacing:-.04em!important}
+.wr-card{padding:18px 0!important}
+.wr-hli,.wr-tile{background:transparent!important;border:1px solid var(--hair)!important;border-radius:6px!important}
+.wr-tile b{font-family:var(--disp)!important;font-weight:800!important;letter-spacing:-.05em!important}
+.gcal{border:1px solid var(--hair)!important;border-radius:6px!important;background:transparent!important}
+.hk-hero{padding:18px 0!important}
+.hk-hero b,.hk-hero .num{font-family:var(--disp)!important;font-weight:800!important;letter-spacing:-.05em!important}
+.hk{padding:16px 0!important}
+.hk-new{border-radius:6px!important;background:transparent!important;border:1px dashed var(--hair2)!important}
+
+/* ---------------------------------------------------------------- Journal, Focus */
+.jlist,.jeditor{padding:14px 0!important}
+.jitem{background:transparent!important;border:0!important;border-bottom:1px solid rgba(255,255,255,.06)!important;border-radius:0!important}
+.jpr,.inkbar,.ib-seg{border-radius:6px!important;background:transparent!important;border:1px solid var(--hair)!important}
+.toolcards button{background:transparent!important;border:1px solid var(--hair)!important;border-radius:8px!important}
+.toolcards button[aria-pressed="true"]{border-color:rgba(255,42,109,.6)!important;background:rgba(255,42,109,.07)!important;box-shadow:0 0 24px -8px rgba(255,42,109,.4)!important}
+.toolcards button b{font:700 13px var(--cap)!important;letter-spacing:.06em!important;text-transform:uppercase!important}
+.toolcards button i{border-radius:6px!important}
+.fz-seg,.fz-cin,.fz-list,.dsetup{border-radius:6px!important;background:transparent!important}
+.fz-list{border:1px solid var(--hair)!important}
+
+/* ---------------------------------------------------------------- Stack, Money */
+.grep{padding:14px 0!important}
+.tbl{border-radius:0!important;background:transparent!important;border-top:1px solid var(--hair)!important}
+.navgrp{border-radius:6px!important;background:transparent!important;border:1px solid var(--hair)!important}
+#v-stack .chips button,#v-stack .flt button,#v-stack [class*="filt"] button{border-radius:4px!important;font-family:var(--cap)!important;font-size:11px!important}
+.spend,.cat{border-radius:0!important;background:transparent!important}
+
+/* ---------------------------------------------------------------- display face tuning */
+.bover h2,.banner.slim .bover h2{font-weight:700!important;letter-spacing:-.045em!important}
+.clock{font-weight:700!important;letter-spacing:-.06em!important}
+#v-today .dash-t b,.prog .pct,.statcards b.num,.statcards .num,.wr-tile b,.hk-hero b,.hk-hero .num{font-weight:700!important}
+/* mood check-in */
+#todayMood .jml span{font:500 10.5px var(--cap)!important;letter-spacing:.16em!important;text-transform:uppercase;color:#8a8a8f}
+#todayMood .jml span::before{content:"";display:inline-block;width:6px;height:6px;margin:0 9px 1px 0;background:var(--pink);box-shadow:0 0 8px var(--pink);vertical-align:middle}
+#todayMood .mood10 b{font:700 30px var(--disp)!important;letter-spacing:-.05em!important}
+#todayMood .mood10 b small{font:500 12px var(--cap)!important;color:#6e6e73}
+
+/* Today: tasks block, body check, empty strip */
+#main #v-today .ttblk{padding:14px 0 6px!important}
+#v-today .ttblk .bh{padding:0!important;align-items:baseline;gap:10px}
+#v-today .ttblk .bh .tm{font:700 20px var(--disp)!important;letter-spacing:-.03em!important;text-transform:uppercase!important}
+#v-today .ttblk .bh .ct{font:500 10.5px var(--cap)!important;letter-spacing:.1em;text-transform:uppercase;background:transparent!important;border:1px solid var(--hair)!important;border-radius:4px!important;padding:3px 7px!important;color:#8a8a8f!important}
+#v-today .ttblk .ttgo{font:500 10.5px var(--cap)!important;letter-spacing:.12em!important;text-transform:uppercase;color:var(--pink)!important;background:none!important;padding:0!important}
+#v-today .ttblk .items{padding:8px 0 4px!important}
+#v-today .ttblk .tempty{font:500 11px var(--cap);letter-spacing:.08em;text-transform:uppercase;padding:6px 0!important}
+#v-today .ttrow{border-bottom:1px solid rgba(255,255,255,.06)}
+#main #v-today .strip{background:transparent!important;border:0!important;box-shadow:none!important}
+#main #v-today .strip:empty{display:none!important}
+.bpgrid label{font:500 10px var(--cap)!important;letter-spacing:.14em;text-transform:uppercase;color:#8a8a8f}
+#v-today .dp-h{align-items:baseline}
+#v-today .dp-ct{font:500 10.5px var(--cap)!important;letter-spacing:.1em;border:1px solid var(--hair)!important;border-radius:4px!important;background:transparent!important;padding:3px 7px!important}
+
+/* ---------------------------------------------------------------- shared "nx" components (goals, career, people, meds…) */
+.nx-t1,.nx-h b,.nx-card>b:first-child{font:700 20px/1.15 var(--disp)!important;letter-spacing:-.03em!important}
+.nx-t2{font:700 17px/1.2 var(--disp)!important;letter-spacing:-.02em!important}
+.nx-sec{font:500 10.5px var(--cap)!important;letter-spacing:.16em!important;text-transform:uppercase!important;color:#8a8a8f!important;padding-left:0!important}
+.nx-pill{border-radius:4px!important;font:600 10px var(--cap)!important;letter-spacing:.12em!important;text-transform:uppercase;background:transparent!important;border:1px solid currentColor!important;padding:4px 7px!important}
+.nx-ic{border-radius:6px!important;background:transparent!important;border:1px solid var(--hair2)!important;color:var(--pink)!important;box-shadow:none!important}
+.nx-ic svg{color:var(--pink)!important;stroke:var(--pink)}
+.nx-tile{background:transparent!important;border:1px solid var(--hair)!important;border-radius:6px!important}
+.nx-inp{border-radius:6px!important;background:var(--ink2)!important;border:1px solid var(--hair)!important}
+.nx-btn2{border-radius:6px!important;font:600 11px var(--cap)!important;letter-spacing:.1em!important;text-transform:uppercase;background:transparent!important;border:1px solid var(--hair2)!important}
+.nx-btnp{border-radius:6px!important;font:600 11px var(--cap)!important;letter-spacing:.1em!important;text-transform:uppercase}
+.nx-s{font-size:14px!important}
+.nx-xs{font:500 11px var(--cap)!important;letter-spacing:.04em}
+.nx-card .pbar,.nx-card [class*="bar"]{border-radius:0!important}
+
+/* ---------------------------------------------------------------- habits */
+.hk-hero .hstats b,.hk-hero .hk-stats b{font:700 40px/1 var(--disp)!important;letter-spacing:-.05em!important}
+.hk-hero .hstats span,.hk-hero .hk-stats span,.hk-hero small{font:500 10px var(--cap)!important;letter-spacing:.14em!important;text-transform:uppercase;color:#8a8a8f}
+.hheat i{border-radius:1px!important}
+.hheat .hmon span,.hk-leg{font:500 9.5px var(--cap)!important;letter-spacing:.1em;text-transform:uppercase}
+.hk-leg i{border-radius:1px!important}
+.hk-t b,.hk-top b{font:700 19px var(--disp)!important;letter-spacing:-.03em!important}
+.hk-ic{border-radius:6px!important}
+.hk-chk{border-radius:8px!important}
+.hk-sec,.hk-gh{font:500 10.5px var(--cap)!important;letter-spacing:.16em!important;text-transform:uppercase}
+
+/* ---------------------------------------------------------------- money */
+.cat .bars{height:3px!important;border-radius:0!important;background:rgba(255,255,255,.07)!important}
+.cat .bars i{border-radius:0!important;background:var(--pink)!important;box-shadow:0 0 8px rgba(255,42,109,.5)}
+.cat{border-bottom:1px solid rgba(255,255,255,.05)}
+.cat .nm{font:500 14px var(--sf)}
+.kv .v{font:700 clamp(30px,8vw,40px)/1 var(--disp)!important;letter-spacing:-.05em!important}
+.kv .s,.kv .s .num{font:500 11px var(--cap)!important;letter-spacing:.04em;color:#8a8a8f}
+
+/* ---------------------------------------------------------------- Week: the calendar in the house colours */
+.gcal{--gcb:var(--pink)}
+.gc-add{background:var(--pink)!important;color:#000!important;border-radius:6px!important;box-shadow:0 0 18px rgba(255,42,109,.3)}
+.gc-views{border-radius:6px!important;border-color:var(--hair2)!important}
+.gc-views button{font:500 10.5px var(--cap)!important;letter-spacing:.1em;text-transform:uppercase}
+.gc-views button.on,.gc-cals button.on{background:rgba(255,42,109,.16)!important;color:#fff!important;border-color:rgba(255,42,109,.5)!important}
+.gc-dh.today small{color:var(--pink)!important}
+.gc-dh.today b,.gc-mc.today .gc-md,.gc-dows button.on{background:var(--pink)!important;color:#000!important}
+.gc-dh small{font:500 10px var(--cap)!important;letter-spacing:.14em}
+.gc-dh b{font:700 22px var(--disp)!important;letter-spacing:-.04em}
+.gc-draft{background:var(--pink)!important;color:#000!important}
+.gc-in:focus{border-bottom-color:var(--pink)!important}
+.gc-chk input{accent-color:var(--pink)}
+
+/* ---------------------------------------------------------------- Journal */
+.jdate{font:700 26px/1.1 var(--disp)!important;letter-spacing:-.04em!important}
+.jmood .jml span,#v-journal .jml span{font:500 10.5px var(--cap)!important;letter-spacing:.16em!important;text-transform:uppercase;color:#8a8a8f}
+.jmood .mood10 b{font:700 28px var(--disp)!important;letter-spacing:-.05em!important}
+.jmood .mood10 b small{font:500 12px var(--cap)!important;color:#6e6e73}
+
+/* ---------------------------------------------------------------- Focus: section switcher shows names only */
+#toolSeg button>span{display:none!important}
+#toolSeg button{padding:12px!important}
+.gc-today{border-radius:6px!important;border-color:var(--hair2)!important;font:500 10.5px var(--cap)!important;letter-spacing:.12em;text-transform:uppercase;padding:8px 14px!important}
+.gc-title{font:700 18px var(--disp)!important;letter-spacing:-.03em}
+.gcal{border:0!important;border-top:1px solid var(--hair)!important;border-radius:0!important}
+.gc-top{padding:14px 0 6px!important}

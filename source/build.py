@@ -17,7 +17,7 @@ _sub=[('<html lang="en-GB">','<html lang="en-GB" data-app="body">'),('<title>Dyl
  ('content="System">','content="Body">'),('href="manifest.webmanifest"','href="body.webmanifest"'),
  ('href="icons/apple-touch-icon.png?v=2"','href="icons/body-180.png?v=1"'),('href="app.css?v=','href="app2.css?v='),
  ('<meta name="theme-color" content="#050505">','<meta name="theme-color" content="#000000">'),
- ('family=JetBrains+Mono:wght@300;400;500;700;800&family=Silkscreen&display=swap','family=Archivo:wdth,wght@62..100,400..900&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;700&display=swap'),('href="icons/favicon-32.png?v=2"','href="icons/body-32.png?v=1"')]
+ ('family=JetBrains+Mono:wght@300;400;500;700;800&family=Silkscreen&family=Space+Grotesk:wght@500;700&display=swap','family=Archivo:wdth,wght@62..100,400..900&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;700&display=swap'),('href="icons/favicon-32.png?v=2"','href="icons/body-32.png?v=1"')]
 bhtml=html
 for a,b in _sub:
     assert bhtml.count(a)==1,'body.html: expected one '+a  # fail the build rather than ship a half-renamed page
@@ -54,9 +54,13 @@ if os.path.exists(T+'esbuild'+X) and '--dev' not in sys.argv:
     subprocess.run(PC+['--css',f'{dist}/app.css','--content',f'{dist}/index.html',f'{dist}/app.js','--output',f'{dist}/app.css',
       '--config','purgecss.config.cjs'],check=True)  # safelist lives in the config: the CLI can't take regexes
     open(f'{dist}/app2.css','w',encoding='utf-8').write(theme2(open(f'{dist}/app.css',encoding='utf-8').read()))
+    # the main app's own design layer goes on after the second app took its copy, so it never reaches body.html
+    open(f'{dist}/app.css','a',encoding='utf-8').write(chr(10)+open(f'{src}/style4.css',encoding='utf-8').read())
     for f in ['app.js','app.css','app2.css']:
         subprocess.run([T+'esbuild'+X,f'{dist}/{f}','--minify','--allow-overwrite','--log-level=warning','--outfile='+f'{dist}/{f}']+(['--target=es2020'] if f.endswith('js') else []),check=True)
-else:open(f'{dist}/app2.css','w',encoding='utf-8').write(theme2(css))
+else:
+    open(f'{dist}/app2.css','w',encoding='utf-8').write(theme2(css))
+    open(f'{dist}/app.css','a',encoding='utf-8').write(chr(10)+open(f'{src}/style4.css',encoding='utf-8').read())
 print('built',V,os.path.getsize(f'{dist}/app.js'),'js',os.path.getsize(f'{dist}/app.css'),'css')
 import shutil,os
 for f in os.listdir('static'):shutil.copy(os.path.join('static',f),os.path.join(dist,f))

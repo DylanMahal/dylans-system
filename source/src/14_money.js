@@ -3,7 +3,7 @@ const CATC={'Investment & Savings':'#ff2a6d','Personal & Other':'#ffb000','Stack
 let billCat=null;
 function renderMoney(){
   const I=M.inc;
-  $('moneyKv').innerHTML=[['take-home',gbp(I.take),`${I.hours} h ${gbp(M.rate,2)}/h`,'',true],['spending',gbp(M.spend),`${I.take?Math.round(M.spend/I.take*100):0}% of take-home`,''],['left over',gbp(I.take-M.spend),M.left<0?`${gbp(M.save)} saved ${gbp(-M.left)} over`:`${gbp(M.save)} saved ${gbp(M.left)} spare`,I.take-M.spend<0?'bad':'ok']]
+  $('moneyKv').innerHTML=[['take-home',gbp(I.take),(I.hours?`${I.hours} h `:'')+`${gbp(M.rate,2)}/h`,'',true],['spending',gbp(M.spend),`${I.take?Math.round(M.spend/I.take*100):0}% of take-home`,''],['left over',gbp(I.take-M.spend),M.left<0?`${gbp(M.save)} saved ${gbp(-M.left)} over`:`${gbp(M.save)} saved ${gbp(M.left)} spare`,I.take-M.spend<0?'bad':'ok']]
     .map(([k,v,s,c,ed])=>`<div class="panel"${ed?' data-key="inc"':''}><div class="ph"><span class="tag">${k}</span>${ed?'<button class="ed" type="button" id="incEd">✎</button>':''}</div><div class="pb"><span class="v num ${c}" data-scr="${esc(v)}">${v}</span><span class="s">${esc(s)}</span></div></div>`).join('');
   $('incEd').onclick=editIncome;
   const cats=Object.entries(M.cats).map(([cat,m])=>({cat,m})).sort((a,b)=>b.m-a.m);const mx=cats[0].m||1;
