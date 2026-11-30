@@ -1,0 +1,132 @@
+/* ======================================================================
+   Second home-screen app (body.html) — modern theme.
+   Only ever loaded by body.html: build.py appends this to app2.css, a copy of the shared CSS in which the
+   retro pink/cyan became rgb(var(--accr)) / rgb(var(--acc2r)). Each section sets its own accent below.
+   Nothing here is purged, so keep it lean.
+   ====================================================================== */
+:root{
+  --accr:200,255,46;--acc2r:100,210,255;--pink2:#e8ff8a;
+  --bg:#000;--bg2:#111113;--bg3:#1c1c1e;--line:rgba(255,255,255,.07);--line2:rgba(255,255,255,.12);
+  --fg:#f5f5f7;--dim:#8e8e93;--dim2:#48484a;--l2:#8e8e93;--l3:#636366;--sep:rgba(255,255,255,.08);
+  --fill:rgba(118,118,128,.24);--card:#111113;--c-bg:rgba(255,255,255,.07);--c-bgh:rgba(255,255,255,.1);
+  --c-on:rgba(var(--accr),.16);--tray:rgba(118,118,128,.2);--r-c:14px;--r-t:999px;--r-card:24px;
+  --round:ui-rounded,"SF Pro Rounded",var(--sf);
+  --ease:cubic-bezier(.2,.8,.2,1);
+}
+/* a colour per section, the way Apple's own health apps tint each area */
+html:has(#v-gym.on){--accr:200,255,46;--pink2:#e8ff8a}
+html:has(#v-food.on){--accr:255,159,10;--pink2:#ffc566}
+html:has(#v-sleep.on){--accr:125,122,255;--pink2:#b9b7ff}
+html:has(#v-alter.on){--accr:191,90,242;--pink2:#dfa8ff}
+html:has(#v-media.on){--accr:100,210,255;--acc2r:191,90,242;--pink2:#b5ebff}
+
+html,body{background:#000}
+body{font:15px/1.45 var(--sf);letter-spacing:-.01em}
+::selection{background:rgba(var(--accr),.35);color:#fff}
+:focus-visible{outline:2px solid rgba(var(--accr),.7);outline-offset:2px}
+
+/* the retro layer: off */
+#noise,.scanfx,.vign,.cur-x,.cur-xy,.edgefx,.ticker,#fxBtn,#nodata,.caret{display:none!important}
+.glitch::before,.glitch::after{display:none!important;content:none!important}
+.banner .art{display:none!important}
+
+/* ---- large-title header (no art banner) ---- */
+.banner,.banner.slim{position:relative;height:auto;min-height:0;margin:2px 0 18px;padding:0;border:0;border-radius:0;background:none;overflow:visible;isolation:auto}
+.banner::before,.banner::after{display:none!important}
+.bover{position:relative;inset:auto;padding:0 4px;gap:1px;background:none;display:flex;flex-direction:column;align-items:flex-start}
+.bover .eyebrow{font:600 13px/1.3 var(--sf);letter-spacing:.01em;text-transform:uppercase;color:rgb(var(--accr));text-shadow:none}
+.bover h2,.banner.slim .bover h2{font:700 34px/1.12 var(--sf);letter-spacing:-.022em;text-transform:none;color:#fff;text-shadow:none;margin:0}
+
+/* ---- top bar: quiet, glass ---- */
+.bar{background:rgba(0,0,0,.72);border-bottom:0;-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px)}
+.prompt{font-size:0!important}
+.prompt::before{content:"Body";font:700 19px var(--sf);letter-spacing:-.02em;color:#fff}
+.prompt b{display:none}
+.meta .sync span{display:none!important}
+.meta .iconbtn{background:rgba(255,255,255,.08);color:#f5f5f7}
+.tabs{background:rgba(255,255,255,.06);border-radius:999px}
+.tabs button{border-radius:999px}
+.tabs button[aria-current="page"]{background:rgba(var(--accr),.18)}
+@media (max-width:900px){
+  .bar{background:linear-gradient(#000 40%,rgba(0,0,0,0));-webkit-backdrop-filter:none;backdrop-filter:none}
+  .prompt{display:none}
+  main{padding-bottom:calc(112px + env(safe-area-inset-bottom))}
+
+  /* floating glass tab bar */
+  .bnav{left:14px;right:14px;bottom:calc(10px + env(safe-area-inset-bottom));padding:6px;border-radius:32px;overflow:visible;
+    background:rgba(30,30,32,.66);-webkit-backdrop-filter:saturate(190%) blur(26px);backdrop-filter:saturate(190%) blur(26px);
+    border:.5px solid rgba(255,255,255,.14);box-shadow:0 12px 40px rgba(0,0,0,.65),inset 0 1px 0 rgba(255,255,255,.06)}
+  .bnav::before{display:none}
+  .bnav button{flex:1 1 0;min-width:0;padding:7px 0 6px;gap:3px;border-radius:26px;color:#98989d;font:600 10.5px var(--sf);transition:background .25s var(--ease),color .25s var(--ease)}
+  .bnav button i,.bnav button i svg{width:24px;height:24px}
+  .bnav button[aria-current="page"]{color:rgb(var(--accr));background:rgba(255,255,255,.1)}
+  .bnav button[aria-current="page"] i{color:rgb(var(--accr));filter:none;text-shadow:none}
+  .bnav button:active{transform:scale(.94)}
+}
+
+/* ---- cards ---- */
+.panel{background:var(--bg2);border:.5px solid rgba(255,255,255,.06);border-radius:24px;box-shadow:none}
+.panel > .ph{padding:16px 18px 4px;border-radius:24px 24px 0 0}
+.panel > .ph .tag,.sh .tag{font:600 15px/1.3 var(--sf);color:#fff;letter-spacing:-.01em}
+.panel > .pb{padding:12px 18px 18px}
+
+/* ---- controls ---- */
+.seg{border-radius:999px;padding:3px;background:var(--tray);gap:0}
+.seg button{border-radius:999px;min-height:34px;padding:0 16px;font:600 14px var(--sf);letter-spacing:-.01em;color:#aeaeb2}
+.seg button[aria-pressed="true"]{background:#636366;color:#fff;box-shadow:0 3px 8px rgba(0,0,0,.35)}
+.seg.mini button{min-height:28px;font-size:12.5px}
+.btn{min-height:44px;padding:0 20px;border-radius:999px;font:600 15px var(--sf);letter-spacing:-.01em;background:rgba(255,255,255,.1);border-color:transparent;color:#fff}
+.btn:hover{background:rgba(255,255,255,.14);color:#fff}
+.btn.p,.btn.p:hover{background:rgb(var(--accr));color:#000}
+.btn.p:active,.btn:active{transform:scale(.97)}
+.btn.sm{min-height:34px;padding:0 14px;font-size:13.5px;border-radius:999px}
+.iconbtn{border-radius:999px;background:rgba(255,255,255,.08);border-color:transparent;color:#e5e5ea}
+.iconbtn[aria-pressed="true"]{background:rgba(var(--accr),.18);color:rgb(var(--accr))}
+.chip,.chipy{border-radius:999px}
+.inp,select.inp,textarea.inp{border-radius:14px;background:var(--bg3);border:.5px solid transparent}
+.inp:focus{border-color:rgba(var(--accr),.6);box-shadow:0 0 0 4px rgba(var(--accr),.14);background:var(--bg3)}
+input[type=checkbox]:not(.sl-sw):not(.me-sw){border-radius:50%}
+.pbar{height:8px;border-radius:4px}
+.pbar i{border-radius:4px;background:rgb(var(--accr))}
+
+/* ---- numbers: rounded figures, like the system health apps ---- */
+.num,b.num,.num b{font-family:var(--round)}
+
+/* ---- sheets ---- */
+.sheet{border-radius:28px 28px 0 0;background:#1c1c1e;border:0;box-shadow:0 -10px 50px rgba(0,0,0,.6)}
+
+/* chart lines drawn from script with the old pink/cyan as SVG attributes */
+[stroke="#ff2a6d"]{stroke:rgb(var(--accr))}[fill="#ff2a6d"]{fill:rgb(var(--accr))}[stop-color="#ff2a6d"]{stop-color:rgb(var(--accr))}
+[stop-color="#ff7ab0"]{stop-color:var(--pink2)}
+[stroke="#05d9e8"]{stroke:rgb(var(--acc2r))}[fill="#05d9e8"]{fill:rgb(var(--acc2r))}
+
+/* ---- top bar on phones: no strip, just the bell floating beside the large title ---- */
+.meta .sync{display:none!important}
+@media (max-width:900px){
+  .bar{position:absolute;left:0;right:0;top:0;background:none;pointer-events:none;padding-top:calc(10px + env(safe-area-inset-top))}
+  .bar .meta{pointer-events:auto}
+  main{padding-top:calc(18px + env(safe-area-inset-top))}
+  .bover{padding-right:54px}
+}
+
+/* ---- gym set inputs ---- */
+.sin{background:var(--bg3);border:.5px solid transparent;border-radius:12px;font-family:var(--round);font-weight:600}
+.sin:focus{border-color:rgba(var(--accr),.7);box-shadow:0 0 0 3px rgba(var(--accr),.15)}
+
+/* ---- alter: the character select, modernised ---- */
+.cswin{border-radius:28px;border:1px solid rgba(255,255,255,.14);box-shadow:0 20px 60px rgba(0,0,0,.55)}
+.cscrn{display:none}
+.cswin.inR,.cswin.inL,.cswin.picking{animation-timing-function:cubic-bezier(.2,.8,.2,1)}
+.cstop{font:600 12px/1 var(--sf);letter-spacing:.12em;color:var(--dim)}
+.csarr{border:0;border-radius:999px;width:44px;height:44px;background:rgba(255,255,255,.08);color:#fff}
+.csarr:hover,.csarr:active{background:rgba(255,255,255,.14);border:0}
+.csname b{font:700 clamp(24px,6.4vw,34px)/1.1 var(--sf);letter-spacing:-.02em;text-transform:none;text-shadow:none}
+.csname i{font-size:14px;letter-spacing:0;opacity:.65}
+.csgo{border:0;border-radius:999px;padding:14px 34px;font:600 16px/1 var(--sf);letter-spacing:-.01em;text-transform:none;animation:none}
+.csdots span{border:0;border-radius:50%;background:rgba(255,255,255,.2)}
+.csdots span.on{background:rgb(var(--accr))}
+
+/* nested tiles: a raised fill instead of a second outline */
+.statcards>div{border:.5px solid rgba(255,255,255,.06);border-radius:20px}
+.panel .statcards>div,.panel .wr-tile{background:var(--bg3);border-color:transparent;border-radius:18px}
+.sheet .btn{border-radius:999px}

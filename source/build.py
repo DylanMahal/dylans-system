@@ -15,7 +15,8 @@ open(f'{dist}/index.html','w').write(html)
 # It sits beside index.html so every relative URL, the service worker and the cache stay shared.
 _sub=[('<html lang="en-GB">','<html lang="en-GB" data-app="body">'),('<title>Dylan\'s System</title>','<title>Body</title>'),
  ('content="System">','content="Body">'),('href="manifest.webmanifest"','href="body.webmanifest"'),
- ('href="icons/apple-touch-icon.png?v=2"','href="icons/body-180.png?v=1"'),('href="icons/favicon-32.png?v=2"','href="icons/body-32.png?v=1"')]
+ ('href="icons/apple-touch-icon.png?v=2"','href="icons/body-180.png?v=1"'),('href="app.css?v=','href="app2.css?v='),
+ ('<meta name="theme-color" content="#050505">','<meta name="theme-color" content="#000000">'),('href="icons/favicon-32.png?v=2"','href="icons/body-32.png?v=1"')]
 bhtml=html
 for a,b in _sub:
     assert bhtml.count(a)==1,'body.html: expected one '+a  # fail the build rather than ship a half-renamed page
@@ -29,13 +30,20 @@ man={"name":"Dylan's System","short_name":"System","description":"Daily plan, gy
  "icons":[{"src":"icons/icon-192.png?v=2","sizes":"192x192","type":"image/png"},{"src":"icons/icon-512.png?v=2","sizes":"512x512","type":"image/png"},{"src":"icons/maskable-512.png?v=2","sizes":"512x512","type":"image/png","purpose":"maskable"}],
  "shortcuts":[{"name":"Today","url":"./#today"},{"name":"Journal","url":"./#journal"},{"name":"Focus","url":"./#tools"}]}
 open(f'{dist}/manifest.webmanifest','w').write(json.dumps(man,indent=1))
-bman={"id":"./body.html","name":"Body","short_name":"Body","description":"Training, food and rest.","start_url":"./body.html#gym","scope":"./","display":"standalone","display_override":["fullscreen","standalone"],"orientation":"any","background_color":"#050505","theme_color":"#050505",
+bman={"id":"./body.html","name":"Body","short_name":"Body","description":"Training, food and rest.","start_url":"./body.html#gym","scope":"./","display":"standalone","display_override":["fullscreen","standalone"],"orientation":"any","background_color":"#000000","theme_color":"#000000",
  "icons":[{"src":"icons/body-192.png?v=1","sizes":"192x192","type":"image/png"},{"src":"icons/body-512.png?v=1","sizes":"512x512","type":"image/png"},{"src":"icons/body-maskable-512.png?v=1","sizes":"512x512","type":"image/png","purpose":"maskable"}],
  "shortcuts":[{"name":"Start workout","url":"./body.html#gym"},{"name":"Food","url":"./body.html#food"},{"name":"Sleep","url":"./body.html#sleep"}]}
 open(f'{dist}/body.webmanifest','w').write(json.dumps(bman,indent=1))
 sw=open(f'{src}/sw.js').read().replace('__V__',V)
 open(f'{dist}/sw.js','w').write(sw)
-import subprocess
+import subprocess,re
+# the second app's stylesheet: the shared CSS with the retro accents turned into per-section variables
+# (set in style3.css), then style3.css itself on top. style3 is appended after purgecss, so none of it is stripped.
+def theme2(c):
+    for a,b in ((r'rgba\(\s*255\s*,\s*42\s*,\s*109\s*,','rgba(var(--accr),'),(r'#ff2a6d(?![0-9a-f])','rgb(var(--accr))'),
+                (r'rgba\(\s*5\s*,\s*217\s*,\s*232\s*,','rgba(var(--acc2r),'),(r'#05d9e8(?![0-9a-f])','rgb(var(--acc2r))')):
+        c=re.sub(a,b,c,flags=re.I)
+    return c+chr(10)+open(f'{src}/style3.css',encoding='utf-8').read()
 T=os.environ.get('DS_TOOLS','/tmp/tools')+'/node_modules/.bin/'
 X='.cmd' if os.name=='nt' else ''  # npm's Windows shims are .cmd files
 if os.path.exists(T+'esbuild'+X) and '--dev' not in sys.argv:
@@ -44,8 +52,10 @@ if os.path.exists(T+'esbuild'+X) and '--dev' not in sys.argv:
     PC=['node',T+'../purgecss/bin/purgecss.js'] if os.name=='nt' else [T+'purgecss']
     subprocess.run(PC+['--css',f'{dist}/app.css','--content',f'{dist}/index.html',f'{dist}/app.js','--output',f'{dist}/app.css',
       '--config','purgecss.config.cjs'],check=True)  # safelist lives in the config: the CLI can't take regexes
-    for f in ['app.js','app.css']:
+    open(f'{dist}/app2.css','w',encoding='utf-8').write(theme2(open(f'{dist}/app.css',encoding='utf-8').read()))
+    for f in ['app.js','app.css','app2.css']:
         subprocess.run([T+'esbuild'+X,f'{dist}/{f}','--minify','--allow-overwrite','--log-level=warning','--outfile='+f'{dist}/{f}']+(['--target=es2020'] if f.endswith('js') else []),check=True)
+else:open(f'{dist}/app2.css','w',encoding='utf-8').write(theme2(css))
 print('built',V,os.path.getsize(f'{dist}/app.js'),'js',os.path.getsize(f'{dist}/app.css'),'css')
 import shutil,os
 for f in os.listdir('static'):shutil.copy(os.path.join('static',f),os.path.join(dist,f))

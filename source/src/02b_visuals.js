@@ -43,7 +43,7 @@ const ART={gl:null,canvas:null,prog:null,u:{},tex:null,hasTex:false,view:null,t0
   ART.tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,ART.tex);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
   addEventListener('pointermove',e=>{ART.mouse=[e.clientX/innerWidth,1-e.clientY/innerHeight]},{passive:true});
 })();
-function artMount(view){
+function artMount(view){if(CLEAN)return;
   const host=document.querySelector(`#v-${view} .banner .art`);if(!host)return;
   ART.view=view;if(ART.canvas.parentNode!==host)host.appendChild(ART.canvas);
   ART.hasTex=false;

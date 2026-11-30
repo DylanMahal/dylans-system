@@ -43,7 +43,7 @@ function renderAlter(){const el=$('v-alter');if(!el)return;if(!alterLoaded){load
   if(AEGO){aRenderEgo();return}
   aLeave();el.className=aBase(el);el.removeAttribute('style');
   const seen=el.dataset.intro==='1';el.dataset.intro='1';
-  el.innerHTML=`${FX?'<div class="csintro" id="csIntro"><span>Select<br>Your alter ego</span></div>':''}<div class="csel">
+  el.innerHTML=`${FX&&!CLEAN?'<div class="csintro" id="csIntro"><span>Select<br>Your alter ego</span></div>':''}<div class="csel">
     <div class="cstop"><span class="csn" id="csN"></span></div>
     <div class="csstage">
       <button type="button" class="csarr" id="csL" aria-label="previous">◀</button>
