@@ -42,6 +42,7 @@ let CSI=0;
 function renderAlter(){const el=$('v-alter');if(!el)return;if(!alterLoaded){loadAlter();return}
   if(AEGO){aRenderEgo();return}
   aLeave();el.className=aBase(el);el.removeAttribute('style');
+  if(CLEAN)return apRender(el);
   const seen=el.dataset.intro==='1';el.dataset.intro='1';
   el.innerHTML=`${FX&&!CLEAN?'<div class="csintro" id="csIntro"><span>Select<br>Your alter ego</span></div>':''}<div class="csel">
     <div class="cstop"><span class="csn" id="csN"></span></div>
@@ -98,6 +99,58 @@ function csPick(){const L=csList();const e=L[CSI];if(!e)return;
   const fl=document.createElement('div');fl.className='chflash';fl.style.setProperty('--ac',t.ac);
   if(FX)document.body.appendChild(fl);
   setTimeout(()=>{fl.remove();document.onkeydown=null;aOpen(e.id)},FX?560:0)}
+/* ---------- the picker in the second app: a card carousel ----------
+   swipe (native scroll-snap) or arrow keys; the centred card plays its clip muted, the speaker turns
+   the sound on; tapping the centred card or the button opens it. styles live in style3.css (second app only). */
+let API=0,apRaf=0;
+const AP_SND='<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path class="w" d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/><path class="x" d="m16 9 6 6M22 9l-6 6"/></svg>';
+function apCard(e,i){const t=ATHEME[e.theme]||ATHEME.ghost;
+  if(e.id==='__new')return `<div class="ap-card ap-new" role="button" tabindex="0" data-i="${i}" style="--ac:#fff"><span class="ap-plus"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span><b>New alter ego</b><span>Name it, give it a theme, build its board</span></div>`;
+  return `<div class="ap-card${e.v?' hasv':''}" role="button" tabindex="0" data-i="${i}" style="--ac:${t.ac}" aria-label="${esc(e.name||'untitled')}">`
+   +`<span class="ap-media"><span class="ap-ini">${esc((e.name||'?').trim().charAt(0).toUpperCase())}</span>${e.cover?'<img alt="" class="ap-img">':''}${e.v?'<video class="ap-vid" muted loop playsinline preload="none"></video>':''}</span>`
+   +`<span class="ap-scrim"></span><span class="ap-meta"><span class="ap-chip"><i></i>${esc(t.n)}</span><b>${esc(e.name||'untitled')}</b>${e.tag?`<span class="ap-tag">${esc(e.tag)}</span>`:''}</span>`
+   +(e.v?`<span class="ap-snd" role="button" aria-label="sound">${AP_SND}</span>`:'')+`</div>`}
+function apRender(el){const L=csList();const n=ALTER.egos.length;
+  const last=LS.get('apLast');API=Math.max(0,L.findIndex(e=>e.id===last));
+  el.innerHTML=`<div class="ap" id="apRoot"><div class="ap-amb" id="apAmb"></div>
+    <div class="banner"><div class="bover"><span class="eyebrow">${new Date().toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'})}</span><h2>Alter egos</h2><span class="ap-sub">${n?`${n} ${n===1?'identity':'identities'} · swipe to choose`:'Build your first identity'}</span></div></div>
+    <div class="ap-rail" id="apRail">${L.map(apCard).join('')}</div>
+    <div class="ap-dots" id="apDots">${L.map((_,i)=>`<i data-i="${i}"></i>`).join('')}</div>
+    <div class="ap-cta"><button type="button" class="ap-go" id="apGo"></button></div></div>`;
+  const rail=$('apRail');
+  /* covers for every card up front (small, cached), the clip only for the centred one */
+  const withCover=L.map((e,i)=>[e,i]).filter(([e])=>e.cover);
+  if(withCover.length)aSign(withCover.map(([e])=>e.cover)).then(us=>us.forEach((u,k)=>{const c=rail.children[withCover[k][1]];const im=c&&c.querySelector('.ap-img');if(im&&u){im.src=u;const v=c.querySelector('.ap-vid');if(v)v.poster=u;if(withCover[k][1]===API)apAmb(u)}}));
+  rail.addEventListener('scroll',()=>{if(apRaf)return;apRaf=requestAnimationFrame(()=>{apRaf=0;apNear()})},{passive:true});
+  rail.onclick=e=>{const snd=e.target.closest('.ap-snd');const c=e.target.closest('.ap-card');if(!c)return;const i=+c.dataset.i;
+    if(snd){e.stopPropagation();CSND=!CSND;apSound();return}
+    if(i!==API)return apTo(i,true);apPick()};
+  rail.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();const c=e.target.closest('.ap-card');if(c&&+c.dataset.i!==API)apTo(+c.dataset.i,true);else apPick()}};
+  $('apDots').onclick=e=>{const d=e.target.closest('[data-i]');if(d)apTo(+d.dataset.i,true)};
+  $('apGo').onclick=apPick;
+  document.onkeydown=e=>{if(AEGO||!$('apRail'))return;if(e.key==='ArrowLeft')apTo(API-1,true);else if(e.key==='ArrowRight')apTo(API+1,true)};
+  apSet(API,true);requestAnimationFrame(()=>apTo(API,false))}
+function apTo(i,smooth){const rail=$('apRail');if(!rail)return;const L=rail.children.length;i=Math.max(0,Math.min(L-1,i));const c=rail.children[i];
+  rail.scrollTo({left:c.offsetLeft-(rail.clientWidth-c.offsetWidth)/2,behavior:smooth?'smooth':'auto'});if(!smooth)apSet(i)}
+function apNear(){const rail=$('apRail');if(!rail)return;const mid=rail.scrollLeft+rail.clientWidth/2;let best=0,bd=1e9;
+  [...rail.children].forEach((c,i)=>{const d=Math.abs(c.offsetLeft+c.offsetWidth/2-mid);if(d<bd){bd=d;best=i}});if(best!==API)apSet(best)}
+function apAmb(u){const a=$('apAmb');if(!a)return;a.classList.remove('in');void a.offsetWidth;a.style.backgroundImage=u?`url("${u}")`:'none';a.classList.add('in')}
+function apSet(i,first){const rail=$('apRail');if(!rail)return;const L=csList();API=i;const e=L[i];if(!e)return;const t=ATHEME[e.theme]||ATHEME.ghost;const isNew=e.id==='__new';
+  [...rail.children].forEach((c,k)=>c.classList.toggle('on',k===i));
+  $('apDots').querySelectorAll('i').forEach((d,k)=>d.classList.toggle('on',k===i));
+  const root=$('apRoot');root.style.setProperty('--apac',isNew?'#fff':t.ac);
+  $('apGo').textContent=isNew?'Create alter ego':'Continue as '+String(e.name||'untitled').replace(/(^|\s)\S/g,c=>c.toUpperCase());
+  if(!isNew)LS.set('apLast',e.id);
+  const im=rail.children[i].querySelector('.ap-img');if(!first)apAmb(im&&im.src?im.src:'');
+  /* only the centred card plays */
+  rail.querySelectorAll('.ap-vid').forEach(v=>{if(!v.closest('.ap-card.on')){try{v.pause();v.muted=true}catch(_){}}});
+  if(e.v){const want=i;aSign([e.v]).then(([u])=>{const v=rail.children[want]&&rail.children[want].querySelector('.ap-vid');if(!v||!u||API!==want)return;
+    if(v.getAttribute('src')!==u)v.src=u;apSound()})}}
+function apSound(){const c=document.querySelector('.ap-card.on');document.querySelectorAll('.ap-card').forEach(x=>x.classList.toggle('snd',x===c&&CSND));
+  const v=c&&c.querySelector('.ap-vid');if(!v)return;v.muted=!CSND;v.volume=1;const p=v.play();if(p&&p.catch)p.catch(()=>{v.muted=true;c.classList.remove('snd');v.play().catch(()=>{})})}
+function apPick(){const L=csList();const e=L[API];if(!e)return;if(e.id==='__new')return aEdit(null);
+  const root=$('apRoot');if(root)root.classList.add('out');document.querySelectorAll('.ap-vid').forEach(v=>{try{v.pause()}catch(_){}});
+  setTimeout(()=>{document.onkeydown=null;aOpen(e.id)},260)}
 /* the motivation board is not a self — it lives in the gym */
 let MOTIV=null;
 async function renderMotivation(){const el=$('g-motivation');if(!el)return;
