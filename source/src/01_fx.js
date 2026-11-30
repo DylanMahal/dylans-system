@@ -2,6 +2,10 @@
 let FX=LS.get('fx'); if(FX===null) FX=!reduced;
 /* the second home-screen app (body.html) has a clean modern look: motion stays, the retro noise/glitch/scramble don't */
 const CLEAN=document.documentElement.dataset.app==='body';
+/* the second app's backdrop: the light flare from its icon, behind every page (styles: .inkflare in style3.css) */
+if(CLEAN){const f=document.createElement('div');f.className='inkflare';f.setAttribute('aria-hidden','true');
+  f.innerHTML='<i class="if-rays"></i><i class="if-line a"></i><i class="if-line b"></i><i class="if-core"></i>';document.body.prepend(f)}
+function flareIgnite(){const f=document.querySelector('.inkflare');if(!f)return;f.classList.remove('go');void f.offsetWidth;f.classList.add('go')}
 function applyFx(){document.body.classList.toggle('fx',FX);document.body.classList.toggle('nofx',!FX);$('fxBtn').setAttribute('aria-pressed',FX)}
 applyFx();
 $('fxBtn').onclick=()=>{FX=!FX;LS.set('fx',FX);applyFx();if(FX)glitchAll()};

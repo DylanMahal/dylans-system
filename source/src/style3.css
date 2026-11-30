@@ -40,16 +40,14 @@ h1,h2,h3,h4{letter-spacing:-.01em}
    section number + date in mono, a big condensed title, the icon's light flare as the mark, a hairline under it */
 .banner,.banner.slim{position:relative;height:auto;min-height:0;margin:6px 0 22px;padding:0 0 18px;border:0;border-bottom:1px solid var(--hair);border-radius:0;background:none;overflow:visible;isolation:auto}
 .banner::before{display:none!important}
-.banner::after{content:"";display:block!important;position:absolute;inset:auto;left:auto;bottom:auto;right:46px;top:-34px;border-radius:0;box-shadow:none;width:150px;height:150px;pointer-events:none;opacity:.95;
-  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 200 200'%3E%3Cdefs%3E%3CradialGradient id='g'%3E%3Cstop offset='0' stop-color='%23fff'/%3E%3Cstop offset='.12' stop-color='%23fff' stop-opacity='.55'/%3E%3Cstop offset='1' stop-color='%23fff' stop-opacity='0'/%3E%3C/radialGradient%3E%3C/defs%3E%3Ccircle cx='100' cy='100' r='70' fill='url(%23g)' opacity='.28'/%3E%3Cg transform='rotate(-14 100 100)' stroke='%23fff' stroke-linecap='round'%3E%3Cpath d='M100 2V198' stroke-width='.9'/%3E%3Cpath d='M2 100H198' stroke-width='1.2'/%3E%3C/g%3E%3Ccircle cx='100' cy='100' r='2.6' fill='%23fff'/%3E%3C/svg%3E") center/contain no-repeat;
-  -webkit-mask-image:radial-gradient(circle,#000 18%,transparent 68%);mask-image:radial-gradient(circle,#000 18%,transparent 68%)}
+.banner::after{display:none!important}
 .bover{position:relative;inset:auto;padding:0;gap:6px;background:none;display:flex;flex-direction:column;align-items:flex-start;z-index:1}
 .bover .eyebrow{font:500 11px/1.2 var(--cap);letter-spacing:.16em;text-transform:uppercase;color:var(--dim);text-shadow:none;display:flex;gap:10px}
 .bover .eyebrow::before{color:#fff}
 #v-gym .bover .eyebrow::before{content:"01"}#v-food .bover .eyebrow::before{content:"02"}#v-sleep .bover .eyebrow::before{content:"03"}
 #v-alter .bover .eyebrow::before{content:"04"}#v-media .bover .eyebrow::before{content:"05"}
 .bover h2,.banner.slim .bover h2{font:800 64px/.86 var(--disp);font-stretch:62%;letter-spacing:-.005em;text-transform:uppercase;color:#fff;text-shadow:none;margin:0}
-@media (min-width:900px){.bover h2,.banner.slim .bover h2{font-size:84px}.banner::after{width:200px;height:200px;top:-50px}}
+@media (min-width:900px){.bover h2,.banner.slim .bover h2{font-size:84px}}
 
 /* ---------------------------------------------------------------- chrome */
 header.bar{background:transparent;border-bottom:0;-webkit-backdrop-filter:none;backdrop-filter:none;position:relative}
@@ -207,7 +205,6 @@ input[type=checkbox]:not(.sl-sw):not(.me-sw){border-radius:50%;border-color:var(
    the title rises in under it. both restart whenever the section is shown. the header is kept out of the
    generic stagger (02b_visuals.js), whose top-down clip used to cut the flare in half. */
 @media (prefers-reduced-motion:no-preference){
-  .view.on .banner::after{animation:flareon 1s cubic-bezier(.25,.9,.2,1) both,flaretw 7s 1.2s ease-in-out infinite}
   .view.on .bover{animation:titlein .7s .08s cubic-bezier(.2,.8,.2,1) both}
 }
 @keyframes flareon{0%{transform:scaleY(.01) scaleX(.5) rotate(-8deg);filter:brightness(5);opacity:0}
@@ -218,7 +215,6 @@ input[type=checkbox]:not(.sl-sw):not(.me-sw){border-radius:50%;border-color:var(
 @keyframes flaretw{0%,100%{transform:none;opacity:.95}50%{transform:scale(1.06) rotate(1.5deg);opacity:.78}}
 @keyframes titlein{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
 
-.ax .banner::after{display:none!important}
 
 /* ================================================================ bespoke screens */
 :root{--ok:#fff;--warn:#d9d9d9}
@@ -297,3 +293,47 @@ input[type=checkbox]:not(.sl-sw):not(.me-sw){border-radius:50%;border-color:var(
 #g-routines .rcard .btn{border-radius:999px!important}
 #g-routines .ph2 .tag{display:none}
 .sw-line{filter:drop-shadow(0 0 6px rgba(255,255,255,.28))!important}
+
+/* ================================================================ the flare (01_fx.js builds .inkflare once)
+   after the icon/wallpaper: two hairline rays crossing the whole screen, a hot core, and four soft beams of
+   stippled light fanning out in an X. it sits fixed behind every page; flareIgnite() replays the entrance on
+   each page change: the core flashes and the rays shoot out to the edges. */
+.inkflare{--cx:72vw;--cy:118px;--ro:.5;position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden}
+@media (min-width:900px){.inkflare{--cx:64vw;--cy:250px;--ro:.7}}
+.inkflare i{position:absolute;display:block}
+/* hairline rays, brightest at the core, still visible at the screen edges */
+.if-line{left:var(--cx);top:var(--cy);width:260vmax;height:1.6px;transform:translate(-50%,-50%) rotate(var(--a)) scaleX(var(--s,1));
+  background:linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.55) 14%,rgba(255,255,255,.75) 40%,#fff 50%,rgba(255,255,255,.75) 60%,rgba(255,255,255,.55) 86%,rgba(255,255,255,0));
+  box-shadow:0 0 6px rgba(255,255,255,.45)}
+.if-line.a{--a:-10.5deg}
+.if-line.b{--a:78deg;height:1.3px}
+/* the stippled beams: a dot texture, shaped by an X of soft wedges and faded with distance */
+.if-rays{left:var(--cx);top:var(--cy);width:220vmax;height:220vmax;transform:translate(-50%,-50%) rotate(-6deg);opacity:var(--ro,.62);
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='d'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' seed='7'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 12 -6.9'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23d)'/%3E%3C/svg%3E");
+  background-size:220px 220px;
+  -webkit-mask-image:conic-gradient(from 0deg,transparent 0deg,#000 28deg,transparent 62deg,transparent 118deg,#000 152deg,transparent 186deg,transparent 208deg,#000 236deg,transparent 268deg,transparent 296deg,#000 326deg,transparent 360deg),radial-gradient(closest-side,#000 2%,rgba(0,0,0,.75) 14%,rgba(0,0,0,.28) 34%,transparent 62%);
+  -webkit-mask-composite:source-in;mask-image:conic-gradient(from 0deg,transparent 0deg,#000 28deg,transparent 62deg,transparent 118deg,#000 152deg,transparent 186deg,transparent 208deg,#000 236deg,transparent 268deg,transparent 296deg,#000 326deg,transparent 360deg),radial-gradient(closest-side,#000 2%,rgba(0,0,0,.75) 14%,rgba(0,0,0,.28) 34%,transparent 62%);
+  mask-composite:intersect}
+/* the hot core: a pin of white, a tight bloom and a wide soft glow */
+.if-core{left:var(--cx);top:var(--cy);width:420px;height:420px;transform:translate(-50%,-50%);border-radius:50%;
+  background:radial-gradient(circle,#fff 0,#fff 1.4%,rgba(255,255,255,.85) 2.6%,rgba(255,255,255,.35) 7%,rgba(255,255,255,.12) 18%,rgba(255,255,255,.04) 34%,transparent 62%)}
+
+@media (prefers-reduced-motion:no-preference){
+  .inkflare .if-core{animation:ifpulse 5s ease-in-out infinite}
+  .inkflare .if-rays{animation:ifbreathe 9s ease-in-out infinite}
+  .inkflare.go .if-line{animation:ifshoot .9s cubic-bezier(.16,.9,.2,1) both}
+  .inkflare.go .if-line.b{animation-delay:.06s}
+  .inkflare.go .if-core{animation:ifflash 1.1s cubic-bezier(.2,.8,.2,1) both,ifpulse 5s 1.1s ease-in-out infinite}
+  .inkflare.go .if-rays{animation:ifrays 1.4s .1s cubic-bezier(.2,.8,.2,1) both,ifbreathe 9s 1.5s ease-in-out infinite}
+}
+@keyframes ifshoot{0%{transform:translate(-50%,-50%) rotate(var(--a)) scaleX(0);opacity:0}8%{opacity:1}100%{transform:translate(-50%,-50%) rotate(var(--a)) scaleX(1);opacity:1}}
+@keyframes ifflash{0%{transform:translate(-50%,-50%) scale(.2);opacity:0}25%{transform:translate(-50%,-50%) scale(1.5);opacity:1;filter:brightness(2.2)}100%{transform:translate(-50%,-50%) scale(1);filter:none}}
+@keyframes ifrays{from{opacity:0;transform:translate(-50%,-50%) rotate(-14deg) scale(.6)}to{opacity:var(--ro,.62);transform:translate(-50%,-50%) rotate(-6deg) scale(1)}}
+@keyframes ifpulse{0%,100%{transform:translate(-50%,-50%) scale(1);opacity:1}50%{transform:translate(-50%,-50%) scale(1.12);opacity:.85}}
+@keyframes ifbreathe{0%,100%{opacity:var(--ro,.62)}50%{opacity:calc(var(--ro,.62) * .65)}}
+
+/* charts drawn from script still carry the old pink/cyan as SVG attributes: monochrome them */
+[stroke="#ff2a6d"]{stroke:#fff}[fill="#ff2a6d"]{fill:#fff}[stop-color="#ff2a6d"]{stop-color:#fff}[stop-color="#ff7ab0"]{stop-color:#9a9a9a}
+[stop-color="#ff453a"]{stop-color:#fff}[stop-color="#ff9f0a"]{stop-color:#8a8a8a}
+[stroke="#05d9e8"]{stroke:#8a8a8a}[fill="#05d9e8"]{fill:#8a8a8a}
+.fh2-ring svg,.fh2-ring circle{filter:none!important}

@@ -24,6 +24,7 @@ function go(v,fromHash,dirHint){if(typeof inkExitFull==="function")inkExitFull()
   if(!fromHash&&location.hash!=='#'+v)history.replaceState(null,'','#'+v);
   const view=$('v-'+v);
   const m=$('main');
+  if(CLEAN)flareIgnite();
   if(FX&&m.animate&&CLEAN)m.animate([{transform:`translateX(${dir*18}px)`,opacity:0},{transform:'none',opacity:1}],{duration:280,easing:'cubic-bezier(.2,.8,.2,1)'});
   else if(FX&&m.animate){m.animate([{transform:`translateX(${dir*48}px)`,opacity:.1,filter:'hue-rotate(80deg) contrast(1.6)'},{transform:`translateX(${-dir*6}px)`,opacity:1,filter:'none',offset:.7},{transform:'none',opacity:1}],{duration:380,easing:'cubic-bezier(.2,.9,.1,1)'});m.classList.remove('switching');void m.offsetWidth;m.classList.add('switching')}
   const h=view.querySelector('.banner h2.glitch');if(h&&FX&&!CLEAN){const node=h.lastChild;scramble({set textContent(t){node.textContent=t}},h.dataset.text,500)}
