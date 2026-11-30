@@ -50,8 +50,10 @@ video::-webkit-media-controls-start-playback-button,video::-webkit-media-control
   if(quick)el.style.display='none';
   var lite=quick||fxOff||matchMedia('(prefers-reduced-motion: reduce)').matches;if(lite)el.classList.add('lite');
   var $=function(i){return document.getElementById(i)};
+  /* the second home-screen app (body.html) keeps its own boot clip: separate cache and storage keys */
+  var BK=document.documentElement.getAttribute('data-app')==='body'?'2':'';
   /* a saved boot video exists on this device: show its first frame straight away and never start the generated scene */
-  var expectVid=false,poster=null,animT=0;try{expectVid=!quick&&localStorage.getItem('ds3:bootvid')==='1';poster=localStorage.getItem('ds3:bootposter')}catch(e){}
+  var expectVid=false,poster=null,animT=0;try{expectVid=!quick&&localStorage.getItem('ds3:bootvid'+BK)==='1';poster=localStorage.getItem('ds3:bootposter'+BK)}catch(e){}
   /* the still frame goes on an <img> of its own: a <video> that carries a poster but has no
      source yet is what iPadOS decorates with its own play button, and no stylesheet can be
      relied on to hide that. the video itself stays invisible until it is genuinely playing. */
@@ -59,7 +61,7 @@ video::-webkit-media-controls-start-playback-button,video::-webkit-media-control
   /* an animated still: an <img> is not a media element, so no autoplay policy applies to it
      and it moves on every device whatever the battery or accessibility settings say. the
      video underneath is only there to carry the sound once the screen is tapped. */
-  if(expectVid&&window.caches)try{caches.open('ds-media').then(function(c){return c.match('bootanim')})
+  if(expectVid&&window.caches)try{caches.open('ds-media').then(function(c){return c.match('bootanim'+BK)})
     .then(function(r){return r?r.blob():null})
     .then(function(b){if(b&&b.size>1000&&!closing){dg('anim:'+b.size);var im=$('bfxPost');im.onload=function(){if(!animT&&im.src.indexOf('blob:')===0){animT=performance.now();dg('animload')}};im.src=URL.createObjectURL(b);el.classList.add('animon')}})
     .catch(function(){})}catch(e){}
@@ -166,9 +168,9 @@ video::-webkit-media-controls-start-playback-button,video::-webkit-media-control
      video that declares autoplay and has not begun playing — which is the whole of the time
      between the boot painting and the clip arriving from the cache. Muting and calling play()
      from script autoplays just the same, without asking for that control. */
-  function startVideo(url){dg('startVideo');try{localStorage.setItem('ds3:bootvid','1')}catch(x){}
+  function startVideo(url){dg('startVideo');try{localStorage.setItem('ds3:bootvid'+BK,'1')}catch(x){}
     V.addEventListener('playing',function(){el.classList.add('vplaying');setTimeout(function(){readyRes()},250);
-      if(!poster)setTimeout(function(){try{var cv=document.createElement('canvas'),w=480;cv.width=w;cv.height=Math.round(w*(V.videoHeight||16)/(V.videoWidth||9));cv.getContext('2d').drawImage(V,0,0,cv.width,cv.height);localStorage.setItem('ds3:bootposter',cv.toDataURL('image/jpeg',.6))}catch(x){}},60)},{once:true});el.classList.remove('lite');V.addEventListener('playing',function(){dg('playing')});V.addEventListener('error',function(){dg('vERR:'+(V.error&&V.error.code))});VID=true;el.classList.add('vidmode');V.controls=false;V.removeAttribute('controls');V.src=url;SPD=1;t0=performance.now();
+      if(!poster)setTimeout(function(){try{var cv=document.createElement('canvas'),w=480;cv.width=w;cv.height=Math.round(w*(V.videoHeight||16)/(V.videoWidth||9));cv.getContext('2d').drawImage(V,0,0,cv.width,cv.height);localStorage.setItem('ds3:bootposter'+BK,cv.toDataURL('image/jpeg',.6))}catch(x){}},60)},{once:true});el.classList.remove('lite');V.addEventListener('playing',function(){dg('playing')});V.addEventListener('error',function(){dg('vERR:'+(V.error&&V.error.code))});VID=true;el.classList.add('vidmode');V.controls=false;V.removeAttribute('controls');V.src=url;SPD=1;t0=performance.now();
     /* start muted so every device autoplays it; the first tap turns the sound on */
     muted=true;V.muted=true;
     /* calling play() the instant src is set can be refused outright while the blob is still
@@ -197,7 +199,7 @@ video::-webkit-media-controls-start-playback-button,video::-webkit-media-control
       else reveal()}
     function bail(){if(vStarted||closing||!VID)return;dg('vidbail');try{V.pause()}catch(x){}
       VID=false;vEnded=false;el.classList.remove('vidmode');el.classList.remove('vplaying');expectVid=false;
-      try{localStorage.removeItem('ds3:bootvid')}catch(x){}
+      try{localStorage.removeItem('ds3:bootvid'+BK)}catch(x){}
       SPD=lite?1:5.4;t0=performance.now();readyRes()}
     setTimeout(function(){if(vStarted||closing)return;dg('vidstall');
       muted=true;V.muted=true;V.load();var r2=V.play();if(r2&&r2.catch)r2.catch(function(e){dg('play2:'+e.name)});
@@ -210,8 +212,8 @@ video::-webkit-media-controls-start-playback-button,video::-webkit-media-control
   function dg(x){DG.ev.push(Math.round(performance.now()-t0)+':'+x);try{localStorage.setItem('ds3:bootdiag',JSON.stringify(DG))}catch(e){}}
   dg('start');
   if(!quick&&window.caches&&(location.protocol==='https:'||location.hostname==='localhost')){vchk=true;setTimeout(function(){if(vchk&&!VID){vchk=false;noVid()}},4000);
-    try{caches.open('ds-media').then(function(c){return c.match('bootvid')}).then(function(r){dg('match:'+!!r);if(!r){vchk=false;noVid();return null}return r.blob()}).then(function(b){vchk=false;dg('blob:'+(b?b.size:0)+' closing:'+closing);if(b&&b.size>1000&&!closing)startVideo(URL.createObjectURL(b));else if(!b||b.size<=1000)noVid()}).catch(function(e){dg('err:'+e);vchk=false;noVid()})}catch(e){vchk=false;noVid()}}else readyRes();
-  function noVid(){readyRes();if(!expectVid)return;expectVid=false;try{localStorage.removeItem('ds3:bootvid');localStorage.removeItem('ds3:bootposter')}catch(x){}el.classList.remove('vidmode');t0=performance.now()}
+    try{caches.open('ds-media').then(function(c){return c.match('bootvid'+BK)}).then(function(r){dg('match:'+!!r);if(!r){vchk=false;noVid();return null}return r.blob()}).then(function(b){vchk=false;dg('blob:'+(b?b.size:0)+' closing:'+closing);if(b&&b.size>1000&&!closing)startVideo(URL.createObjectURL(b));else if(!b||b.size<=1000)noVid()}).catch(function(e){dg('err:'+e);vchk=false;noVid()})}catch(e){vchk=false;noVid()}}else readyRes();
+  function noVid(){readyRes();if(!expectVid)return;expectVid=false;try{localStorage.removeItem('ds3:bootvid'+BK);localStorage.removeItem('ds3:bootposter'+BK)}catch(x){}el.classList.remove('vidmode');t0=performance.now()}
 
   function tick(now){raf=requestAnimationFrame(tick);var e=(now-t0)*SPD;
     if(VID){var d=V.duration||13.2,ct=V.currentTime||0;if(!closing&&(ct>=d-1.26||vEnded))tvOff();return}

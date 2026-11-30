@@ -1,3 +1,5 @@
+/* boot clip files: the second app (body.html) has its own (vault boot2.mp4 + boot2/anim.webp, cache bootvid2/bootanim2) */
+const BK=CLEAN?'2':'';
 /* ================= BOOT: sign in, then load ================= */
 let booted=false,loginBusy=false;
 const BFX=(m,p,ok)=>{try{window.BOOTFX&&BOOTFX.step(m,p,ok)}catch(e){}};const BFXdone=m=>{try{window.BOOTFX&&BOOTFX.done(m)}catch(e){}};
@@ -26,11 +28,11 @@ async function startApp(session){
   /* keep the animated boot frame on this device, so the boot never depends on a video
      element being allowed to play */
   (async()=>{try{const c=await caches.open('ds-media');
-    if(await c.match('bootanim'))return;
-    const {data}=await SB.storage.from('vault').createSignedUrl(UID+'/boot/anim.webp',600);
+    if(await c.match('bootanim'+BK))return;
+    const {data}=await SB.storage.from('vault').createSignedUrl(UID+'/boot'+BK+'/anim.webp',600);
     if(!data||!data.signedUrl)return;
     const r=await fetch(data.signedUrl);if(!r.ok)return;
-    await c.put('bootanim',new Response(await r.blob(),{headers:{'content-type':'image/webp'}}))
+    await c.put('bootanim'+BK,new Response(await r.blob(),{headers:{'content-type':'image/webp'}}))
   }catch(e){}})();
   /* what the boot sequence actually did on this device, so it can be read back from
      any other one — guessing at an iPad's behaviour from a laptop does not work */
@@ -97,24 +99,24 @@ boot();
 
 /* own boot video: lives in private storage (vault/<uid>/boot.mp4); each device keeps a copy in its own cache */
 async function cacheBootVideo(){try{if(!window.caches||!SB||!UID)return;
-  const {data:list,error:le}=await SB.storage.from('vault').list(UID,{search:'boot.mp4'});if(le||!Array.isArray(list))return; /* a failed check must never wipe the saved edit */
-  const f=list.find(x=>x.name==='boot.mp4');const c=await caches.open('ds-media');
-  if(!f){if(list.length===0&&LS.get('bootvidRemoved'))await c.delete('bootvid');return}
-  const stamp=f.updated_at||f.created_at||String(f.metadata&&f.metadata.size);if(LS.get('bootvidStamp')===stamp&&await c.match('bootvid'))return;
-  const {data:blob,error}=await SB.storage.from('vault').download(UID+'/boot.mp4');if(error||!blob)return;
-  await c.put('bootvid',new Response(blob,{headers:{'Content-Type':'video/mp4'}}));LS.set('bootvidStamp',stamp);bvStatus()}catch(e){console.warn('boot video',e)}}
+  const {data:list,error:le}=await SB.storage.from('vault').list(UID,{search:'boot'+BK+'.mp4'});if(le||!Array.isArray(list))return; /* a failed check must never wipe the saved edit */
+  const f=list.find(x=>x.name==='boot'+BK+'.mp4');const c=await caches.open('ds-media');
+  if(!f){if(list.length===0&&LS.get('bootvidRemoved'+BK))await c.delete('bootvid'+BK);return}
+  const stamp=f.updated_at||f.created_at||String(f.metadata&&f.metadata.size);if(LS.get('bootvidStamp'+BK)===stamp&&await c.match('bootvid'+BK))return;
+  const {data:blob,error}=await SB.storage.from('vault').download(UID+'/boot'+BK+'.mp4');if(error||!blob)return;
+  await c.put('bootvid'+BK,new Response(blob,{headers:{'Content-Type':'video/mp4'}}));LS.set('bootvidStamp'+BK,stamp);bvStatus()}catch(e){console.warn('boot video',e)}}
 
 /* boot video controls (search menu → "boot video") */
-async function bvStatus(){const el=$('bvStat');if(!el)return;try{const c=window.caches?await caches.open('ds-media'):null;const r=c?await c.match('bootvid'):null;
+async function bvStatus(){const el=$('bvStat');if(!el)return;try{const c=window.caches?await caches.open('ds-media'):null;const r=c?await c.match('bootvid'+BK):null;
   if(r){const b=await r.blob();el.textContent=`on this device · ${(b.size/1048576).toFixed(1)} MB`}else el.textContent='not on this device yet'}catch(e){el.textContent=''}}
 function openBootVideo(){openSheet('boot video',`<p class="dim" style="margin:0 0 10px;font-size:12px">Plays full screen on open</p><div class="dim" id="bvStat" style="margin-bottom:10px"></div>
   <div class="bigbtns"><label class="btn p" style="cursor:pointer">Upload new<input type="file" id="bvFile" accept="video/mp4,video/*" hidden></label><button class="btn" type="button" id="bvRefresh">Re-download here</button><button class="btn" type="button" id="bvDel">Remove</button></div>`);bvStatus();
   $('bvFile').onchange=async e=>{const f=e.target.files&&e.target.files[0];e.target.value='';if(!f||!SB||!UID)return;
     if(f.size>50*1048576){$('bvStat').textContent='over 50 MB: trim it first';return}
-    $('bvStat').textContent='uploading…';const {error}=await SB.storage.from('vault').upload(UID+'/boot.mp4',f,{upsert:true,contentType:f.type||'video/mp4'});
-    if(error){$('bvStat').textContent='upload failed: '+error.message;return}LS.set('bootvidStamp',null);LS.set('bootvidRemoved',null);$('bvStat').textContent='uploaded · saving here…';await cacheBootVideo();flash('boot_video_set')};
-  $('bvRefresh').onclick=async()=>{LS.set('bootvidStamp',null);$('bvStat').textContent='downloading…';await cacheBootVideo();bvStatus()};
-  $('bvDel').onclick=async()=>{if(!SB||!UID)return;await SB.storage.from('vault').remove([UID+'/boot.mp4']);LS.set('bootvidRemoved',1);if(window.caches){const c=await caches.open('ds-media');await c.delete('bootvid')}LS.set('bootvidStamp',null);bvStatus()}}
+    $('bvStat').textContent='uploading…';const {error}=await SB.storage.from('vault').upload(UID+'/boot'+BK+'.mp4',f,{upsert:true,contentType:f.type||'video/mp4'});
+    if(error){$('bvStat').textContent='upload failed: '+error.message;return}LS.set('bootvidStamp'+BK,null);LS.set('bootvidRemoved'+BK,null);$('bvStat').textContent='uploaded · saving here…';await cacheBootVideo();flash('boot_video_set')};
+  $('bvRefresh').onclick=async()=>{LS.set('bootvidStamp'+BK,null);$('bvStat').textContent='downloading…';await cacheBootVideo();bvStatus()};
+  $('bvDel').onclick=async()=>{if(!SB||!UID)return;await SB.storage.from('vault').remove([UID+'/boot'+BK+'.mp4']);LS.set('bootvidRemoved'+BK,1);if(window.caches){const c=await caches.open('ds-media');await c.delete('bootvid'+BK)}LS.set('bootvidStamp'+BK,null);bvStatus()}}
 
 /* no pinch / double-tap zoom, like a real app */
 document.addEventListener('gesturestart',e=>e.preventDefault());document.addEventListener('touchmove',e=>{if(e.touches.length>1)e.preventDefault()},{passive:false});
