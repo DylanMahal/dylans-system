@@ -189,7 +189,7 @@ const APH={predator:"Rules, standards, the version of you that doesn't negotiate
 /* one media element, with its own aspect in --asp so each skin can honour or override it */
 function aMedia(it,cls,ego){const p=esc(aPath(ego||AE.id,it.f));
   return it.k==='v'
-    ? `<video class="${cls||''}" muted loop playsinline preload="none" data-src="${p}" ${it.p?`data-poster="${esc(aPath(ego||AE.id,it.p))}"`:''}></video>`
+    ? `<video class="${cls||''}" muted loop playsinline disablepictureinpicture disableremoteplayback preload="none" data-src="${p}" ${it.p?`data-poster="${esc(aPath(ego||AE.id,it.p))}"`:''}></video>`
     : `<img class="${cls||''}" alt="" loading="lazy" data-src="${p}">`}
 function aTile(it,i,ego){const w=it.w||3,h=it.h||4;
   return `<figure class="apin${it.k==='v'?' isv':''}" data-i="${i}" data-aid="${esc(it.id||it.f||i)}" data-aw="${w}" data-ah="${h}" style="--asp:${w}/${h}">`
@@ -280,10 +280,14 @@ function aRenderEgoB(el){const items=AE.items||[];const L=ALTER.egos;const ix=Ma
         <span class="eg-acts"><button type="button" id="aeAdd" aria-label="add pics or videos">Add</button><button type="button" id="aeEdit">Edit</button></span></nav>
       <div class="eg-title"><span class="eg-n">${String(ix+1).padStart(2,'0')}</span><h1 style="--n:${Math.max(4,String(AE.name||'untitled').length)}">${esc(AE.name||'untitled')}</h1>${AE.tag?`<p>${esc(AE.tag)}</p>`:''}</div>
     </header>
-    <section class="eg-board"><div class="aboardwrap" id="aBoard">${items.length?`<div class="aboard aemason eg-grid">${items.map((it,i)=>aTile(it,i)).join('')}</div>`:'<div class="eg-empty">Nothing pinned yet.</div>'}</div></section>
+    <section class="eg-board"><div class="aboardwrap" id="aBoard">${items.length?`<div class="aboard eg-grid">${items.map((it,i)=>aTile(it,i)).join('')}</div>`:'<div class="eg-empty">Nothing pinned yet.</div>'}</div></section>
   </div>`;
-  aMason();requestAnimationFrame(()=>aMason());aHydrate();aBindEgo();
+  aHydrate();aBindEgo();aFitTiles(el);
   document.onkeydown=e=>{if(e.key==='Escape'&&AEGO&&!document.querySelector('#sheet.on'))aBack()}}
+function aFitTiles(root){root.querySelectorAll('.eg-grid .apin').forEach(f=>{const m=f.querySelector('img,video');if(!m)return;
+  const set=(w,h)=>{if(w&&h)f.style.setProperty('--asp',w+'/'+h)};
+  if(m.tagName==='IMG'){if(m.complete)set(m.naturalWidth,m.naturalHeight);m.addEventListener('load',()=>set(m.naturalWidth,m.naturalHeight))}
+  else m.addEventListener('loadedmetadata',()=>set(m.videoWidth,m.videoHeight))})}
 async function aHydrate(root){const el=root||$('v-alter');if(!el)return;
   const nodes=[...el.querySelectorAll('[data-src]')];if(!nodes.length)return;
   const urls=await aSign(nodes.map(n=>n.dataset.src));

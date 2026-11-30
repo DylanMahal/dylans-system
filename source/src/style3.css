@@ -161,7 +161,7 @@ input[type=checkbox]:not(.sl-sw):not(.me-sw){border-radius:50%;border-color:var(
 .ax-row.on .ax-n{color:#fff}
 .ax-row.on .ax-go{opacity:1;transform:none}
 .ax-row:not(.on):active .ax-name{-webkit-text-stroke-color:#fff}
-.ax-tag{display:none;margin:-4px 0 18px 46px;font:italic 400 21px/1.25 var(--serif);color:rgba(255,255,255,.85);max-width:30ch}
+.ax-tag{display:none;margin:-4px 0 18px 46px;font:italic 400 21px/1.25 var(--serif);color:rgba(255,255,255,.85);max-width:none}
 .ax-list li.on .ax-tag{display:block;animation:titlein .5s var(--ease) both}
 .ax-new .ax-name{font-size:clamp(30px,8vw,44px);-webkit-text-stroke:0;color:rgba(255,255,255,.45)}
 .ax-new .ax-n{padding-top:4px;font-size:16px}
@@ -357,7 +357,7 @@ html:has(#v-alter.aego.on) .inkflare{display:none}
 .eg-title{padding:0}
 .eg-n{display:block;font:500 11px var(--cap);letter-spacing:.16em;color:rgba(255,255,255,.7);margin-bottom:10px}
 .eg-title h1{margin:0;font:800 clamp(72px,24vw,168px)/.8 var(--disp);font-stretch:62%;text-transform:uppercase;letter-spacing:-.005em;color:#fff;word-break:break-word}
-.eg-title p{margin:14px 0 0;max-width:30ch;font:italic 400 22px/1.25 var(--serif);color:rgba(255,255,255,.88)}
+.eg-title p{margin:14px 0 0;max-width:none;font:italic 400 22px/1.25 var(--serif);color:rgba(255,255,255,.88)}
 @media (prefers-reduced-motion:no-preference){.view.on .eg-title{animation:titlein .8s .1s cubic-bezier(.2,.8,.2,1) both}}
 @keyframes egin{from{transform:scale(1.08)}to{transform:none}}
 .eg-notes{position:relative;padding:22px 0 26px;border-top:1px solid var(--hair);border-bottom:1px solid var(--hair);margin-bottom:22px}
@@ -365,10 +365,12 @@ html:has(#v-alter.aego.on) .inkflare{display:none}
   font:italic 400 23px/1.35 var(--serif);letter-spacing:0}
 .eg-notes textarea::placeholder{color:rgba(255,255,255,.35)}
 .eg-saved{position:absolute;right:0;bottom:8px;font:500 9.5px var(--cap);letter-spacing:.16em;text-transform:uppercase;color:var(--dim)}
-.eg-grid{--cols:2;gap:6px!important}
-@media (min-width:700px){.eg-grid{--cols:3}}
-@media (min-width:1100px){.eg-grid{--cols:4}}
-.eg-grid .apin{position:relative;margin:0;border:0!important;border-radius:4px!important;overflow:hidden;background:#0b0b0b;box-shadow:none!important;transform:none!important}
+.eg-grid{display:block!important;columns:2;column-gap:6px}
+@media (min-width:700px){.eg-grid{columns:3}}
+@media (min-width:1100px){.eg-grid{columns:4}}
+.eg-grid .apin{display:block;position:relative;width:100%;aspect-ratio:var(--asp,3/4);margin:0 0 6px!important;break-inside:avoid;grid-column:auto!important;grid-row:auto!important;border:0!important;border-radius:4px!important;overflow:hidden;background:#0b0b0b;box-shadow:none!important;transform:none!important}
+/* a sheet over each clip: the browser never sees the video hovered, so it shows no picture-in-picture or enhance buttons */
+.eg-grid .apin::after{content:"";position:absolute;inset:0;z-index:1}
 .eg-grid .apin img,.eg-grid .apin video{width:100%;height:100%;object-fit:cover;filter:grayscale(1) contrast(1.06);transition:filter .5s var(--ease)}
 .eg-grid .apin:active img,.eg-grid .apin:active video,.eg-grid .apin.snd img,.eg-grid .apin.snd video{filter:none}
 .eg-grid .apix{position:absolute;left:8px;bottom:7px;z-index:2;font:500 9.5px var(--cap);letter-spacing:.14em;color:rgba(255,255,255,.8);text-shadow:0 1px 6px rgba(0,0,0,.8)}
