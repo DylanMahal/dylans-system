@@ -20,15 +20,14 @@ function stgEdit(g){const all=((typeof M!=='undefined'&&M&&M.stack)||[]).slice()
   openSheet('Edit '+lab+' group',`<div class="dim" style="font-size:12.5px;margin-bottom:10px">Tick what belongs in this group.</div><div class="stg-l">${all.map((s,i)=>`<label class="stg-i"><input type="checkbox" data-gi="${i}"${stgHas(g,s)?' checked':''}><span>${esc(s.name)}</span></label>`).join('')}</div><div class="bigbtns" style="margin-top:12px"><span style="flex:1"></span><button class="btn p" type="button" id="stgOk">Save</button></div>`);
   $('stgOk').onclick=()=>{const G={in:[],out:[]};document.querySelectorAll('#sheetBody [data-gi]').forEach(c=>{const s=all[+c.dataset.gi];const auto=g==='fx'?fxAuto(s):slAuto(s);if(c.checked&&!auto)G.in.push(s.name);if(!c.checked&&auto)G.out.push(s.name)});STG[g]=G;save('stack/groups',STG);closeSheet();renderStack()}}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-stg]');if(b)stgEdit(b.dataset.stg)});
-const stFilter=k=>s=>k==='all'||(k==='fx'?fxMatch(s):k==='sl'?slMatch(s):k==='inb'?inMax(s):k==='edited'?s.edited:s.status===k);
+const stFilter=k=>s=>k==='all'||(k==='fx'?fxMatch(s):k==='sl'?slMatch(s):k==='inb'?inLive(s):k==='edited'?s.edited:s.status===k);
 function renderStack(){
   const st=M.stack;const c=s=>st.filter(x=>x.status===s).length;
   $('stackSub').textContent=`${st.length} ${LW('items','items')}`;
   $('stackKv').innerHTML=[['max budget',gbp(M.stackBudget,2),''],['live budget',gbp(M.liveBudget,2),''],['in plan',String(c('active')),''],['paused',String(c('paused')),'']]
     .map(([k,v,s],i)=>`<div class="panel"><div class="ph"><span class="tag">${k}</span></div><div class="pb"><span class="v num ${i===1?'pink':''}" data-scr="${esc(v)}">${v}</span></div></div>`).join('');
-  const pb=st.filter(s=>s.inb&&s.status==='paused'&&s.monthly>0);
   $('stackWarn').innerHTML='';
-  const sts=[['all','all'],['active','in plan'],['paused','paused'],['notinplan','not in plan'],['inb','max budget'],['fx',LW('fx','Focus')],['sl',LW('sl','sleep')]];
+  const sts=[['all','all'],['active','in plan'],['paused','paused'],['notinplan','not in plan'],['inb','live budget'],['fx',LW('fx','Focus')],['sl',LW('sl','sleep')]];
   $('stChips').innerHTML=sts.map(([k,l])=>`<button class="chip" type="button" data-s="${k}" aria-pressed="${stF===k}">${l}<span class="c">${st.filter(stFilter(k)).length}</span></button>`).join('')+(stF==='fx'||stF==='sl'?`<button class="chip" type="button" data-stg="${stF}">✎ Edit group</button>`:'');
   $('catChips').innerHTML=STACK_CATS.map(cc=>`<button class="chip" type="button" data-c="${esc(cc)}" aria-pressed="${catF===cc}"><i style="background:${STC[cc]}"></i>${esc(cc.split(' / ')[0].toLowerCase())}<span class="c">${st.filter(s=>s.cat===cc).length}</span></button>`).join('');
   renderStackTbl();

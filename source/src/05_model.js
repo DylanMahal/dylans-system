@@ -12,8 +12,8 @@ function daysFrom(str){if(!str)return null;const s=String(str);const set=new Set
   s.replace(/\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun)[a-z]*\s*[–-]\s*(Mon|Tue|Wed|Thu|Fri|Sat|Sun)/g,(_,a,b)=>{let i=DOW.indexOf(a);const j=DOW.indexOf(b);for(let k=0;k<7;k++){set.add(DOW[i]);if(i===j)break;i=(i+1)%7}return _});
   (s.match(/\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun)/g)||[]).forEach(x=>set.add(x));
   if(/\bSaturday\b/.test(s))set.add('Sat');if(/\bSunday\b/.test(s))set.add('Sun');return set.size?set:null}
-/* max budget: everything in plan, plus anything flagged for the budget */
-const inMax=s=>s.status==='active'||!!s.inb;
+/* max budget: every item. live budget: in plan and flagged to count */
+const inLive=s=>s.status==='active'&&!!s.inb;
 function rebuild(){
   // stack
   const st=D.stack.map(s=>{const o=applyP({...s},'st:'+s.row);if(!o)return null;if(o.edited)o.monthly=stackMonthly(o);return o}).filter(Boolean).concat(newOf('st:').map(o=>({...o,monthly:stackMonthly(o)})));
@@ -45,8 +45,8 @@ function rebuild(){
   const v2=new Map();plans.weekday.forEach(b=>b.items.forEach(i=>{const k=norm(i.item);if(!v2.has(k))v2.set(k,{status:'active',times:[]});v2.get(k).times.push(i.time)}));
   Object.entries(extra.weekday).forEach(([sec,rows])=>{const s=/^AS NEEDED/.test(sec)?'active':/^(PAUSED|NOT STARTED)/.test(sec)?'paused':null;if(!s)return;rows.forEach(r=>{const n=norm(r.item);if(!v2.has(n))v2.set(n,{status:s,times:[]});else if(s==='paused')v2.get(n).status='paused'})});
   M.stack.forEach(s=>{const v=v2.get(norm(s.name));s.status=v?v.status:'notinplan';if(typeof STOVR!=='undefined'&&STOVR.map[norm(s.name)])s.status=STOVR.map[norm(s.name)];if(s.status==='asneeded')s.status='active';s.times=v?[...new Set(v.times.filter(Boolean))]:[];s.cau=cautionsFor(s.name)});
-  M.stackBudget=M.stack.filter(inMax).reduce((a,s)=>a+(s.monthly||0),0);
-  M.liveBudget=M.stack.filter(s=>s.status==='active').reduce((a,s)=>a+(s.monthly||0),0);
+  M.stackBudget=M.stack.reduce((a,s)=>a+(s.monthly||0),0);
+  M.liveBudget=M.stack.filter(inLive).reduce((a,s)=>a+(s.monthly||0),0);
   /* money counts the live stack budget: paused items drop out */
   const cats={};EXP_CATS.forEach(c=>cats[c]=ex.filter(e=>e.cat===c&&e.inb!==false).reduce((a,e)=>a+(e.m||0),0));cats['Stack']=M.liveBudget;
   M.cats=cats;M.out=Object.values(cats).reduce((a,b)=>a+b,0);M.save=cats['Investment & Savings'];M.spend=M.out-M.save;M.left=inc.take-M.out;M.rate=inc.hours?inc.take/inc.hours:0;
