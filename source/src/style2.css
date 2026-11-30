@@ -1681,7 +1681,7 @@ input[type=date].inp,input[type=time].inp{color-scheme:dark}
 /* adherence chart fills its card */
 .days{height:210px;gap:10px;align-items:stretch;margin-top:4px}
 .days .d{justify-content:stretch;gap:8px}
-.days .bw{flex:1;position:relative;display:flex;align-items:flex-end;border-radius:10px;background:linear-gradient(to top,transparent calc(80% - 1px),rgba(48,209,88,.45) calc(80% - 1px),rgba(48,209,88,.45) 80%,transparent 80%),rgba(255,255,255,.03)}
+.days .bw{flex:1;position:relative;display:flex;align-items:flex-end;border-radius:10px;background:linear-gradient(to top,transparent calc(80% - 1px),rgba(255,255,255,.32) calc(80% - 1px),rgba(255,255,255,.32) 80%,transparent 80%),rgba(255,255,255,.03)}
 .days .b{width:100%;border-radius:10px;background:linear-gradient(180deg,var(--pink),#a3154a);position:relative;min-height:3px}
 .days .b.ok{background:linear-gradient(180deg,#30d158,#1a8f3c)}.days .b.low{background:linear-gradient(180deg,#6e6e73,#3a3a3c)}
 .days .b .p{position:absolute;top:6px;left:0;right:0;text-align:center;font-size:11px;font-weight:700;color:#fff}

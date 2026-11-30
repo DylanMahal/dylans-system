@@ -1,7 +1,7 @@
 /* ================= DAILY RULES BOX (Today, above the plan) =================
    today/dopa = {title, rules:[{id, t, hab}]} dopa/log = {d:{'YYYY-MM-DD':[ruleId]}}
    A rule marked as a streak is also a habit (id 'dp-<ruleId>'), so it shows on Streaks and in the Streak widget.
-   The rule words are yours: edit them in the box. The defaults are generic and can come from sys/lex (dopa). */
+   Read-only on Today (no Edit button); the rules doc can still be changed in kv. The defaults are generic and can come from sys/lex (dopa). */
 let DOPA=null,DPLOG={d:{}},dopaLoaded=false;
 const DOPA_DEF=()=>({title:LW('dopat','Daily rules'),rules:LX('dopa',[]).map((t,i)=>({id:'r'+i,t,hab:LX('dopah',[]).includes(i)}))});
 async function dopaLoad(){if(dopaLoaded)return;const [a,b]=await Promise.all([load('today/dopa'),load('dopa/log')].map(p=>p.catch(()=>null)));DOPA=a&&a.rules?a:DOPA_DEF();DPLOG={d:{},...(b||{})};dopaLoaded=true}
@@ -17,7 +17,7 @@ async function renderDopa(){const el=$('todayDopa');if(!el)return;if(!dopaLoaded
   const R=DOPA.rules||[];const n=R.filter(r=>dpOn(r)).length;
   const pc=R.length?Math.round(n/R.length*100):0;
   const stk=r=>{try{const h=typeof HAB!=='undefined'&&HAB.list.find(x=>x.id===dpHid(r));return h&&typeof hStreak==='function'?hStreak(h).n:0}catch(e){return 0}};
-  el.innerHTML=`<div class="dp${R.length&&n===R.length?' all':''}"><div class="dp-h"><b>${esc(DOPA.title||'Daily rules')}</b><span class="dp-ct num">${n}/${R.length}</span><button type="button" class="dp-ed" id="dpEd">Edit</button></div>
+  el.innerHTML=`<div class="dp${R.length&&n===R.length?' all':''}"><div class="dp-h"><b>${esc(DOPA.title||'Daily rules')}</b><span class="dp-ct num">${n}/${R.length}</span></div>
     ${R.length?`<div class="dp-bar"><i style="width:${pc}%"></i></div>`:''}
     <div class="dp-l">${R.map(r=>{const s=r.hab?stk(r):0;return `<button type="button" class="dp-r${dpOn(r)?' on':''}" data-dpr="${esc(r.id)}"><i></i><span>${esc(r.t)}</span>${s?`<small class="num">🔥 ${s}</small>`:''}</button>`}).join('')||'<div class="dim" style="font-size:12.5px">No rules yet</div>'}</div></div>`}
 document.addEventListener('click',async e=>{

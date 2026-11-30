@@ -236,8 +236,8 @@ h1,h2{margin:0;font-weight:800;letter-spacing:-.04em;line-height:.9}
 .days .b.low{background:var(--dim2)}
 .days .l{font-size:10px;line-height:15px;text-align:center;color:var(--dim)}
 .days .p{font-size:10px;text-align:center}
-.days .line80{position:absolute;left:0;right:0;border-top:1px dashed var(--ok);pointer-events:none}
-.days .line80::after{content:"80%";position:absolute;right:0;top:-14px;font-size:10px;color:var(--ok)}
+.days .line80{position:absolute;left:0;right:0;border-top:1px dashed rgba(255,255,255,.32);pointer-events:none}
+.days .line80::after{content:"80%";position:absolute;right:0;top:-14px;font-size:10px;color:rgba(255,255,255,.55)}
 .slots{display:grid;grid-template-columns:repeat(8,1fr);gap:6px;margin:12px 0}
 .slots i{aspect-ratio:1;border:1px solid var(--line2);display:block}
 .slots i.f{background:var(--pink);border-color:var(--pink);box-shadow:0 0 10px rgba(255,42,109,.5)}
