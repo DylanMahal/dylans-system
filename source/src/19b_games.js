@@ -120,7 +120,13 @@ MSRC.ps5=async(k,q)=>{const n=norm(q);
   const art=await gCovers(hits.map(g=>g.w));return hits.map(g=>gItem(g,art[g.w]))};
 /* anything not in the list: search Wikipedia, keep only video-game articles */
 MSRC.wikigame=async(k,q)=>{const j=await mfetch(WIKI+'action=query&generator=search&gsrlimit=12&gsrsearch='+encodeURIComponent(q+' video game')+'&prop=pageimages|extracts&piprop=thumbnail&pithumbsize=500&pilicense=any&exintro=1&explaintext=1&exsentences=2&exlimit=12');
-  return ((j.query&&j.query.pages)||[]).filter(p=>/video game/i.test(p.extract||'')&&!/^List of/.test(p.title)).sort((a,b)=>a.index-b.index)
+  /* a game article's first sentence says what it is: "X is a 2013 action-adventure game" (GTA V never says "video game").
+     films, characters and series that merely mention a game are left out. a number in the query ("gta 5") puts the
+     matching numbered title (Grand Theft Auto V) first */
+  const ISGAME=/^[^.]*?\b(is|was|are)\s+(a|an|the)\b(?:(?!\b(film|television|series|novel|character|protagonist|album|song|book|manga|anime)\b)[^.]){0,90}\bgame\b/i;
+  const num=+((q.match(/\b(\d{1,2})\b/)||[])[1]||0),ROM=['','I','II','III','IV','V','VI','VII','VIII','IX','X','XI','XII','XIII','XIV','XV','XVI','XVII','XVIII','XIX','XX'];
+  const re=num?new RegExp('\\b('+(ROM[num]||num)+'|'+num+')\\b'):null,hit=p=>re&&re.test(p.title.replace(/\s*\(.*\)$/,''))?0:1;
+  return ((j.query&&j.query.pages)||[]).filter(p=>ISGAME.test(p.extract||'')&&!/^(List of|Development of)/.test(p.title)).sort((a,b)=>hit(a)-hit(b)||a.index-b.index)
     .map(p=>({...gItem({t:p.title.replace(/ \((\d{4} )?video game\)$/,''),w:p.title,y:+((p.extract||'').match(/\b(19[89]\d|20[0-3]\d)\b/)||[])[1]||null,d:''},p.thumbnail&&p.thumbnail.source),kind:'game',syn:p.extract}))};
 /* full synopsis + full-size art once a game is picked */
 async function menrichGame(k,it){if(it.src!=='wiki')return;try{const m=await mfetch('https://en.wikipedia.org/api/rest_v1/page/summary/'+encodeURIComponent(it.id.replace(/ /g,'_')));

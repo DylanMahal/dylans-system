@@ -107,7 +107,7 @@ function apRender(el){const L=csList();
   const last=LS.get('apLast');API=Math.max(0,L.findIndex(e=>e.id===last));
   const row=(e,i)=>e.id==='__new'
     ?`<li><button type="button" class="ax-row ax-new" data-i="${i}"><span class="ax-n">+</span><span class="ax-name">New</span></button></li>`
-    :`<li><button type="button" class="ax-row" data-i="${i}"><span class="ax-n">${String(i+1).padStart(2,'0')}</span><span class="ax-name">${esc(e.name||'untitled')}</span><span class="ax-go">Enter</span></button>${e.tag?`<p class="ax-tag">${esc(e.tag)}</p>`:''}</li>`;
+    :`<li><button type="button" class="ax-row" data-i="${i}"><span class="ax-n">${String(i+1).padStart(2,'0')}</span><span class="ax-name" style="--n:${Math.max(4,String(e.name||'untitled').length)}">${esc(e.name||'untitled')}</span><span class="ax-go">Enter</span></button>${e.tag?`<p class="ax-tag">${esc(e.tag)}</p>`:''}</li>`;
   el.innerHTML=`<div class="ax" id="apRoot"><div class="ax-bg" id="axBg"></div>
     <div class="banner"><div class="bover"><span class="eyebrow">${new Date().toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'})}</span><h2>Alter egos</h2></div></div>
     <ol class="ax-list" id="axList">${L.map(row).join('')}</ol></div>`;
@@ -270,32 +270,20 @@ function aRenderEgo(){const el=$('v-alter');if(!el||!AE)return;if(CLEAN)return a
      <div class="aboardwrap" id="aBoard">${aBoardHTML(sk,items)}</div>`;
   aMason();requestAnimationFrame(()=>aMason());aHydrate();aBindEgo()}
 /* ---------- an ego's page in the second app ----------
-   a full-bleed hero (portrait, clip, or the first thing pinned) in black and white with the name set huge,
-   the notes as a page of serif writing, and the board as a quiet masonry. no themes. styles: .eg-* in style3.css */
+   the name set huge, its one line in the serif, then everything pinned to it as a quiet masonry. no themes, no notes.
+   styles: .eg-* in style3.css */
 function aRenderEgoB(el){const items=AE.items||[];const L=ALTER.egos;const ix=Math.max(0,L.findIndex(e=>e.id===AE.id));
   el.className=aBase(el)+' aego ink';el.removeAttribute('style');aLeave();
   el.innerHTML=`<div class="eg">
-    <header class="eg-hero"><div class="eg-media" id="egMedia"></div>
+    <header class="eg-hero">
       <nav class="eg-top"><button type="button" class="eg-back" id="aeBack" aria-label="back to alter egos"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
         <span class="eg-acts"><button type="button" id="aeAdd" aria-label="add pics or videos">Add</button><button type="button" id="aeEdit">Edit</button></span></nav>
-      <div class="eg-title"><span class="eg-n">${String(ix+1).padStart(2,'0')}</span><h1>${esc(AE.name||'untitled')}</h1>${AE.tag?`<p>${esc(AE.tag)}</p>`:''}</div>
+      <div class="eg-title"><span class="eg-n">${String(ix+1).padStart(2,'0')}</span><h1 style="--n:${Math.max(4,String(AE.name||'untitled').length)}">${esc(AE.name||'untitled')}</h1>${AE.tag?`<p>${esc(AE.tag)}</p>`:''}</div>
     </header>
-    <section class="eg-notes"><textarea id="aeNotes" rows="3" placeholder="Write it as if it is already true.">${esc(AE.notes||'')}</textarea><span class="eg-saved" id="aeSaved"></span></section>
     <section class="eg-board"><div class="aboardwrap" id="aBoard">${items.length?`<div class="aboard aemason eg-grid">${items.map((it,i)=>aTile(it,i)).join('')}</div>`:'<div class="eg-empty">Nothing pinned yet.</div>'}</div></section>
   </div>`;
   aMason();requestAnimationFrame(()=>aMason());aHydrate();aBindEgo();
-  const ta=$('aeNotes');const fit=()=>{ta.style.height='auto';ta.style.height=ta.scrollHeight+'px'};ta.addEventListener('input',fit);requestAnimationFrame(fit);if(document.fonts&&document.fonts.ready)document.fonts.ready.then(fit);
-  aEgoHero()}
-/* the hero: the ego's own portrait or clip, else the first thing on its board */
-async function aEgoHero(){const box=$('egMedia');if(!box||!AE)return;const id=AE.id;
-  let img='',vid='';
-  if(AE.cover||AE.v){const ps=[AE.cover,AE.v].filter(Boolean);const us=await aSign(ps);img=AE.cover?us[0]:'';vid=AE.v?us[AE.cover?1:0]:''}
-  else{const it=(AE.items||[])[0];if(it){const ps=[aPath(id,it.f)].concat(it.p?[aPath(id,it.p)]:[]);const us=await aSign(ps);
-    if(it.k==='v'){vid=us[0];img=us[1]||''}else img=us[0]}}
-  if(!AE||AE.id!==id||!$('egMedia'))return;
-  if(img){const im=document.createElement('img');im.alt='';im.src=img;box.appendChild(im)}
-  if(vid){const v=document.createElement('video');v.muted=true;v.loop=true;v.playsInline=true;v.setAttribute('playsinline','');if(img)v.poster=img;v.src=vid;box.appendChild(v);const p=v.play();if(p&&p.catch)p.catch(()=>{})}
-  if(!img&&!vid)box.classList.add('blank')}
+  document.onkeydown=e=>{if(e.key==='Escape'&&AEGO&&!document.querySelector('#sheet.on'))aBack()}}
 async function aHydrate(root){const el=root||$('v-alter');if(!el)return;
   const nodes=[...el.querySelectorAll('[data-src]')];if(!nodes.length)return;
   const urls=await aSign(nodes.map(n=>n.dataset.src));
@@ -324,7 +312,7 @@ function aBindEgo(){
   $('aeBack').onclick=aBack;
   $('aeAdd').onclick=()=>{const ego=AE.id;aAddMedia(ego,$('aeAdd'),its=>{if(!AE||AE.id!==ego)return;AE.items=(AE.items||[]).concat(its);aSaveEgo();aRenderEgo()})};$('aeEdit').onclick=()=>aEdit(ALTER.egos.find(e=>e.id===AEGO));
   const ta=$('aeNotes');let tmr=null;
-  ta.oninput=()=>{AE.notes=ta.value;$('aeSaved').textContent='…';clearTimeout(tmr);tmr=setTimeout(()=>{aSaveEgo();$('aeSaved').textContent='saved';setTimeout(()=>{if($('aeSaved'))$('aeSaved').textContent=''},1500)},800)};
+  if(ta)ta.oninput=()=>{AE.notes=ta.value;$('aeSaved').textContent='…';clearTimeout(tmr);tmr=setTimeout(()=>{aSaveEgo();$('aeSaved').textContent='saved';setTimeout(()=>{if($('aeSaved'))$('aeSaved').textContent=''},1500)},800)};
   $('aBoard').onclick=e=>{const p=e.target.closest('.apin');if(!p)return;const v=p.querySelector('video');if(v)aSound(v)}}
 
 /* ---------- add pics / videos to a board ----------

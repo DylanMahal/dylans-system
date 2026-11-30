@@ -345,13 +345,8 @@ input[type=checkbox]:not(.sl-sw):not(.me-sw){border-radius:50%;border-color:var(
 html:has(#v-alter.aego.on) header.bar{display:none}
 html:has(#v-alter.aego.on) .inkflare{display:none}
 .eg{position:relative}
-.eg-hero{position:relative;width:100vw;margin:calc(-22px - env(safe-area-inset-top)) 0 0 calc(50% - 50vw);min-height:min(78vh,720px);display:flex;flex-direction:column;justify-content:space-between;overflow:hidden;isolation:isolate}
-@media (min-width:901px){.eg-hero{margin-top:-30px}}
-.eg-media{position:absolute;inset:0;z-index:-1;background:#000}
-.eg-media img,.eg-media video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:grayscale(1) contrast(1.12) brightness(.78)}
-.eg-media::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.55),rgba(0,0,0,0) 22%,rgba(0,0,0,0) 45%,rgba(0,0,0,.7) 78%,#000)}
-.eg-media.blank{background:radial-gradient(80% 60% at 70% 20%,rgba(255,255,255,.08),#000 70%)}
-.eg-top{display:flex;align-items:center;justify-content:space-between;padding:calc(14px + env(safe-area-inset-top)) 16px 0}
+.eg-hero{position:relative;display:flex;flex-direction:column;gap:30px;padding:0 0 26px;border-bottom:1px solid var(--hair);margin-bottom:18px}
+.eg-top{display:flex;align-items:center;justify-content:space-between;padding:0}
 @media (min-width:901px) and (pointer:coarse){.eg-top{padding-top:max(calc(env(safe-area-inset-top) + 14px),70px)}}
 .eg-back{-webkit-appearance:none;appearance:none;width:42px;height:42px;border-radius:50%;display:grid;place-items:center;color:#fff;cursor:pointer;
   background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.22);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
@@ -359,11 +354,11 @@ html:has(#v-alter.aego.on) .inkflare{display:none}
 .eg-acts button{-webkit-appearance:none;appearance:none;height:38px;padding:0 16px;border-radius:999px;cursor:pointer;color:#fff;font:500 10.5px var(--cap);letter-spacing:.16em;text-transform:uppercase;
   background:rgba(0,0,0,.35);border:1px solid rgba(255,255,255,.22);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
 .eg-acts #aeAdd{background:#fff;color:#000;border-color:#fff}
-.eg-title{padding:0 16px 26px}
+.eg-title{padding:0}
 .eg-n{display:block;font:500 11px var(--cap);letter-spacing:.16em;color:rgba(255,255,255,.7);margin-bottom:10px}
 .eg-title h1{margin:0;font:800 clamp(72px,24vw,168px)/.8 var(--disp);font-stretch:62%;text-transform:uppercase;letter-spacing:-.005em;color:#fff;word-break:break-word}
 .eg-title p{margin:14px 0 0;max-width:30ch;font:italic 400 22px/1.25 var(--serif);color:rgba(255,255,255,.88)}
-@media (prefers-reduced-motion:no-preference){.view.on .eg-title{animation:titlein .8s .1s cubic-bezier(.2,.8,.2,1) both}.view.on .eg-media{animation:egin 1.2s cubic-bezier(.2,.8,.2,1) both}}
+@media (prefers-reduced-motion:no-preference){.view.on .eg-title{animation:titlein .8s .1s cubic-bezier(.2,.8,.2,1) both}}
 @keyframes egin{from{transform:scale(1.08)}to{transform:none}}
 .eg-notes{position:relative;padding:22px 0 26px;border-top:1px solid var(--hair);border-bottom:1px solid var(--hair);margin-bottom:22px}
 .eg-notes textarea{display:block;width:100%;min-height:96px;resize:none;overflow:hidden;background:transparent;border:0;outline:0;padding:0;color:#f2f2f2;
@@ -408,3 +403,7 @@ html:has(#v-alter.aego.on){overflow-x:clip}
 .rlwin::before,.rlwin::after{display:none!important}
 .bigstart{padding-right:84px!important}
 .bigstart b{font-size:30px!important}
+/* long names shrink to fit the width (the display face is about .47em per letter) */
+.ax-name{font-size:min(clamp(52px,15vw,96px),calc((100vw - 150px) / (var(--n,8) * .47)))}
+.eg-title h1{font-size:min(clamp(72px,24vw,168px),calc((100vw - 40px) / (var(--n,8) * .47)));word-break:normal;white-space:nowrap}
+@media (min-width:900px){.ax-name{font-size:min(96px,calc((min(100vw,900px) - 190px) / (var(--n,8) * .47)))}.eg-title h1{font-size:min(168px,calc((100vw - 120px) / (var(--n,8) * .47)))}}
