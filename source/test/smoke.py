@@ -19,7 +19,7 @@ SESS = {'access_token': 'x.eyJzdWIiOiJlYTdmM2MyNC00YWYzLTRiMGMtYTk2Yi0xMGVhN2M4N
         'user': {'id': UID, 'aud': 'authenticated', 'role': 'authenticated', 'email': 'test@example.com'}}
 # sub-routes on top of every tab in the bottom bar
 SUBS = ['journal/mood', 'journal/notes', 'journal/tasks', 'stack/protocols', 'stack/meds',
-        'goals/trends', 'goals/review', 'career/applied', 'career/skills', 'career/projects']
+        'goals/trends', 'goals/review']
 KV = {}
 
 def seed():

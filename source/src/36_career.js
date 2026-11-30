@@ -102,4 +102,4 @@ function prjEdit(i){const ex=i!=null&&CPRJ.projects[i];const p=ex?JSON.parse(JSO
   $('sheetBody').onclick=e=>{if(e.target.closest('#pX')){CPRJ.projects.splice(i,1);save('career/projects',CPRJ);closeSheet();renderCareer();return}if(!e.target.closest('#pS'))return;const n=$('pN').value.trim();if(!n)return;
     const old=p.checks||[];Object.assign(p,{name:n,desc:$('pD').value.trim(),tags:$('pT').value.split(',').map(x=>x.trim()).filter(Boolean),checks:$('pC').value.split('\n').map(x=>x.trim()).filter(Boolean).map(t=>old.find(c=>c.t===t)||{t,done:false})});
     if(ex)CPRJ.projects[i]=p;else CPRJ.projects.push(p);save('career/projects',CPRJ);closeSheet();renderCareer()}}
-nxCmd('add job application','career',()=>{go('career');setCarV('pipeline').then(()=>carEdit(null))});
+/* hidden for now */ false&&nxCmd('add job application','career',()=>{go('career');setCarV('pipeline').then(()=>carEdit(null))});
