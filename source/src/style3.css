@@ -188,3 +188,5 @@ input[type=checkbox]:not(.sl-sw):not(.me-sw){border-radius:50%}
 /* iPad / wide screens: the top bar scrolls with the page instead of sticking under the status bar,
    where iPadOS 26 dims anything that sits beneath its top edge */
 @media (min-width:901px){.bar{position:relative;background:transparent;-webkit-backdrop-filter:none;backdrop-filter:none}}
+/* iPad (touch, wide): start the bar below the ~62pt top band that iPadOS shades in home-screen apps */
+@media (min-width:901px) and (pointer:coarse){.bar{padding-top:max(calc(env(safe-area-inset-top) + 10px),70px)}}
