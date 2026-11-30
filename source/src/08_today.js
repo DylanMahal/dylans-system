@@ -52,7 +52,7 @@ function itemSheet(k){const i=ITD.get(k);if(!i)return;const on=!!DAY.ticks[k];
   $('sheetBody').onclick=e=>{if(e.target.closest('.itd-done')){const el=document.querySelector(`#v-today .it[data-k="${CSS.escape(k)}"]`);if(el)toggle(el);closeSheet();return}
     if(e.target.closest('.itd-ed')){closeSheet();if(i.kind==='p'){const it=M.plans[planKind].flatMap(b=>b.items).find(x=>x.key===i.key);if(it)editPlanItem(planKind,it)}else{const r=(M.extra[planKind][i.sec]||[]).find(x=>x.key===i.key);if(r)editExtra(planKind,r)}}};
 }
-function renderToday(){if(typeof renderTodayTasks==='function')renderTodayTasks();if(typeof renderTodayWkRev==='function')renderTodayWkRev().catch(e=>console.warn(e));if(typeof renderDopa==='function')renderDopa().catch(e=>nxErr(e,'rules box'));if(typeof renderTodayCal==='function')renderTodayCal();
+function renderToday(){if(typeof renderTodayTasks==='function')renderTodayTasks();if(typeof renderTodayWkRev==='function')renderTodayWkRev().catch(e=>console.warn(e));if(typeof renderDopa==='function')renderDopa().catch(e=>nxErr(e,'rules box'));
   const blocks=M.plans[planKind];
   
   $('pWd').setAttribute('aria-pressed',planKind==='weekday');$('pWe').setAttribute('aria-pressed',planKind==='weekend');

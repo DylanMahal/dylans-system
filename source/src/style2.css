@@ -2950,3 +2950,40 @@ html.inkfull-on .inkfull{z-index:2147483000;background:#0a0a0a!important;backdro
 /* stack rows left out of the live budget: cost greyed and struck through */
 .tr.nolive .co{opacity:.45;text-decoration:line-through;text-decoration-thickness:1px}
 .bh .ti{text-transform:none}
+
+/* ===== today: one card system (solid surfaces, hairline borders, one header style) ===== */
+#v-today{--tcard:#141416;--thair:rgba(255,255,255,.07)}
+#v-today .panel,#v-today .dash-t,#v-today .wr-card,#v-today .dp,#v-today .ttblk,#v-today .nx-card,#v-today .blk{background:var(--tcard)!important;border:1px solid var(--thair)!important;border-radius:20px;box-shadow:inset 0 1px 0 rgba(255,255,255,.035),0 10px 30px -12px rgba(0,0,0,.6)}
+#v-today .blk.cur{border-color:rgba(255,42,109,.5)!important}
+#v-today .nn .panel{border-radius:20px}
+/* dashboard tiles: status as a small dot, not a coloured bar */
+#v-today .dash-g{gap:10px}
+#v-today .dash-t{padding:14px 15px 13px;gap:4px}
+#v-today .dash-t::before{display:none}
+#v-today .dash-t::after{content:"";position:absolute;top:15px;right:15px;width:7px;height:7px;border-radius:50%;background:#3a3a3c}
+#v-today .dash-t.g::after{background:#30d158;box-shadow:0 0 10px rgba(48,209,88,.55)}
+#v-today .dash-t.a::after{background:#ffd60a;box-shadow:0 0 10px rgba(255,214,10,.45)}
+#v-today .dash-t.r::after{background:#ff453a;box-shadow:0 0 10px rgba(255,69,58,.5)}
+#v-today .dash-l{font:500 12.5px var(--sf);letter-spacing:0;text-transform:none;color:#8e8e93}
+#v-today .dash-l::first-letter{text-transform:uppercase}
+#v-today .dash-t b{font-size:24px;color:#fff}
+#v-today .dash-t.r b{color:#ff6961}
+#v-today .dash-t small{font-size:12px;color:#6e6e73}
+#v-today .dash-h{margin:4px 4px 10px}
+#v-today .dash-h b,#v-today .dp-h b,#v-today .ttblk .bh .tm,#v-today .wr-today summary .wr-eye{font:700 17px var(--sf)!important;letter-spacing:-.01em!important;text-transform:none!important;color:#fff!important}
+#v-today .dp-h b::first-letter,#v-today .ttblk .bh .tm::first-letter{text-transform:uppercase}
+#v-today .dp{padding:18px 18px 18px}
+#v-today .dp-r{background:rgba(255,255,255,.04);border-color:transparent;border-radius:14px}
+#v-today .dp-r.on{background:rgba(48,209,88,.12);border-color:transparent}
+/* week review: plain card, quiet sub-labels, neutral buttons */
+#v-today .wr-card{padding:18px}
+#v-today .wr-refl .wr-eye,#v-today .wr-card .wr-eye:not(summary .wr-eye){font:500 13px var(--sf);color:#8e8e93}
+#v-today .wr-card .pink{color:#8e8e93!important;font-weight:600}
+#v-today .wr-card textarea{background:rgba(255,255,255,.04);border:1px solid transparent;border-radius:12px}
+#v-today .wr-card .ttgo,#v-today .ttblk .ttgo,#v-today .dp-ed{font:600 14px var(--sf);color:var(--pink)}
+#v-today .wr-card .ttgo{background:rgba(255,255,255,.07)!important;color:#fff!important;border-radius:999px;padding:8px 14px}
+/* now / next / progress */
+#v-today .nn .ph .tag{font:500 13px var(--sf);color:#8e8e93}
+#v-today .prog .pb{padding:18px 20px!important}
+/* calmer overlays on phones so surfaces read clean */
+@media (max-width:600px){.fx .scanfx{background:repeating-linear-gradient(to bottom,rgba(255,255,255,.02) 0 1px,transparent 1px 3px)}.fx #noise{opacity:.03}}
