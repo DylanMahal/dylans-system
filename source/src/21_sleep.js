@@ -46,7 +46,7 @@ function sWakes(n){const g=sNorm(n.segs);const sl=g.filter(x=>x[2]!=='awake');if
   const t0=sl[0][0],t1=sl[sl.length-1][1];let c=0,end=-1;g.forEach(([a,b,st])=>{if(st!=='awake'||a<t0||b>t1)return;if(a-end>6e4)c++;end=b});return c}
 document.addEventListener('change',e=>{const t=e.target;if(!t.matches('[data-wmood]'))return;const k=t.dataset.k;const n=k&&SNIGHTS[k];if(!n)return;n.mood=r10(t.value);n.ms=10;save('sleep/w-'+k,n)});
 function sQ(n){const b=sQB(n);return b?b.score:0}
-function renderSleep(){if(!sleepLoaded){loadSleep();return}
+function renderSleep(){if(!sleepLoaded){loadSleep();return}if(SV==='setup'&&!document.querySelector('#sleepSeg [data-sv=setup]')&&!window.__sSetupLink)SV='sleep';window.__sSetupLink=false;
   document.querySelectorAll('#sleepSeg [data-sv]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.sv===SV));
   const last=Object.keys(SNIGHTS).sort().pop();$('sleepSub').textContent=last?`${esc(nice(last))} ${fmtHM(SNIGHTS[last].asleep)} ${sQ(SNIGHTS[last])}%`:'apple watch sleep + wake-up missions';
   ({sleep:sMain,stats:sTrends,setup:sSetup}[SV]||sMain)()}
@@ -59,7 +59,7 @@ const sT=d=>{const x=new Date(d);return pad(x.getHours())+':'+pad(x.getMinutes()
 const sRing=(v,col,size,sw,inner)=>{const r=50-sw/2;return `<div class="sl-ring" style="width:${size}px;height:${size}px"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="${r}" class="tr" stroke-width="${sw}"/>${v>0?`<circle cx="50" cy="50" r="${r}" class="fl" stroke="${col}" stroke-width="${sw}" pathLength="100" stroke-dasharray="${Math.min(100,v).toFixed(1)} 100"/>`:''}</svg><div class="in">${inner}</div></div>`};
 const sStBar=n=>`<div class="sl-stbar">${['awake','rem','core','deep'].map(s=>`<i style="flex:${Math.max(0,n[s]||0)};background:${SLC[s]}"></i>`).join('')}</div>`;
 const sEmpty=(t,d,btn)=>`<div class="sl-card sl-empty"><svg viewBox="0 0 24 24" width="34" height="34"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg><b>${t}</b><p>${d}</p>${btn?`<button class="btn p" type="button" data-go="setup">${btn}</button>`:''}</div>`;
-const sGoSetup=el=>{el.onclick=e=>{if(e.target.closest('[data-go]')){SV='setup';renderSleep()}}};
+const sGoSetup=el=>{el.onclick=e=>{if(e.target.closest('[data-go]')){SV='setup';window.__sSetupLink=true;renderSleep()}}};
 
 /* hypnogram from watch stages */
 function sHyp(n,h=120){const segs=n.segs||[];if(!segs.length)return '<div class="sl-note">No stage data for this night</div>';const t0=+new Date(n.start),t1=+new Date(n.end),W=1000,L={awake:0,rem:1,core:2,deep:3};

@@ -56,8 +56,9 @@ async function menrich(k,it){if(k!=='movies'||it.src!=='imdb')return;try{const t
   saveMedia(k)}catch(e){}}
 
 /* ---- shell ---- */
-async function renderMedia(){const el=$('v-media-body');if(!el)return;await loadMedia();
-  $('mediaCards').querySelectorAll('button').forEach(b=>{b.setAttribute('aria-pressed',b.dataset.mk===MEDIAK);const n=mItems(b.dataset.mk);b.querySelector('span').textContent=`${n.filter(x=>x.st==='done').length} done ${n.filter(x=>x.st==='cur').length} ${MK[b.dataset.mk].ing}`});
+async function renderMedia(){const el=$('v-media-body');if(!el)return;await loadMedia();await loadMusic();
+  $('mediaCards').querySelectorAll('button').forEach(b=>{b.setAttribute('aria-pressed',b.dataset.mk===MEDIAK);if(b.dataset.mk==='music'){if(musicLoaded)b.querySelector('span').textContent=Object.keys(MUREV.items).length+' reviewed';return}const n=mItems(b.dataset.mk);b.querySelector('span').textContent=`${n.filter(x=>x.st==='done').length} done ${n.filter(x=>x.st==='cur').length} ${MK[b.dataset.mk].ing}`});
+  if(MEDIAK==='music'){renderMusic();return}
   const tabs=[['library','library'],['diary','diary'],['stats','stats']];if(MEDIAV==='lists')MEDIAV='library';
   el.innerHTML=`<div class="row mtop" style="justify-content:space-between;gap:16px 8px;flex-wrap:wrap;margin-bottom:16px"><div class="seg" id="mSeg">${tabs.map(([k,l])=>`<button type="button" data-mv="${k}" aria-pressed="${MEDIAV===k}">${l}</button>`).join('')}</div><button class="btn p" type="button" id="mAddBtn">+ Add ${MEDIAK==='movies'?'title':MEDIAK==='books'?'book':MEDIAK}</button></div><div id="mBody"></div>`;
   $('mSeg').onclick=e=>{const b=e.target.closest('[data-mv]');if(b){MEDIAV=b.dataset.mv;renderMedia()}};$('mAddBtn').onclick=()=>mAdd(MEDIAK);

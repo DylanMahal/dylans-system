@@ -33,7 +33,7 @@ const saveDay=d=>save(fK(d),fDay(d));
 const saveLib=()=>save('food/lib',FLIB);
 
 /* ---------- shell ---------- */
-function renderFood(){if(!foodLoaded){loadFood();return}
+function renderFood(){if(!foodLoaded){loadFood();return}if(FV==='fast')FV='log';
   document.querySelectorAll('#foodSeg [data-fv]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.fv===FV));
   $('foodSub').textContent=FPROF?`${fBudget()} kcal budget ${(FRATE.find(r=>r[0]===+FPROF.rate)||[0,'maintain'])[1]}`:'set up your goal';
   if(!FPROF&&FV!=='goals'){FV='goals'}
