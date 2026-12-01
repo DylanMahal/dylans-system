@@ -409,3 +409,15 @@ html:has(#v-alter.aego.on){overflow-x:clip}
 .ax-name{font-size:min(clamp(52px,15vw,96px),calc((100vw - 150px) / (var(--n,8) * .47)))}
 .eg-title h1{font-size:min(clamp(72px,24vw,168px),calc((100vw - 40px) / (var(--n,8) * .47)));word-break:normal;white-space:nowrap}
 @media (min-width:900px){.ax-name{font-size:min(96px,calc((min(100vw,900px) - 190px) / (var(--n,8) * .47)))}.eg-title h1{font-size:min(168px,calc((100vw - 120px) / (var(--n,8) * .47)))}}
+
+/* gym: bigger exercise icon, inset note boxes, done sets clearly lit */
+#g-workout .thumb{width:64px!important;height:64px!important;flex:none}
+#g-workout .exhead{gap:16px!important;align-items:center}
+.wnote,.exnote{display:block;width:100%;box-sizing:border-box;background:var(--bg3)!important;border:1px solid transparent!important;border-radius:12px!important;padding:12px 14px!important;margin:10px 0!important}
+.wnote:focus,.exnote:focus{border-color:rgba(255,255,255,.5)!important;border-bottom-color:rgba(255,255,255,.5)!important}
+#g-workout .srow.done{background:rgba(255,255,255,.12)!important;box-shadow:inset 3px 0 0 #fff}
+#g-workout .srow.done .sprev,#g-workout .srow.done .stype{color:#fff!important}
+#g-workout .srow.pr{box-shadow:inset 3px 0 0 #fff,inset 0 0 0 1px rgba(255,255,255,.35)}
+#v-gym .wexnote{display:block;grid-column:1/-1;font:italic 400 15px/1.3 var(--serif);color:rgba(255,255,255,.7);margin:2px 0 6px}
+#v-gym .wex>div{flex-wrap:wrap}
+#v-gym .wexnote{flex-basis:100%}

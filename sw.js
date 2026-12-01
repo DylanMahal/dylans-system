@@ -1,6 +1,6 @@
 // Offline cache for the app shell. Data always comes from Supabase (or the local cache in the page).
-const CACHE='system-1796084258';
-const SHELL=['./','index.html','app.css?v=1796084258','app2.css?v=1796084258','app.js?v=1796084258','config.js?v=1796084258','vendor/supabase.js','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png','icons/apple-touch-icon.png','body.html','body.webmanifest','icons/body-180.png','icons/body-192.png'];
+const CACHE='system-1796084560';
+const SHELL=['./','index.html','app.css?v=1796084560','app2.css?v=1796084560','app.js?v=1796084560','config.js?v=1796084560','vendor/supabase.js','manifest.webmanifest','icons/icon-192.png','icons/icon-512.png','icons/apple-touch-icon.png','body.html','body.webmanifest','icons/body-180.png','icons/body-192.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(SHELL)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==CACHE&&k!=='ds-media').map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
 self.addEventListener('fetch',e=>{const u=new URL(e.request.url);if(e.request.method!=='GET')return;
@@ -18,9 +18,11 @@ self.addEventListener('fetch',e=>{const u=new URL(e.request.url);if(e.request.me
   if(u.hostname==='cdn.jsdelivr.net'&&u.pathname.includes('free-exercise-db')){e.respondWith(caches.open('ds-media').then(c=>c.match(e.request).then(hit=>hit||fetch(e.request).then(r=>{if(r.ok||r.type==='opaque')c.put(e.request,r.clone());return r}))));return}
   if(u.hostname.includes('fonts.g')){e.respondWith(caches.match(e.request).then(hit=>hit||fetch(e.request).then(r=>{const cp=r.clone();caches.open(CACHE).then(c=>c.put(e.request,cp));return r})))}
 });
+/* pushes the second app queues (rest timer, fasting) wear its icon */
+const BODYT=/^(rest|fast)$/;
 // web push: show it, and open/focus the app when tapped
 self.addEventListener('push',e=>{let d={};try{d=e.data?e.data.json():{}}catch(x){d={title:'dylan@system',body:e.data&&e.data.text()}}
-  e.waitUntil(self.registration.showNotification(d.title||'dylan@system',{body:d.body||'',tag:d.tag||undefined,renotify:!!d.tag,icon:'icons/icon-192.png',badge:'icons/icon-192.png',data:{url:d.url||'./'}}))});
+  e.waitUntil(self.registration.showNotification(d.title||'dylan@system',{body:d.body||'',tag:d.tag||undefined,renotify:!!d.tag,icon:(BODYT.test(d.tag||'')||/body\.html/.test(d.url||'')?'icons/body-192.png':'icons/icon-192.png'),badge:'icons/icon-192.png',data:{url:d.url||'./'}}))});
 self.addEventListener('notificationclick',e=>{e.notification.close();const url=new URL((e.notification.data&&e.notification.data.url)||'./',self.registration.scope).href;
   e.waitUntil(self.clients.matchAll({type:'window',includeUncontrolled:true}).then(cs=>{for(const c of cs){if('focus' in c){
     // a link to the app root ('./#gym') keeps whichever page the window is on (index.html or body.html), only the hash changes
