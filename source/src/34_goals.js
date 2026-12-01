@@ -1,4 +1,4 @@
-/* ================= GOALS: up to five goals measured from the app's own data Trends the monthly review =================
+/* ================= GOALS: up to three goals measured from the app's own data Trends the monthly review =================
    goals/list = {goals:[{id,name,area,src,key,start,target,from,due,woop:{o,ob,p},targets:[],ms:[{t,done}],man:[{d,v}],status,color}]}
    review/m-YYYY-MM = {at, q1, q2, change, goal, done, snap}. Pace = straight line from start (on `from`) to target (on `due`). */
 let GOALS={goals:[]},GOALV=LS.get('goalv')||'goals',GSEL=null,goalsLoaded=false,GD={at:0};
@@ -43,6 +43,7 @@ function gUnit(g){return {weight:'kg',waist:'cm',e1rm:'kg',leet:'solved',apps:'s
 function gFmt(g,v){if(v==null||!isFinite(v))return '–';if(g.src==='money'||/£/.test(g.unit||''))return '£'+Math.round(v).toLocaleString('en-GB');return ['leet','apps','ms'].includes(g.src)?String(Math.round(v)):(Math.abs(v)>=100?Math.round(v).toLocaleString('en-GB'):(Math.round(v*10)/10).toString())}
 /* where the goal stands: now, % done, % of time gone, weekly rate, ETA */
 function gState(g){
+  if(g.src==='bin'){const pace=gPaceP(g),pct=g.status==='done'?1:0;return {now:pct,pct,pace,status:pct?'Done':gStatus(0,0),label:'',series:[],rate:null,eta:null,need:null}}
   if(g.src==='ms'){const ms=g.ms||[],done=ms.filter(x=>x.done).length,tot=ms.length||1;const pace=gPaceP(g);const pct=done/tot;return {now:done,pct,pace,status:gStatus(pct,pace),label:done+' of '+ms.length,series:[],rate:null,eta:null,need:null}}
   const s=gSeries(g),now=s.length?s[s.length-1][1]:+g.start;const span=(+g.target)-(+g.start);
   const pct=span?Math.max(0,Math.min(1,(now-(+g.start))/span)):0,pace=gPaceP(g);
@@ -55,109 +56,96 @@ function gStatus(pct,pace){if(pct>=1)return 'Done';if(pct>=pace+.05)return 'Ahea
 const gPill=s=>({'On pace':'nx-ok','Ahead':'nx-cy','Behind':'nx-bad','Done':'nx-ok'}[s]||'');
 
 /* ---------- views ---------- */
-function setGoalV(v){if(!['goals','trends','review'].includes(v))v='goals';GOALV=v;LS.set('goalv',v);if(v!=='goals')GSEL=null;document.querySelectorAll('#goalSeg [data-gv]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.gv===v));return renderGoals()}
+function setGoalV(v){if(!['goals','trends','review'].includes(v))v='goals';GOALV=v;LS.set('goalv',v);document.querySelectorAll('#goalSeg [data-gv]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.gv===v));return renderGoals()}
 NX_SUB.goals=setGoalV;
-document.addEventListener('click',e=>{const b=e.target.closest('#goalSeg [data-gv]');if(b){GSEL=null;setGoalV(b.dataset.gv).then(()=>{if(typeof staggerIn==='function')staggerIn($('goalPane'))})}});
+document.addEventListener('click',e=>{const b=e.target.closest('#goalSeg [data-gv]');if(b){setGoalV(b.dataset.gv).then(()=>{if(typeof staggerIn==='function')staggerIn($('goalPane'))})}});
+/* ---------- the Goals page ----------
+   Built on the goal-setting research: few goals at once (max 3: competing goals dilute effort), each specific and
+   measured (Locke & Latham), a near deadline (12 weeks by default: proximal goals keep urgency), progress visible
+   against pace with a one-tap update (monitoring progress raises attainment, Harkin et al. 2016), and an optional
+   if-then plan for the main obstacle (implementation intentions / WOOP, Gollwitzer & Sheeran, Oettingen).
+   Setup is one short sheet: what, how it's measured, by when. */
+const G_MAX=3;
+const G_TRACK=[['man','I’ll update it'],['weight','Bodyweight'],['waist','Waist'],['e1rm','A lift (e1RM)'],['sleep','Sleep score'],['mood','Mood'],['leet','LeetCode solved'],['apps','Applications sent']];
+const G_AREA_OF={weight:'Body',waist:'Body',e1rm:'Strength',sleep:'Sleep',mood:'Mind',leet:'Career',apps:'Career'};
+const G_FULL='Three goals at once is the limit. Finish or pause one first.';
+function gLeft(g){const d=nxDays(DAYK,g.due);return d<0?'Overdue':d<=13?d+(d===1?' day':' days')+' left':Math.round(d/7)+' wks left'}
+function gCard(g){const s=gState(g),st=g.src==='bin'?(nxDays(DAYK,g.due)<0?'Behind':'On pace'):s.status;
+  const pill={'Ahead':'ah','On pace':'ok','Behind':'bh','Done':'ok'}[st]||'';const w=g.woop||{};
+  let body='';
+  if(g.src==='ms'){const ms=g.ms||[];const nx=ms.findIndex(m=>!m.done);
+    body=`<div class="g2-num"><b class="num">${ms.filter(m=>m.done).length}</b><span>/ ${ms.length} steps</span></div><div class="g2-bar"><i style="width:${(s.pct*100).toFixed(1)}%"></i><b style="left:${(s.pace*100).toFixed(1)}%"></b></div>
+      <ol class="g2-ms">${ms.map((m,i)=>`<li><button type="button" data-gms="${g.id}:${i}" aria-pressed="${!!m.done}" class="${i===nx?'gnext':''}"><i></i><span>${esc(m.t)}</span></button></li>`).join('')}</ol>`}
+  else if(g.src==='bin')body=`<button type="button" class="g2-bin" data-gdone="${g.id}">Mark as achieved</button>`;
+  else{const u=gUnit(g);const foot=s.status==='Behind'&&s.need!=null?'Needs '+nxSign(s.need,Math.abs(s.need)<10?1:0)+(u?' '+u:'')+' a week':s.rate!=null?nxSign(s.rate,Math.abs(s.rate)<10?1:0)+(u?' '+u:'')+' a week':'';
+    body=`<div class="g2-num"><b class="num">${gFmt(g,s.now)}</b><span>/ ${gFmt(g,+g.target)}${u?' '+esc(u):''}</span></div>
+      <div class="g2-bar"><i style="width:${(s.pct*100).toFixed(1)}%"></i><b style="left:${(s.pace*100).toFixed(1)}%"></b></div>
+      <div class="g2-foot"><span>${esc(foot)}</span>${g.src==='man'?`<button type="button" class="g2-upd" data-gupd="${g.id}">Update</button>`:''}</div>
+      <form class="g2-log" data-glog="${g.id}" hidden><input class="inp num" type="number" inputmode="decimal" step="any" placeholder="${esc(gFmt(g,s.now))}" required><button class="btn p sm" type="submit">Save</button></form>`}
+  const plan=w.ob&&w.p?`<p class="g2-if"><i>If</i> ${esc(w.ob)} <i>then</i> ${esc(w.p)}</p>`:w.p?`<p class="g2-if">${esc(w.p)}</p>`:'';
+  return `<article class="g2-card"><header><span class="g2-st ${pill}">${st}</span><span class="g2-due">${gLeft(g)}</span><button type="button" class="g2-edb" data-gedit="${g.id}">Edit</button></header>
+    <h3>${esc(g.name)}</h3>${body}${plan}</article>`}
 async function renderGoals(){const el=$('goalPane');if(!el)return;document.querySelectorAll('#goalSeg [data-gv]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.gv===GOALV));
-  if(!goalsLoaded||!GD.at)el.innerHTML='<div class="nx"><div class="nx-card nx-s">Reading your data…</div></div>';
+  if(!goalsLoaded||!GD.at)el.innerHTML='';
   try{await goalsLoad();await gData()}catch(e){nxErr(e,'goals')}
-  $('goalsSub').textContent=gActive().length+' active';
+  const act=gActive();$('goalsSub').textContent=act.length+' active';
   if(GOALV==='trends')return renderTrends(el);if(GOALV==='review')return goalReview(el);
-  if(GSEL)return renderGoal(el,GOALS.goals.find(g=>g.id===GSEL));
-  const act=gActive(),st=act.map(g=>[g,gState(g)]);const good=st.filter(([,s])=>s.status!=='Behind').length;
-  const links=new Set(act.flatMap(g=>g.targets||[]));const tg=(typeof M!=='undefined'&&M.targets)?M.targets.filter(r=>typeof TGK!=='function'||TGK(r)!=='hide'):[];
-  const behind=st.filter(([,s])=>s.status==='Behind').map(([g])=>g.name);
-  let h='<div class="nx">';
-  if(act.length)h+=`<div class="nx-card" style="display:flex;align-items:center;gap:14px;padding:14px 16px">${nxRing(good/act.length,58,7,good===act.length?NXC.green:NXC.yellow,`<b style="font-size:16px">${good}/${act.length}</b>`)}<div style="flex:1;min-width:0"><div class="nx-t2">${good} of ${act.length} goal${act.length===1?'':'s'} on pace or ahead</div><div class="nx-s" style="margin-top:3px">${behind.length?esc(behind.join(', '))+(behind.length===1?' is':' are')+' slipping. ':'Everything is on track. '}${links.size?`${tg.filter(r=>links.has(r.key)).length+(links.has('auto:gym')?1:0)} weekly target${links.size===1?'':'s'} feed a goal.`:''}</div></div></div>`;
-  h+=`<div class="nx-sec">Active ${act.length} of 5</div>`;
-  h+=st.map(([g,s])=>goalCard(g,s)).join('')||'<div class="nx-card"><div class="nx-t2">Set your first goal</div><div class="nx-s" style="margin-top:6px"></div></div>';
-  if(act.length<5)h+=`<button type="button" class="nx-card dash" id="gNew"><span style="font-size:18px;color:#ff2a6d">+</span> New goal</button>`;
-  const old=GOALS.goals.filter(g=>g.status==='done'||g.status==='paused');if(old.length)h+=`<div class="nx-sec">Done and paused</div><div class="nx-card nx-rows">${old.map(g=>`<button type="button" class="nx-row" data-gopen="${g.id}"><span>${esc(g.name)}</span><span class="nx-pill">${g.status==='done'?'Done':'Paused'}</span></button>`).join('')}</div>`;
-  h+=`</div>`;
-  el.innerHTML=h;el.onclick=goalClick}
-function goalCard(g,s){const col=g.color||G_COLS[g.area]||NXC.pink;
-  return `<button type="button" class="nx-card" data-gopen="${g.id}" style="padding:15px 16px 14px;border:0;color:inherit;font:inherit;text-align:left;width:100%;cursor:pointer;display:block">
-  <span class="nx-split" style="align-items:flex-start;display:flex"><span style="display:flex;gap:12px;align-items:center;min-width:0"><span class="nx-ic" style="background:${col}">${G_ICO[g.area]||G_ICO.Other}</span><span style="min-width:0"><span class="nx-t2" style="display:block">${esc(g.name)}</span><span class="nx-s">${esc(g.area)} by ${nxDate(g.due)}</span></span></span><span class="nx-pill ${gPill(s.status)}">${s.status}</span></span>
-  <span class="nx-split" style="margin:14px 0 9px;align-items:flex-end;display:flex"><span><span class="nx-mid num">${g.src==='ms'?s.label:gFmt(g,s.now)+(gUnit(g)&&g.src!=='ms'?' <small>'+esc(gUnit(g))+'</small>':'')}</span> <span class="nx-s">&nbsp;${g.src==='ms'?'milestones':'of '+gFmt(g,+g.target)+' '+esc(gUnit(g))}</span></span><span style="width:92px;display:block">${nxSpark(s.series.filter(p=>p[0]>=addDays(DAYK,-90)).map(p=>p[1]),{w:92,h:30,col})}</span></span>
-  <span class="nx-bar" style="display:block"><i style="width:${(s.pct*100).toFixed(0)}%;background:${col}"></i><b style="left:${(s.pace*100).toFixed(0)}%"></b></span>
-  <span class="nx-split" style="margin-top:10px;display:flex"><span class="nx-xs">${esc(gFoot(g,s))}</span><span class="nx-xs num">${Math.round(s.pct*100)}% pace ${Math.round(s.pace*100)}%</span></span></button>`}
-function gFoot(g,s){if(g.src==='ms'){const n=(g.ms||[]).find(x=>!x.done);return n?'Next '+n.t:'All milestones done'}
-  if(s.status==='Behind'&&s.need!=null)return 'Needs '+nxSign(s.need,Math.abs(s.need)<10?1:0)+' '+gUnit(g)+' a week from here';
-  if(s.rate!=null)return 'Last 8 weeks '+nxSign(s.rate,Math.abs(s.rate)<10?1:0)+' '+gUnit(g)+' a week';return 'Started '+nxDate(g.from)}
-function renderGoal(el,g){if(!g){GSEL=null;return renderGoals()}const s=gState(g),col=g.color||G_COLS[g.area]||NXC.pink,tot=nxDays(g.from,g.due);
-  const months=[];for(let d=g.from;d<=g.due;d=addDays(d,1)){if(d.slice(8)==='01'||d===g.from)months.push([nxDays(g.from,d),new Date(d+'T12:00').toLocaleDateString('en-GB',{month:'short'})]);if(months.length>14)break}
-  const pts=s.series.filter(p=>p[0]>=g.from).map(p=>[nxDays(g.from,p[0]),p[1]]);const thin=pts.length>120?pts.filter((p,i)=>i%Math.ceil(pts.length/120)===0||i===pts.length-1):pts;
-  const dots=g.src==='weight'?(GD.wtRaw||[]).filter(p=>p[0]>=g.from).map(p=>[nxDays(g.from,p[0]),p[1]]):null;
-  const tg=(typeof M!=='undefined'&&M.targets)?M.targets.filter(r=>(g.targets||[]).includes(r.key)):[];if((g.targets||[]).includes('auto:gym')&&!tg.some(r=>TGK(r)==='gym'))tg.push({key:'auto:gym',item:'train 4x a week',builtin:true});
-  let h=`<div class="nx"><button type="button" class="nx-back" data-gback>‹ Goals</button>
-  <div class="nx-card"><div class="nx-split" style="align-items:flex-start"><div style="display:flex;gap:12px;align-items:center;min-width:0"><div class="nx-ic" style="background:${col}">${G_ICO[g.area]||G_ICO.Other}</div><div style="min-width:0"><div class="nx-t1">${esc(g.name)}</div><div class="nx-s">${esc(g.area)} ${nxDate(g.from)} to ${nxDate(g.due)}</div></div></div><span class="nx-pill ${gPill(s.status)}">${s.status}</span></div>
-    <div class="nx-grid3" style="margin-top:16px"><div><div class="nx-xs">Now</div><div class="nx-mid num">${g.src==='ms'?s.label:gFmt(g,s.now)}${g.src!=='ms'&&gUnit(g)?`<small> ${esc(gUnit(g))}</small>`:''}</div></div>
-    <div><div class="nx-xs">Since start</div><div class="nx-mid num" style="color:${g.src==='ms'||(s.now-(+g.start))*((+g.target)-(+g.start))>=0?NXC.green:NXC.red}">${g.src==='ms'?Math.round(s.pct*100)+'%':nxSign(s.now-(+g.start),Math.abs(s.now-(+g.start))<10?1:0)}</div></div>
-    <div><div class="nx-xs">At this rate</div><div class="nx-mid num">${s.eta?nxDate(s.eta):'–'}</div></div></div></div>`;
-  if(g.src==='ms')h+=`<div class="nx-card"><div class="nx-h"><span>Milestones</span><em>tap to tick</em></div>${(g.ms||[]).map((m,i)=>`<div class="nx-lvl"><button type="button" class="nx-tick" data-gms="${i}" aria-pressed="${!!m.done}" aria-label="done"></button><div style="flex:1;font-size:13.5px;color:#f2f2f7;font-weight:600">${esc(m.t)}</div></div>`).join('')}</div>`;
-  else h+=`<div class="nx-card"><div class="nx-h"><span>Trajectory</span><em>${dots?'dots = weigh-ins line = trend':'line = progress dashes = plan'}</em></div>${nxTraj(thin,{start:+g.start,target:+g.target,total:tot,col,dots,labels:months})}
-    <div class="nx-split" style="margin-top:10px"><span class="nx-s">${s.rate!=null?`Moving <b style="color:#fff">${nxSign(s.rate,Math.abs(s.rate)<10?2:0)} ${esc(gUnit(g))} a week</b> plan needs ${nxSign(((+g.target)-(+g.start))/Math.max(.1,tot/7),2)}`:'Not enough data for a rate yet'}</span></div>
-    ${g.src==='man'?`<div class="nx-btns" style="margin-top:12px"><input class="nx-inp num" id="gManV" type="number" inputmode="decimal" placeholder="today's value"><button type="button" class="nx-btn2 pk" id="gManAdd" style="flex:0 0 96px">Update</button></div>`:''}</div>`;
-  h+=`<div class="nx-card"><div class="nx-h"><span>Lead targets this week</span><em>from Week</em></div>${tg.length?`<div class="nx-rows">${tg.map(r=>{const k=typeof TGK==='function'?TGK(r):null,A=k&&typeof TGA!=='undefined'&&TGA[k];const n=(A&&A.n)||(typeof tgGoal==='function'?tgGoal(r):7),v=A?A.v:(typeof tgCount==='function'?tgCount(r,n):0),p=n?v/n:0;
-    return `<div class="nx-row"><div class="nx-l"><span class="nx-dot" style="background:${p>=1?NXC.green:p>=.5?NXC.yellow:NXC.red}"></span><div><div>${esc(A&&A.lab||String(r.item||'').toLowerCase())}</div><div class="nx-xs">${esc(A?A.sub:(r.notes||''))}</div></div></div><span class="nx-pill ${p>=1?'nx-ok':p>=.5?'nx-mid2':'nx-bad'}">${v}/${n}</span></div>`}).join('')}</div>`:'<div class="nx-s">No linked targets.</div>'}</div>`;
-  const w=g.woop||{};h+=`<div class="nx-card"><div class="nx-h"><span>Your plan</span><em>outcome obstacle if-then</em></div>${w.o||w.ob||w.p?`<div class="nx-woop">
-    <b style="background:${NXC.pink}">W</b><span><small>Wish</small>${esc(g.name)}</span>${w.o?`<b style="background:${NXC.cyan}">O</b><span><small>Best outcome</small>${esc(w.o)}</span>`:''}${w.ob?`<b style="background:${NXC.yellow}">O</b><span><small>Obstacle</small>${esc(w.ob)}</span>`:''}${w.p?`<b style="background:${NXC.green}">P</b><span><small>If, then</small>${esc(w.p)}</span>`:''}</div>`:'<div class="nx-s"></div>'}</div>`;
-  h+=`<div class="nx-btns"><button type="button" class="nx-btn2" data-gedit="${g.id}">Edit goal</button><button type="button" class="nx-btn2" data-gstat="${g.status==='paused'?'active':'paused'}">${g.status==='paused'?'Resume':'Pause'}</button><button type="button" class="nx-btn2" data-gstat="${g.status==='done'?'active':'done'}">${g.status==='done'?'Reopen':'Mark done'}</button></div></div>`;
-  el.innerHTML=h;el.onclick=goalClick}
-function goalClick(e){const o=e.target.closest('[data-gopen]');if(o){GSEL=o.dataset.gopen;renderGoals();window.scrollTo(0,0);return}
-  if(e.target.closest('[data-gback]')){GSEL=null;renderGoals();return}if(e.target.closest('#gNew')){goalEdit(null);return}
-  const ed=e.target.closest('[data-gedit]');if(ed){goalEdit(ed.dataset.gedit);return}
-  const g=GOALS.goals.find(x=>x.id===GSEL);if(!g)return;
-  const st=e.target.closest('[data-gstat]');if(st){if(st.dataset.gstat==='active'&&gActive().length>=5&&g.status!=='active'){nxErr('five active goals already pause one first','goals');return}g.status=st.dataset.gstat;goalsSave();renderGoals();return}
-  const ms=e.target.closest('[data-gms]');if(ms){const m=g.ms[+ms.dataset.gms];m.done=!m.done;m.at=m.done?DAYK:null;goalsSave();renderGoals();if(m.done&&typeof burstEl==='function')burstEl(ms,30);return}
-  if(e.target.closest('#gManAdd')){const v=+$('gManV').value;if(!$('gManV').value)return;g.man=(g.man||[]).filter(x=>x.d!==DAYK).concat({d:DAYK,v});goalsSave();renderGoals()}}
-const G_ICO={Body:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M8 9.5a5.5 5.5 0 0 1 8 0M12 9.5l1.6-2"/></svg>',
-  Strength:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2.2" stroke-linecap="round"><path d="M6.5 6.5v11M17.5 6.5v11M3 9.5v5M21 9.5v5M6.5 12h11"/></svg>',
-  Career:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2.5"/><path d="M9 7V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V7"/></svg>',
-  Money:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2.2" stroke-linecap="round"><path d="M12 3v18M16.5 7.5c0-1.7-2-3-4.5-3s-4.5 1.3-4.5 3 2 2.6 4.5 3 4.5 1.3 4.5 3-2 3-4.5 3-4.5-1.3-4.5-3"/></svg>',
-  Mind:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5q3.5 3 7 0M9 9.5h.01M15 9.5h.01"/></svg>',
-  Sleep:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2.2" stroke-linecap="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z"/></svg>',
-  Other:'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#000" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/></svg>'};
+  const done=GOALS.goals.filter(g=>g.status==='done'||g.status==='paused');
+  let h='<div class="g2">';
+  h+=act.length?act.map(gCard).join(''):`<div class="g2-empty"><b>No goals yet</b><button type="button" class="btn p" id="gNew">Set a goal</button></div>`;
+  if(act.length&&act.length<G_MAX)h+=`<button type="button" class="g2-add" id="gNew"><span>+ New goal</span><em>${act.length} of ${G_MAX}</em></button>`;
+  if(done.length)h+=`<details class="g2-done"><summary>Completed and paused<em>${done.length}</em></summary>${done.map(g=>`<button type="button" class="g2-old" data-gedit="${g.id}"><span>${esc(g.name)}</span><em>${g.status==='done'?'Done':'Paused'}</em></button>`).join('')}</details>`;
+  el.innerHTML=h+'</div>';el.onclick=goalClick;el.onsubmit=goalLog}
+function goalClick(e){if(e.target.closest('#gNew'))return goalEdit(null);
+  const ed=e.target.closest('[data-gedit]');if(ed)return goalEdit(ed.dataset.gedit);
+  const up=e.target.closest('[data-gupd]');if(up){const f=document.querySelector(`[data-glog="${CSS.escape(up.dataset.gupd)}"]`);if(f){f.hidden=!f.hidden;if(!f.hidden)f.querySelector('input').focus()}return}
+  const ms=e.target.closest('[data-gms]');if(ms){const [id,i]=ms.dataset.gms.split(':');const g=GOALS.goals.find(x=>x.id===id);if(!g)return;const m=g.ms[+i];m.done=!m.done;m.at=m.done?DAYK:null;
+    if(g.ms.length&&g.ms.every(x=>x.done)){g.status='done';g.doneAt=DAYK}goalsSave();if(m.done&&typeof burstEl==='function')burstEl(ms,30);renderGoals();return}
+  const bd=e.target.closest('[data-gdone]');if(bd){const g=GOALS.goals.find(x=>x.id===bd.dataset.gdone);if(g){g.status='done';g.doneAt=DAYK;goalsSave();if(typeof burstEl==='function')burstEl(bd,40,true);renderGoals()}}}
+function goalLog(e){const f=e.target.closest('[data-glog]');if(!f)return;e.preventDefault();const g=GOALS.goals.find(x=>x.id===f.dataset.glog);const inp=f.querySelector('input');
+  if(!g||inp.value==='')return;g.man=(g.man||[]).filter(x=>x.d!==DAYK).concat({d:DAYK,v:+inp.value});goalsSave();renderGoals()}
 
-/* ---------- new / edit goal ---------- */
-function goalEdit(id){const ex=id&&GOALS.goals.find(x=>x.id===id);if(!ex&&gActive().length>=5){nxErr('five active goals already pause one first','goals');return}
-  const g=ex?JSON.parse(JSON.stringify(ex)):{id:rid(),name:'',area:'Body',src:'weight',key:'',start:'',target:'',from:DAYK,due:addDays(DAYK,182),woop:{},targets:[],ms:[],man:[],status:'active'};
-  const lifts=gLifts();const tg=(typeof M!=='undefined'&&M.targets)?M.targets.filter(r=>typeof TGK!=='function'||TGK(r)!=='hide'):[];const tgAll=tg.concat(tg.some(r=>typeof TGK==='function'&&TGK(r)==='gym')?[]:[{key:'auto:gym',item:'train 4x a week'}]);
-  /* the start value is where the measure stood on the From date (or now, for a goal starting today) */
-  const startOf=()=>{const t={...g,src:$('gS').value,key:$('gK')?$('gK').value:''};const s=gSeries(t);if(!s.length)return null;const f=$('gF').value||DAYK;const at=s.find(p=>p[0]>=f);return at?at[1]:s[s.length-1][1]};
-  openSheet(ex?'edit goal':'new goal',`<div class="nx" style="padding:0;gap:14px">
-    <div class="nx-field"><label for="gN">Goal</label><input class="nx-inp" id="gN" value="${esc(g.name)}" placeholder="e.g. squat 140 kg" autocomplete="off"></div>
-    <div class="nx-grid2"><div class="nx-field"><label for="gA">Area</label><select class="nx-inp" id="gA">${G_AREAS.map(a=>`<option ${a===g.area?'selected':''}>${a}</option>`).join('')}</select></div>
-      <div class="nx-field"><label for="gS">Measured by</label><select class="nx-inp" id="gS">${G_SRC.map(([v,l])=>`<option value="${v}" ${v===g.src?'selected':''}>${l}</option>`).join('')}</select></div></div>
-    <div class="nx-field" id="gKw" ${g.src==='e1rm'?'':'hidden'}><label for="gK">Lift</label><select class="nx-inp" id="gK">${lifts.length?lifts.map(l=>`<option value="${esc(l.k)}" ${l.k===g.key?'selected':''}>${esc(l.n)} ${l.c} sessions</option>`).join(''):'<option value="">log a workout first</option>'}</select></div>
-    <div class="nx-field" id="gMsw" ${g.src==='ms'?'':'hidden'}><label for="gMs">Milestones</label><textarea class="nx-inp" id="gMs" rows="5" placeholder="CV finished&#10;Portfolio live&#10;50 applications sent">${esc((g.ms||[]).map(m=>m.t).join('\n'))}</textarea></div>
-    <div class="nx-grid3" id="gNums" ${g.src==='ms'?'hidden':''}><div class="nx-field"><label for="gSt">Start</label><input class="nx-inp num" id="gSt" type="number" inputmode="decimal" value="${esc(g.start)}"></div><div class="nx-field"><label for="gT">Target</label><input class="nx-inp num" id="gT" type="number" inputmode="decimal" value="${esc(g.target)}"></div><div class="nx-field"><label for="gU">Unit</label><input class="nx-inp" id="gU" value="${esc(g.src==='man'?(g.unit||''):gUnit(g))}" ${g.src==='man'?'':'disabled'}></div></div>
-    <div class="nx-grid2"><div class="nx-field"><label for="gF">From</label><input class="nx-inp" id="gF" type="date" value="${esc(g.from)}"></div><div class="nx-field"><label for="gD">By</label><input class="nx-inp" id="gD" type="date" value="${esc(g.due)}"></div></div>
-    <div class="nx-card" id="gReal" style="background:rgba(255,255,255,.04)"></div>
-    <div class="nx-sec" style="margin:4px 0 -4px">Your plan</div>
-    <div class="nx-field"><label for="gO">Best outcome</label><textarea class="nx-inp" id="gO" rows="2">${esc((g.woop||{}).o||'')}</textarea></div>
-    <div class="nx-field"><label for="gOb">Biggest obstacle</label><textarea class="nx-inp" id="gOb" rows="2">${esc((g.woop||{}).ob||'')}</textarea></div>
-    <div class="nx-field"><label for="gP">If, then</label><textarea class="nx-inp" id="gP" rows="2" placeholder="If it's leg day and I'm tired, then I do just the squats and leave">${esc((g.woop||{}).p||'')}</textarea></div>
-    <div class="nx-field"><span class="nx-lab">Link weekly targets</span><div class="nx-chips">${tgAll.map(r=>`<button type="button" class="nx-ch" data-glink="${esc(r.key)}" aria-pressed="${(g.targets||[]).includes(r.key)}">${esc(String(r.item||'').toLowerCase())}</button>`).join('')||'<span class="nx-s">Add targets on Week first.</span>'}</div></div>
-    <button type="button" class="nx-btnp" id="gSave">Save goal</button>${ex?'<button type="button" class="nx-btn2 red" id="gDel">Delete goal</button>':''}</div>`);
-  const real=()=>{const src=$('gS').value;$('gKw').hidden=src!=='e1rm';$('gMsw').hidden=src!=='ms';$('gNums').hidden=src==='ms';$('gU').disabled=src!=='man';if(src!=='man')$('gU').value=gUnit({src});
-    const n=startOf();if(n!=null&&!ex&&(!$('gSt').value||$('gSt')._auto)){$('gSt').value=Math.round(n*10)/10;$('gSt')._auto=true}
-    const st=+$('gSt').value,tg2=+$('gT').value,f=$('gF').value,d=$('gD').value,box=$('gReal');
-    if(src==='ms'||!$('gT').value||!d||!f){box.innerHTML='<div class="nx-s"></div>';return}
-    const wks=Math.max(.1,nxDays(f,d)/7),need=(tg2-st)/wks;const t={...g,src,key:$('gK')?$('gK').value:'',start:st,target:tg2,from:f,due:d};const s=gSeries(t).filter(p=>p[0]>=addDays(DAYK,-56));
-    let rate=null;if(s.length>=3){rate=(s[s.length-1][1]-s[0][1])/Math.max(1,nxDays(s[0][0],s[s.length-1][0]))*7}
-    const ratio=rate!=null&&need?rate/need:null;const lab=ratio==null?['nx-pill','No history to compare yet']:ratio>=2?['nx-pill nx-cy','Easy, consider a harder target']:ratio>=.8?['nx-pill nx-ok','Challenging, doable']:ratio>0?['nx-pill nx-mid2','A real stretch']:['nx-pill nx-bad','Moving the wrong way lately'];
-    box.innerHTML=`<div class="nx-split"><span class="nx-t2">Reality check</span><span class="${lab[0]}">${lab[1]}</span></div><div class="nx-s" style="margin-top:6px">Needs <b style="color:#fff">${nxSign(need,Math.abs(need)<10?2:0)} ${esc(gUnit({src,unit:$('gU').value}))} a week</b>.${rate!=null?` Your last 8 weeks averaged ${nxSign(rate,Math.abs(rate)<10?2:0)}.`:''} Goals that are hard but reachable work best.</div>`};
-  const sb=$('sheetBody');sb.oninput=e=>{if(e.target.id==='gSt')e.target._auto=false;real()};sb.onchange=real;real();
-  sb.onclick=e=>{const l=e.target.closest('[data-glink]');if(l){l.setAttribute('aria-pressed',l.getAttribute('aria-pressed')!=='true');return}
-    if(e.target.closest('#gDel')){GOALS.goals=GOALS.goals.filter(x=>x.id!==g.id);goalsSave();GSEL=null;closeSheet();renderGoals();return}
-    if(!e.target.closest('#gSave'))return;const name=$('gN').value.trim();if(!name){$('gN').focus();return}
-    const src=$('gS').value;Object.assign(g,{name,area:$('gA').value,src,key:src==='e1rm'?$('gK').value:'',from:$('gF').value||DAYK,due:$('gD').value||addDays(DAYK,182),
-      woop:{o:$('gO').value.trim(),ob:$('gOb').value.trim(),p:$('gP').value.trim()},targets:[...sb.querySelectorAll('[data-glink][aria-pressed="true"]')].map(b=>b.dataset.glink),color:G_COLS[$('gA').value]});
-    if(src==='ms'){const old=g.ms||[];g.ms=$('gMs').value.split('\n').map(x=>x.trim()).filter(Boolean).map(t=>old.find(m=>m.t===t)||{t,done:false});g.start=0;g.target=g.ms.length}
-    else{g.start=+$('gSt').value||0;g.target=+$('gT').value||0;if(src==='man')g.unit=$('gU').value.trim()}
-    if(g.due<=g.from){$('gD').focus();return}
-    const i=GOALS.goals.findIndex(x=>x.id===g.id);if(i>=0)GOALS.goals[i]=g;else GOALS.goals.push(g);goalsSave();GSEL=g.id;closeSheet();renderGoals()}}
+/* ---------- new / edit goal: one short sheet ---------- */
+function goalEdit(id){const ex=id&&GOALS.goals.find(x=>x.id===id);if(!ex&&gActive().length>=G_MAX){nxErr(G_FULL,'goals');return}
+  const g=ex?JSON.parse(JSON.stringify(ex)):{id:rid(),name:'',src:'man',key:'',start:'',target:'',unit:'',from:DAYK,due:addDays(DAYK,84),woop:{},targets:[],ms:[],man:[],status:'active'};
+  const ty=g.src==='ms'?'ms':g.src==='bin'?'bin':'num';const lifts=gLifts();const w=g.woop||{};
+  const BY=[['4 weeks',28],['12 weeks',84],['6 months',182],['1 year',365]];const curDays=nxDays(g.from,g.due);
+  openSheet(ex?'edit goal':'new goal',`<div class="g2-ed">
+    <textarea class="g2-name" id="gN" rows="2" placeholder="I will…" autocomplete="off">${esc(g.name)}</textarea>
+    <div class="g2-lab">Measured by</div>
+    <div class="g2-ty" id="gTy">${[['num','A number'],['ms','Steps'],['bin','Done or not']].map(([k,l])=>`<button type="button" data-ty="${k}" aria-pressed="${ty===k}">${l}</button>`).join('')}</div>
+    <div id="gNum" ${ty==='num'?'':'hidden'}>
+      <select class="inp" id="gS">${G_TRACK.map(([v,l])=>`<option value="${v}" ${v===g.src?'selected':''}>${l}</option>`).join('')}</select>
+      <select class="inp" id="gK" ${g.src==='e1rm'?'':'hidden'}>${lifts.map(l=>`<option value="${esc(l.k)}" ${l.k===g.key?'selected':''}>${esc(l.n)}</option>`).join('')}</select>
+      <div class="g2-nums"><label>Now<input class="inp num" id="gSt" type="number" inputmode="decimal" step="any" value="${esc(g.start)}"></label><span>→</span><label>Target<input class="inp num" id="gT" type="number" inputmode="decimal" step="any" value="${esc(g.target)}"></label><label>Unit<input class="inp" id="gU" value="${esc(g.src==='man'?g.unit||'':gUnit(g))}" placeholder="kg"></label></div>
+    </div>
+    <textarea class="inp" id="gMs" rows="4" placeholder="One step per line" ${ty==='ms'?'':'hidden'}>${esc((g.ms||[]).map(m=>m.t).join('\n'))}</textarea>
+    <div class="g2-lab">By</div>
+    <div class="g2-ty g2-by" id="gBy">${BY.map(([l,d])=>`<button type="button" data-by="${d}" aria-pressed="${Math.abs(curDays-d)<4}">${l}</button>`).join('')}<input class="inp" type="date" id="gD" value="${esc(g.due)}"></div>
+    <details class="g2-more" ${w.ob||w.p?'open':''}><summary>If–then plan</summary>
+      <input class="inp" id="gIf" value="${esc(w.ob||'')}" placeholder="If… (what’s most likely to stop you)"><input class="inp" id="gThen" value="${esc(w.p||'')}" placeholder="Then I will…"></details>
+    <button type="button" class="btn p g2-save" id="gSave">${ex?'Save':'Set goal'}</button>
+    ${ex?`<div class="g2-acts">${ex.status==='active'?'<button type="button" class="btn" data-gst="done">Mark achieved</button><button type="button" class="btn" data-gst="paused">Pause</button>':'<button type="button" class="btn" data-gst="active">Make active</button>'}<button type="button" class="btn d" id="gDel">Delete</button></div>`:''}</div>`);
+  let T=ty;const sb=$('sheetBody');
+  const fill=()=>{const src=$('gS').value;$('gK').hidden=src!=='e1rm';$('gU').disabled=src!=='man';if(src!=='man')$('gU').value=gUnit({src});
+    if(src==='man'||(ex&&src===ex.src))return;const s=gSeries({src,key:$('gK').value});if(s.length)$('gSt').value=Math.round(s[s.length-1][1]*10)/10};
+  sb.onchange=e=>{if(e.target.id==='gS'||e.target.id==='gK')fill();if(e.target.id==='gD')sb.querySelectorAll('#gBy [data-by]').forEach(b=>b.setAttribute('aria-pressed','false'))};
+  if(!ex)fill();
+  sb.onclick=e=>{const t=e.target.closest('[data-ty]');if(t){T=t.dataset.ty;sb.querySelectorAll('#gTy [data-ty]').forEach(b=>b.setAttribute('aria-pressed',b===t));$('gNum').hidden=T!=='num';$('gMs').hidden=T!=='ms';return}
+    const b=e.target.closest('[data-by]');if(b){sb.querySelectorAll('#gBy [data-by]').forEach(x=>x.setAttribute('aria-pressed',x===b));$('gD').value=addDays(ex?g.from:DAYK,+b.dataset.by);return}
+    const st=e.target.closest('[data-gst]');if(st){if(st.dataset.gst==='active'&&gActive().length>=G_MAX){nxErr(G_FULL,'goals');return}
+      const o=GOALS.goals.find(x=>x.id===g.id);o.status=st.dataset.gst;if(o.status==='done')o.doneAt=DAYK;goalsSave();closeSheet();renderGoals();return}
+    const del=e.target.closest('#gDel');if(del){if(!del.dataset.arm){del.dataset.arm=1;del.textContent='Tap again to delete';return}GOALS.goals=GOALS.goals.filter(x=>x.id!==g.id);goalsSave();closeSheet();renderGoals();return}
+    if(!e.target.closest('#gSave'))return;
+    const name=$('gN').value.trim();if(!name){$('gN').focus();return}
+    const due=$('gD').value||addDays(DAYK,84);
+    g.name=name;g.due=due<=g.from?addDays(g.from,7):due;g.woop={...(g.woop||{}),ob:$('gIf').value.trim(),p:$('gThen').value.trim()};
+    if(T==='ms'){const old=g.ms||[];const ms=$('gMs').value.split('\n').map(x=>x.trim()).filter(Boolean).map(t=>old.find(m=>m.t===t)||{t,done:false});if(!ms.length){$('gMs').focus();return}g.src='ms';g.ms=ms;g.start=0;g.target=ms.length}
+    else if(T==='bin'){g.src='bin';g.start=0;g.target=1}
+    else{if($('gT').value===''){$('gT').focus();return}const src=$('gS').value;g.src=src;g.key=src==='e1rm'?$('gK').value:'';g.start=+$('gSt').value||0;g.target=+$('gT').value;if(src==='man')g.unit=$('gU').value.trim()}
+    g.area=G_AREA_OF[g.src]||g.area||'Other';g.color=G_COLS[g.area];
+    const i=GOALS.goals.findIndex(x=>x.id===g.id);if(i>=0)GOALS.goals[i]=g;else GOALS.goals.push(g);goalsSave();closeSheet();renderGoals()};
+  if(!ex)setTimeout(()=>$('gN')&&$('gN').focus(),80)}
 
 /* Week: each linked target shows which goal it feeds */
 function goalChip(key){if(!goalsLoaded)return '';const g=gActive().find(x=>(x.targets||[]).includes(key));return g?`<span class="nx-pill" style="margin-left:6px;font-size:10.5px;padding:1px 7px;vertical-align:1px;background:${(g.color||NXC.pink)}22;color:${g.color||NXC.pink}">${esc(g.name.length>22?g.name.slice(0,21)+'…':g.name)}</span>`:''}

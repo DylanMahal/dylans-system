@@ -8,7 +8,7 @@ async function nxWidget(){if(NXW.busy||!R)return;NXW.busy=true;try{
   if(typeof goalsLoad==='function'){await goalsLoad();const act=gActive(),sig=JSON.stringify(act);
     if(sig!==NXW.gSig||Date.now()-NXW.gAt>6e5){await gData();NXW.gSig=sig;NXW.gAt=Date.now();
       NXW.g=act.slice(0,6).map(g=>{const s=gState(g);return {n:g.name||'Goal',c:g.color||(typeof G_COLS!=='undefined'&&G_COLS[g.area])||'#ff2a6d',
-        pct:Math.round(s.pct*100),pace:Math.round(s.pace*100),st:s.status,now:g.src==='ms'?s.label:gFmt(g,s.now),tgt:g.src==='ms'?'':gFmt(g,+g.target),u:gUnit(g),eta:s.eta||'',due:g.due||''}})}
+        pct:Math.round(s.pct*100),pace:Math.round(s.pace*100),st:s.status,now:g.src==='ms'?s.label:g.src==='bin'?(s.pct?'Done':''):gFmt(g,s.now),tgt:g.src==='ms'||g.src==='bin'?'':gFmt(g,+g.target),u:g.src==='bin'?'':gUnit(g),eta:s.eta||'',due:g.due||''}})}
     w.goals=NXW.g}
   /* mood: today's check-ins live, the previous 13 days read once a day */
   if(typeof MOODD!=='undefined'){
