@@ -92,7 +92,7 @@
 #v-today .dash-t{background:transparent!important;border:0!important;border-bottom:1px solid var(--hair)!important;border-radius:0!important;box-shadow:none!important;padding:16px 4px 16px 0!important}
 #v-today .dash-t:nth-child(odd){border-right:1px solid var(--hair)!important}
 #v-today .dash-t:nth-child(even){padding-left:16px!important}
-#v-today .dash-t:last-child:nth-child(odd){grid-column:1/-1;border-right:0!important}
+@media (max-width:699px){#v-today .dash-t:last-child:nth-child(odd){grid-column:1/-1;border-right:0!important}}
 #v-today .dash-t::after{top:20px!important;right:12px!important;width:6px!important;height:6px!important}
 #v-today .dash-l{font:500 10px var(--cap)!important;letter-spacing:.16em!important;text-transform:uppercase!important;color:#8a8a8f!important}
 #v-today .dash-l::first-letter{text-transform:uppercase}
@@ -242,3 +242,24 @@
 .gc-title{font:700 18px var(--disp)!important;letter-spacing:-.03em}
 .gcal{border:0!important;border-top:1px solid var(--hair)!important;border-radius:0!important}
 .gc-top{padding:14px 0 6px!important}
+
+/* streaks legend and week review in the house colours */
+.hk-leg i{background:var(--pink)!important;border-radius:1px!important}
+.wr-eye{font:500 10.5px var(--cap)!important;letter-spacing:.14em!important;text-transform:uppercase;color:var(--pink)!important}
+.wr-title{font:700 26px/1.05 var(--disp)!important;letter-spacing:-.04em!important}
+.wr-sub{font:500 10.5px var(--cap)!important;letter-spacing:.12em;text-transform:uppercase;color:#8a8a8f}
+.wr-hl{gap:0!important;border-top:1px solid var(--hair)}
+.wr-hli{border:0!important;border-bottom:1px solid var(--hair)!important;border-radius:0!important;padding:14px 0!important}
+.wr-hli i,.wr-hli>span:first-child{border-radius:4px!important}
+.wr-tiles{gap:0!important;border-top:1px solid var(--hair)}
+.wr-tile{border:0!important;border-bottom:1px solid var(--hair)!important;border-radius:0!important;padding:14px 4px 14px 0!important}
+.wr-tile:nth-child(odd){border-right:1px solid var(--hair)!important}
+.wr-tile:nth-child(even){padding-left:14px!important}
+.wr-tile>span{font:500 10px var(--cap)!important;letter-spacing:.14em;text-transform:uppercase}
+.wr-tile b{font-size:30px!important}
+
+@media (min-width:700px){
+  #v-today .dash-t,#v-today .dash-t:nth-child(odd),#v-today .dash-t:nth-child(even){border-right:1px solid var(--hair)!important;padding:16px 16px 16px 16px!important}
+  #v-today .dash-t:nth-child(4n){border-right:0!important}
+  #v-today .dash-t:nth-child(4n+1){padding-left:0!important}
+}
