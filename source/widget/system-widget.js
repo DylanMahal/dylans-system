@@ -768,13 +768,14 @@ async function dYear() {
   /* sleep nights only change for the last few days, so older scores are kept from the last run */
   const sFrom = old.at && old.at > from ? addD(old.at, -3) : from;
   const [gym, days, sl, lt, set] = await Promise.all([
-    raw('select=path,d:data->>date&path=like.' + enc('gym/w-*')),
+    raw('select=path,updated_at,d:data->>date,s:data->>startedAt,ns:data->>nsets&or=' + enc('(path.like.gym/w-*,path.like.gym/s-*)')),
     raw('select=path,n:data->names&path=like.' + enc('days/d-*') + '&path=gte.' + enc('days/d-' + from)),
     raw('select=path,data&path=like.' + enc('sleep/w-*') + '&path=gte.' + enc('sleep/w-' + sFrom)),
     docs(['tools/leet']), docs(['sleep/settings'])]);
   const S = { wake: '07:30', goal: 8, ...(set['sleep/settings'] || {}) };
   const wo = {}, lc = {}, sp = { ...old.n };
-  gym.forEach(r => { if (r.d) wo[String(r.d).slice(0, 10)] = 1 });
+  /* every session counts, gym or cardio: current ones live at gym/w-, older ones at gym/s- (those only when they had sets) */
+  gym.forEach(r => { const d = r.d || (r.s && addD(String(r.s).slice(0, 10), 0)) || (r.updated_at && new Date(new Date(r.updated_at) - 5 * 36e5).toISOString().slice(0, 10)); if (d && (r.path.startsWith('gym/w-') || +r.ns > 0)) wo[String(d).slice(0, 10)] = 1 });
   days.forEach(r => { if ((r.n || []).some(x => /gym|cardio|workout|\brun\b|lift/i.test(String(x)))) wo[r.path.slice(7)] = 1 });
   sl.forEach(r => { if (r.data && r.data.asleep) sp[r.path.slice(8)] = sScore(r.data, S) >= 80 ? 1 : 0 });
   Object.values(((lt['tools/leet'] || {}).items) || {}).forEach(it => (it.attempts || []).forEach(a => { if (a.ok && a.d) lc[String(a.d).slice(0, 10)] = 1 }));

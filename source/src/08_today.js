@@ -78,7 +78,7 @@ function updateCounts(){
   $('pct').textContent=p+'%';$('pct').className='pct num '+(p>=80?'ok':'');
   $('asc').innerHTML=`<span class="pbar${p>=80?' ok':''}"><i style="width:${Math.min(100,p)}%"></i><em></em></span>`;
   $('pctTxt').textContent=`${nd}/${n}`;
-  M.plans[planKind].forEach(b=>{const its=b.items.filter(onToday);const el=$('blk-'+b.bi);if(!el)return;const d=its.filter(i=>DAY.ticks[i.tk]).length;
+  M.plans[planKind].forEach(b=>{const its=b.items.filter(i=>onToday(i)&&!noPct(i)&&!stackOff(i));const el=$('blk-'+b.bi);if(!el)return;const d=its.filter(i=>DAY.ticks[i.tk]).length;
     el.querySelector('.ct').textContent=`${d}/${its.length}`;el.querySelector('.mini span').style.width=(its.length?d/its.length*100:0)+'%';el.classList.toggle('done',its.length>0&&d===its.length);
     const sb=document.querySelector(`#strip button[data-b="${b.bi}"] .fill`);if(sb)sb.style.width=(its.length?d/its.length*100:0)+'%'});
   if(typeof dashSoon==='function')dashSoon();return {done,total,p,nd,n};

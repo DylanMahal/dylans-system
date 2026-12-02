@@ -486,7 +486,12 @@ $('g-stats').addEventListener('click',e=>{const b=e.target.closest('button');if(
 /* --- bottom sheet used by gym + journal --- */
 let sheetStack=0;
 function openSheet(title,html){$('sheetTitle').textContent=title;$('sheetBody').innerHTML=html;$('sheetBody').oninput=null;$('sheetBody').onclick=null;$('sheetBody').onchange=null;$('sheet').classList.add('on');$('sheet').setAttribute('aria-hidden','false');$('scrim').classList.add('on');sheetStack=1;$('sheetBody').scrollTop=0}
-function closeSheet(){$('sheet').classList.remove('on');$('sheet').setAttribute('aria-hidden','true');if(!$('drawer').classList.contains('on'))$('scrim').classList.remove('on');sheetStack=0}
+/* iOS leaves fixed layers (sheet, scrim) drawn at the keyboard-shifted spot after the keyboard closes, so half the page stays dimmed and the sheet floats.
+   a no-op scroll once the keyboard has gone makes it lay them out again */
+function vvFix(){clearTimeout(vvFix.t);vvFix.t=setTimeout(()=>{scrollTo(scrollX,scrollY);const sh=$('sheet');if(sh){sh.style.transform=sh.style.transform;void sh.offsetHeight}},120)}
+document.addEventListener('focusout',e=>{if(e.target&&e.target.closest&&e.target.closest('#sheet'))vvFix()});
+if(window.visualViewport)visualViewport.addEventListener('resize',()=>{if($('sheet')&&$('sheet').classList.contains('on'))vvFix()});
+function closeSheet(){vvFix();$('sheet').classList.remove('on');$('sheet').setAttribute('aria-hidden','true');if(!$('drawer').classList.contains('on'))$('scrim').classList.remove('on');sheetStack=0}
 $('sheetX').onclick=closeSheet;
 
 

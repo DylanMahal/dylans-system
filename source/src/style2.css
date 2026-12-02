@@ -2998,3 +2998,6 @@ html.inkfull-on .inkfull{z-index:2147483000;background:#0a0a0a!important;backdro
 .jc{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 .jghost{opacity:.92;box-shadow:0 12px 30px rgba(0,0,0,.55);transform-origin:center}
 .mtop #mSeg{margin-bottom:0}
+
+/* the scrim reaches well past the screen so a keyboard-shifted viewport on iOS never leaves part of the page undimmed */
+.scrim{inset:-50vh 0}

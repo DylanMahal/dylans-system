@@ -22,15 +22,32 @@ async function loadFood(){
   if(foodLoaded){renderFood();return}
   const [p,l,f,rows,gen]=await Promise.all([load('food/profile'),load('food/lib'),load('food/fast'),listDocs('food/d-'),FGEN?FGEN:fetch('foods.json').then(r=>r.json()).catch(()=>[])]);
   FPROF=p||null;FLIB={custom:[],meals:[],recent:[],fav:{},...(l||{})};FFAST={cur:null,log:[],...(f||{})};
-  rows.forEach(r=>{if(r.data)FDAYS[r.path.slice(7)]={m:{b:[],l:[],d:[],s:[]},ex:[],w:0,note:'',...r.data}});
+  fSnap('food/lib',FLIB,LIBF);rows.forEach(r=>{if(r.data){FDAYS[r.path.slice(7)]={m:{b:[],l:[],d:[],s:[]},ex:[],w:0,note:'',...r.data};fSnap(r.path,FDAYS[r.path.slice(7)],DAYF)}});
   FGEN=gen.map((g,i)=>({id:'g'+i,n:g[0],k:g[1],p:g[2],c:g[3],f:g[4],fi:g[5],sv:g[6],src:'gen'}));
   foodLoaded=true;FD=FD||DAYK;renderFood()}
-watchPrefix('food/d-',(evt,path,data)=>{const d=path.slice(7);if(evt==='DELETE')delete FDAYS[d];else if(data)FDAYS[d]={m:{b:[],l:[],d:[],s:[]},ex:[],w:0,note:'',...data};if(cur==='food'&&!$('sheet').classList.contains('on'))renderFood()});
-watch('food/lib',d=>{if(d)FLIB={custom:[],meals:[],recent:[],fav:{},...d}});
+watchPrefix('food/d-',(evt,path,data)=>{const d=path.slice(7);if(evt==='DELETE')delete FDAYS[d];else if(data){FDAYS[d]={m:{b:[],l:[],d:[],s:[]},ex:[],w:0,note:'',...data};fSnap(path,FDAYS[d],DAYF)}if(cur==='food'&&!$('sheet').classList.contains('on'))renderFood()});
+watch('food/lib',d=>{if(d){FLIB={custom:[],meals:[],recent:[],fav:{},...d};fSnap('food/lib',FLIB,LIBF)}});
 watch('food/profile',d=>{if(d){FPROF=d;if(cur==='food')renderFood()}});
 watch('food/fast',d=>{if(d){FFAST={cur:null,log:[],...d};if(cur==='food'&&FV==='fast')renderFood()}});
-const saveDay=d=>save(fK(d),fDay(d));
-const saveLib=()=>save('food/lib',FLIB);
+/* each device (and the second app) keeps its own copy, and a stale copy saving the whole doc used to wipe food logged elsewhere.
+   saves now merge with the server copy first: entries added elsewhere are kept, entries deleted here stay deleted.
+   FBASE remembers which ids each list had when we last agreed with the server, so a missing id can be told apart: deleted here vs new there */
+const FBASE={},DAYF=['m.b','m.l','m.d','m.s','ex'],LIBF=['custom','meals','recent'];
+const fGet=(o,f)=>f.split('.').reduce((a,k)=>a&&a[k],o);
+function fSet(o,f,v){const ks=f.split('.');const last=ks.pop();const t=ks.reduce((a,k)=>a[k]=a[k]||{},o);t[last]=v}
+function fSnap(p,doc,fields){fields.forEach(f=>FBASE[p+'|'+f]=new Set((fGet(doc,f)||[]).map(e=>e&&e.id).filter(Boolean)))}
+async function fSaveMerged(p,loc,fields){let rem=null,added=0;try{rem=await load(p)}catch(e){}
+  if(rem)fields.forEach(f=>{const mine=fGet(loc,f)||[],have=new Set(mine.map(e=>e&&e.id)),base=FBASE[p+'|'+f];
+    const extra=(fGet(rem,f)||[]).filter(e=>e&&e.id&&!have.has(e.id)&&!(base&&base.has(e.id)));if(extra.length){added+=extra.length;fSet(loc,f,mine.concat(extra))}});
+  if(rem&&p==='food/lib')loc.fav={...(rem.fav||{}),...(loc.fav||{})};
+  fSnap(p,loc,fields);save(p,loc);if(added&&cur==='food'&&!$('sheet').classList.contains('on'))renderFood()}
+const saveDay=d=>fSaveMerged(fK(d),fDay(d),DAYF);
+const saveLib=()=>fSaveMerged('food/lib',FLIB,LIBF);
+/* after the app was in the background, pull today's food and the library again before anything here can save over them */
+async function foodResume(){if(!foodLoaded)return;const [l,dd]=await Promise.all([load('food/lib'),load(fK(FD||DAYK))]);
+  if(l){FLIB={custom:[],meals:[],recent:[],fav:{},...l};fSnap('food/lib',FLIB,LIBF)}
+  if(dd){FDAYS[FD||DAYK]={m:{b:[],l:[],d:[],s:[]},ex:[],w:0,note:'',...dd};fSnap(fK(FD||DAYK),FDAYS[FD||DAYK],DAYF)}
+  if(cur==='food'&&!$('sheet').classList.contains('on'))renderFood()}
 
 /* ---------- shell ---------- */
 function renderFood(){if(!foodLoaded){loadFood();return}if(FV==='fast')FV='log';
@@ -108,8 +125,8 @@ function fTabList(t){
   return (R.length?(fav.length?'<div class="flab">Favourites</div>'+fav.map(fRow).join(''):'')+rest.slice(0,40).map(fRow).join(''):'<div class="dim fempty">Common foods</div>'+FGEN.slice(0,30).map(fRow).join(''))}
 const offStr=v=>Array.isArray(v)?v.join(', '):v==null?'':String(v);
 function offToFood(p){try{return offToFood0(p)}catch(e){return null}}
-function offToFood0(p){p={...p,brands:offStr(p.brands),product_name:offStr(p.product_name),product_name_en:offStr(p.product_name_en),quantity:offStr(p.quantity),serving_size:offStr(p.serving_size)};const n=p.nutriments||{};let k=n['energy-kcal_100g'];if(k==null&&n['energy_100g']!=null)k=n['energy_100g']/4.184;if(k==null)return null;
-  const sq=+p.serving_quantity||0;const sv=[];if(sq>0)sv.push([p.serving_size||('serving '+sq+' g'),sq]);if(p.quantity&&/^\s*\d+(\.\d+)?\s*g\s*$/i.test(p.quantity))sv.push(['pack '+p.quantity.trim(),parseFloat(p.quantity)]);sv.push(['100 g',100]);
+function offToFood0(p){p={...p,brands:offStr(p.brands),product_name:offStr(p.product_name),product_name_en:offStr(p.product_name_en),quantity:offStr(p.quantity),serving_size:offStr(p.serving_size)};const n=p.nutriments||{};let k=n['energy-kcal_100g'];if(k==null&&n['energy-kj_100g']!=null)k=n['energy-kj_100g']/4.184;if(k==null&&n['energy_100g']!=null)k=n['energy_100g']/4.184;if(k==null&&n['energy-kcal_serving']!=null&&+p.serving_quantity>0)k=n['energy-kcal_serving']/p.serving_quantity*100;if(k==null&&n['energy-kcal']!=null)k=n['energy-kcal'];if(k==null)return null;
+  const sq=+p.serving_quantity||0;const sv=[];if(sq>0)sv.push([p.serving_size||('serving '+sq+' g'),sq]);if(p.quantity&&/^\s*\d+(\.\d+)?\s*(g|ml)\s*$/i.test(p.quantity))sv.push(['pack '+p.quantity.trim(),parseFloat(p.quantity)]);sv.push(['100 g',100]);
   return {id:'off'+p.code,code:p.code,n:(p.product_name_en||p.product_name||'').trim()||'unnamed product',b:(p.brands||'').split(',')[0].trim(),k:+k,p:+n.proteins_100g||0,c:+n.carbohydrates_100g||0,f:+n.fat_100g||0,fi:+n.fiber_100g||0,su:+n.sugars_100g||0,na:n.sodium_100g!=null?+n.sodium_100g*1000:(n.salt_100g!=null?+n.salt_100g*400:0),sv,img:p.image_small_url||'',src:'off'}}
 async function offCall(body){const C=window.APP_CONFIG||{};let tok='';try{tok=JSON.parse(localStorage.getItem('ds-auth')||'{}').access_token||''}catch(e){}
   const url=(C.supabaseUrl||'').replace(/\/$/,'')+'/functions/v1/food';
@@ -174,12 +191,23 @@ function fCreate(meal,pre={}){openSheet('create food',`<label class="fl">Name<in
     const f={id:'c-'+rid(),n,b:$('cfB').value.trim(),k:v('K'),p:v('P'),c:v('C'),f:v('F'),fi:v('Fi'),su:v('Su'),na:v('Na'),sv:[[$('cfS').value.trim()||'serving',g],['100 g',100]],code:pre.code||'',src:'mine',img:cfImg};
     FLIB.custom.unshift(f);saveLib();fPortion(f,{meal,isNew:true})}}
 
+/* barcode lookup: my own foods with that code first, then the proxy, then Open Food Facts directly,
+   trying the EAN-13 / UPC-A spellings of the same code (a leading zero is often added or dropped) */
+const OFFF='code,product_name,product_name_en,brands,nutriments,serving_size,serving_quantity,quantity,image_small_url';
+async function offDirect(c){try{const ac=new AbortController();const t=setTimeout(()=>ac.abort(),10000);const r=await fetch(`https://world.openfoodfacts.org/api/v2/product/${c}.json?fields=${OFFF}`,{signal:ac.signal});clearTimeout(t);if(!r.ok)return null;const j=await r.json();return j&&j.status===1&&j.product?{...j.product,code:j.product.code||c}:null}catch(e){return null}}
+async function fByCode(code){code=String(code).replace(/\D/g,'');const mine=FLIB.custom.find(f=>f.code&&String(f.code).replace(/^0+/,'')===code.replace(/^0+/,''));if(mine)return {f:mine};
+  const vs=[...new Set([code,code.padStart(13,'0'),code.replace(/^0+/,''),code.length===12?'0'+code:code])].filter(v=>v.length>=8);let raw=null;
+  const items=await offCall({code});if(items&&items[0]){raw=items[0];const f=offToFood(raw);if(f)return {f,raw}}
+  for(const v of vs){const p=await offDirect(v);if(p){raw=raw||p;const f=offToFood(p);if(f)return {f,raw:p}}}
+  return {f:null,raw}}
 /* barcode: native BarcodeDetector where available, otherwise ZXing (loaded only when you scan) */
 let fStream=null,fZX=null;
 function fScanStop(){try{fZX&&fZX.reset()}catch(e){}fZX=null;if(fStream){fStream.getTracks().forEach(t=>t.stop());fStream=null}}
 async function fScan(meal){openSheet('scan barcode',`<div class="fscan"><video id="fsV" playsinline muted></video><i class="fsline"></i></div><div class="dim" id="fsMsg" style="margin-top:8px">point the camera at the barcode…</div><div class="row" style="gap:8px;margin-top:8px"><input class="inp num" id="fsCode" placeholder="Or type the barcode number" inputmode="numeric" style="flex:1"><button class="btn" type="button" id="fsGo">Look up</button></div>`);
-  const done=async code=>{fScanStop();$('fsMsg').textContent='looking up '+code+'…';const items=await offCall({code});const f=items&&items[0]?offToFood(items[0]):null;
-    if(f){FCACHE[f.id]=f;fPortion(f,{meal,isNew:true})}else{$('fsMsg').innerHTML='Not in the database yet, <button class="iconbtn" type="button" id="fsNew">Create it</button>';$('fsNew').onclick=()=>fCreate(meal,{code})}};
+  const done=async code=>{fScanStop();$('fsMsg').textContent='looking up '+code+'…';const {f,raw}=await fByCode(code);if(!$('fsMsg'))return;
+    if(f){FCACHE[f.id]=f;fPortion(f,{meal,isNew:true})}
+    else{const pre={code,n:raw?offStr(raw.product_name_en||raw.product_name).trim():'',b:raw?offStr(raw.brands).split(',')[0].trim():''};
+      $('fsMsg').innerHTML=(raw?'Found it, but it has no nutrition info yet, ':'Not in the database yet, ')+'<button class="iconbtn" type="button" id="fsNew">Create it</button>';$('fsNew').onclick=()=>fCreate(meal,pre)}};
   $('fsGo').onclick=()=>{const c=$('fsCode').value.replace(/\D/g,'');if(c)done(c)};
   const obs=new MutationObserver(()=>{if(!$('fsV')){fScanStop();obs.disconnect()}});obs.observe($('sheetBody'),{childList:true});
   $('sheetX')&&$('sheetX').addEventListener('click',fScanStop,{once:true});

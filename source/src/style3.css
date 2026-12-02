@@ -501,3 +501,7 @@ html:has(#v-alter.aego.on){overflow-x:clip}
 .mu-trk i{font-style:normal;color:rgba(255,255,255,.18)}
 .mu-trk button[aria-pressed="true"] b{color:#fff;font-weight:600}
 .mu-trk button[aria-pressed="true"] i{color:#fff}
+
+/* rounded cards on the gym page already have their own outline; the hairline dividers that sat right against them read as doubled, broken edges */
+.rlwin{border-top:0!important;border-bottom:0!important;padding:14px 0!important}
+#v-gym .bigstart+.rgrid{border-top:0!important}
