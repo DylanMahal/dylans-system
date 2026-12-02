@@ -86,7 +86,7 @@ function renderWorkout(){if(ACTIVE&&!ACTIVE.editing)ascPrime();
       <button class="bigstart" type="button" data-act="empty"><span class="tag">Quick start</span><b>Start empty workout</b><span class="dim">Log as you go</span></button>
       ${rs.length?`<div class="rgrid rfit${RT_ALL?' all':''}">${rs.map(r=>rCard(r,norm(r.name).includes(sug))).join('')}</div><button type="button" class="rmore" data-rall hidden></button>`:'<div class="dim" style="font-size:12px">No routines yet</div>'}
       ${gHistList()}
-    </div>`);rFit(el);return}
+    </div>`);rFit(el);gHistObs(el);return}
   const st=stats(ACTIVE);const ed=!!ACTIVE.editing;
   domPatch(el,`<div class="wbar"><input class="wname" id="wName" value="${esc(ACTIVE.name)}" aria-label="Workout name"><div class="wstats"><div><span class="dim">${ed?'date':'duration'}</span><b class="num" id="wDur">${ed?esc(nice(ACTIVE.date).toLowerCase()):fmtDur(Date.now()-new Date(ACTIVE.startedAt))}</b></div><div><span class="dim">Volume</span><b class="num">${fmtVol(st.vol)} kg</b></div><div><span class="dim">Sets</span><b class="num">${st.n}</b></div><div><span class="dim">Session rank</span>${rlChip(rlLive(),18)}</div></div><div class="row"><button class="btn" type="button" data-act="discard">${ed?'cancel':'discard'}</button><button class="btn p" type="button" data-act="finish">${ed?'save':'finish'}</button></div></div>
   <textarea class="wnote" id="wNote" rows="1" placeholder="Workout notes">${esc(ACTIVE.note||'')}</textarea>
@@ -406,13 +406,19 @@ function gMiniCal(){const {y,mo}=gMonth();const first=new Date(y,mo,1),days=new 
   const by={};WORKOUTS.forEach(w=>{if(w.date&&w.date.startsWith(pre))(by[w.date]=by[w.date]||[]).push(w)});const n=Object.values(by).flat().length;
   return `<div class="gcal"><div class="gcal-h"><button class="iconbtn chev" type="button" data-gcm="-1" aria-label="Previous month">‹</button><span>${first.toLocaleDateString('en-GB',{month:'long',year:'numeric'})}<small class="dim num"> ${n} workout${n===1?'':'s'}</small></span><button class="iconbtn chev" type="button" data-gcm="1" aria-label="Next month">›</button></div>
     <div class="gcal-g">${['M','T','W','T','F','S','S'].map(d=>`<span class="gcal-d">${d}</span>`).join('')}${'<span></span>'.repeat(off)}${Array.from({length:days},(_,i)=>{const k=`${pre}-${pad(i+1)}`;const ws=by[k]||[];return `<button type="button" class="gcal-c${ws.length?' on':''}${k===today?' today':''}"${ws.length?` data-gcd="${k}"`:' tabindex="-1"'}>${i+1}</button>`}).join('')}</div></div>`}
-function gHistList(){const {y,mo}=gMonth();const pre=`${y}-${pad(mo+1)}`;const ws=WORKOUTS.filter(w=>w.date&&w.date.startsWith(pre));
-  return `<div class="ph2"><span class="tag">History</span><span class="dim" style="font-size:12px">${esc(new Date(y,mo,1).toLocaleDateString('en-GB',{month:'long'}))} ${WORKOUTS.length} in total</span></div>${ws.length?`<div class="wlist">${ws.map(wCard).join('')}</div>`:'<div class="dim" style="font-size:12.5px">No workouts this month.</div>'}`}
+/* history: every past workout, newest first, 10 at a time; scrolling to the end loads more */
+let HIST_N=10,HIST_IO=null;
+function gHistList(){const ws=WORKOUTS.slice(0,HIST_N);let last='';
+  const rows=ws.map(w=>{const m=(w.date||'').slice(0,7);let h='';if(m&&m!==last){last=m;h=`<div class="dim" style="font-size:11.5px;letter-spacing:.06em;text-transform:uppercase;margin:10px 0 2px">${esc(new Date(m+'-01T12:00').toLocaleDateString('en-GB',{month:'long',year:'numeric'}))}</div>`}return h+wCard(w)}).join('');
+  return `<div class="ph2"><span class="tag">History</span><span class="dim" style="font-size:12px">${WORKOUTS.length} in total</span></div>${ws.length?`<div class="wlist">${rows}</div>${WORKOUTS.length>HIST_N?`<button type="button" class="rmore" data-hmore>Load more</button>`:''}`:'<div class="dim" style="font-size:12.5px">No workouts yet.</div>'}`}
+function gHistObs(el){if(HIST_IO)HIST_IO.disconnect();const m=el.querySelector('[data-hmore]');if(!m||!('IntersectionObserver' in window))return;
+  HIST_IO=new IntersectionObserver(es=>{if(es.some(x=>x.isIntersecting)){HIST_IO.disconnect();HIST_N+=10;renderWorkout()}},{rootMargin:'300px'});HIST_IO.observe(m)}
 /* routines: only as many as fit in one row; the rest are a tap away */
 function rFit(el){const g=el.querySelector('.rfit'),m=el.querySelector('[data-rall]');if(!g||!m)return;requestAnimationFrame(()=>{const cards=[...g.children];cards.forEach(c=>c.hidden=false);
   if(g.classList.contains('all')){m.hidden=false;m.textContent='Show fewer';return}const cols=Math.max(1,getComputedStyle(g).gridTemplateColumns.split(' ').filter(Boolean).length);
   const fit=cols===1?2:cols;cards.forEach((c,i)=>c.hidden=i>=fit);const more=cards.length-fit;m.hidden=more<=0;m.textContent=`Show all ${cards.length} routines`})}
-$('g-workout').addEventListener('click',e=>{const b=e.target.closest('[data-gcm],[data-gcd],[data-rall]');if(!b)return;
+$('g-workout').addEventListener('click',e=>{const b=e.target.closest('[data-gcm],[data-gcd],[data-rall],[data-hmore]');if(!b)return;
+  if(b.hasAttribute('data-hmore')){HIST_N+=10;renderWorkout();return}
   if(b.dataset.gcm){const {y,mo}=gMonth();const d=new Date(y,mo+ +b.dataset.gcm,1,12);HIST_MONTH=`${d.getFullYear()}-${pad(d.getMonth()+1)}`;renderWorkout();return}
   if(b.dataset.gcd){const ws=WORKOUTS.filter(w=>w.date===b.dataset.gcd);if(ws.length)openWorkout(ws[0].id);return}
   if(b.hasAttribute('data-rall')){const g=$('g-workout').querySelector('.rfit');if(g){RT_ALL=!RT_ALL;g.classList.toggle('all',RT_ALL);rFit($('g-workout'))}}});
