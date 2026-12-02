@@ -52,6 +52,12 @@ watchPrefix('gym/w-',(evt,path,data)=>{const id=path.slice(6);WORKOUTS=WORKOUTS.
 watchPrefix('gym/xp-',(evt,path,data)=>{const id=path.slice(7);if(evt==='DELETE')delete PHOTOS[id];else if(data&&data.img)PHOTOS[id]=data.img;if(cur==='gym')renderGym()});
 let activeT=null;function saveActive(){clearTimeout(activeT);activeT=setTimeout(()=>{if(ACTIVE)save('gym/active',ACTIVE);else removeDoc('gym/active')},300)}
 
+/* a session made only of cardio exercises counts as cardio, not as a gym session */
+const CARDIO_RE=/treadmill|cardio|\brun\b|running|\bjog|walk|bike|cycl|elliptical|stair|rower|rowing machine|swim|sprint|zone ?2|skipping|jump rope/i;
+function isCardioEx(x){const e=exOf(x);if((e.pm||[]).includes('cardio'))return true;if(e.pm&&e.pm[0]!=='other')return false;return (CARDIO_RE.test(x.n||'')&&!/farmer|lunge|carry|stair ?(step|lunge)|bike ?(crunch|curl)/i.test(x.n||''))||(x.sets||[]).some(s=>+s.km>0)}
+function isCardioW(w){const xs=(w&&w.ex)||[];return xs.length>0&&xs.every(isCardioEx)}
+const isLiftW=w=>!!w&&!isCardioW(w);
+function gymTick(w){if(isCardioW(w))autoTick(/\bcardio\b/i,/cardio/i);else autoTick(/^Gym\b/,/train|gym|workout/i)}
 /* ---------- history helpers ---------- */
 function exHistory(key,beforeId){return WORKOUTS.filter(w=>w.id!==beforeId).map(w=>({w,x:(w.ex||[]).find(x=>exKey(x)===key)})).filter(o=>o.x&&o.x.sets.some(s=>s.done!==false))}
 function prevSets(x){const h=exHistory(exKey(x),ACTIVE&&ACTIVE.id)[0];return h?h.x.sets.filter(s=>s.done!==false):[]}
@@ -155,7 +161,7 @@ $('g-workout').addEventListener('click',e=>{
     saveActive();renderWorkout();
     if(s.done){const row=document.querySelector(`.srow[data-s="${xi}:${si}"]`);if(row)burstEl(row.querySelector('.scheck'),pr?90:24,pr);if(pr){flash('new_pr');shake()}
       const grp=x.ss?ACTIVE.ex.filter(y=>y.ss===x.ss):[x];if(!ACTIVE.editing&&(s.t==='w'||x.rest)&&grp[grp.length-1]===x)startRest(s.t==='w'?60:x.rest)}
-    if(s.done&&stats(ACTIVE).n===1&&!ACTIVE.editing)autoTick(/^Gym\b/,/train|gym|workout/i);
+    if(s.done&&stats(ACTIVE).n===1&&!ACTIVE.editing&&!isCardioW(ACTIVE))gymTick(ACTIVE);
   }
 });
 $('g-workout').addEventListener('input',e=>{const t=e.target;const d=t.dataset;
@@ -221,7 +227,7 @@ function finishWorkout(){
     saveScreen(w,()=>commit(w));};
   const commit=w=>{
     const pre=rlOverall();save('gym/w-'+w.id,w,true);WORKOUTS.unshift(w);recountUsed();ACTIVE=null;saveActive();clearRest();
-    autoTick(/^Gym\b/,/train|gym|workout/i);shake();renderGym();rlAfter(pre,w,()=>showSummary(w));
+    gymTick(w);shake();renderGym();rlAfter(pre,w,()=>showSummary(w));
   };
   if(undone){openSheet('finish workout?',`<p class="dim" style="margin:0 0 14px">${undone} set${undone>1?'s':''} not ticked.</p><div class="bigbtns"><button class="btn p" type="button" id="fDrop">Discard unticked + finish</button><button class="btn" type="button" id="fKeep">Keep sets with values</button><button class="btn" type="button" id="fBack">Back</button></div>`);
     $('fDrop').onclick=()=>{closeSheet();go2(true)};$('fKeep').onclick=()=>{closeSheet();go2(false)};$('fBack').onclick=closeSheet}

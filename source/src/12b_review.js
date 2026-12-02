@@ -15,7 +15,7 @@ async function wrStats(days){
     const st=hs.map(h=>h.screentime!=null?+h.screentime/60:null);S.screen=wrAvg(st)});
   await safe(async()=>{const fo=(FOCUS&&FOCUS.sessions&&FOCUS.sessions.length?FOCUS:await load('tools/focus'))||{};S.dw=(fo.sessions||[]).filter(x=>has(x.d)).reduce((a,x)=>a+(+x.min||0),0)});
   await safe(async()=>{const ws=(typeof gymLoaded!=='undefined'&&gymLoaded)?WORKOUTS:(await listDocs('gym/w-')).map(r=>r.data).filter(Boolean);
-    const W=ws.filter(w=>w&&has(w.date));S.gym=W.length;S.vol=W.reduce((a,w)=>a+(w.vol!=null?+w.vol:stats(w).vol),0);S.sets=W.reduce((a,w)=>a+(w.nsets!=null?+w.nsets:stats(w).n),0)});
+    const W=ws.filter(w=>w&&has(w.date)&&isLiftW(w));S.gym=W.length;S.vol=W.reduce((a,w)=>a+(w.vol!=null?+w.vol:stats(w).vol),0);S.sets=W.reduce((a,w)=>a+(w.nsets!=null?+w.nsets:stats(w).n),0)});
   await safe(async()=>{if(!FPROF){const p=await load('food/profile');if(p&&!FPROF)FPROF=p}
     const fd=(await Promise.all(days.map(d=>load('food/d-'+d)))).map(f=>f&&f.m?fSum(['b','l','d','s'].flatMap(k=>f.m[k]||[])):null).filter(t=>t&&t.kcal>0);
     S.kcal=wrAvg(fd.map(t=>t.kcal));S.prot=wrAvg(fd.map(t=>t.p));S.fdays=fd.length;try{S.budget=fBudget()}catch(e){}});

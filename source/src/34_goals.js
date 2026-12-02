@@ -21,7 +21,7 @@ async function gData(force){if(!force&&GD.at&&Date.now()-GD.at<90e3)return GD;
   GD.wtRaw=byDay(((wt&&wt.r)||[]).filter(x=>x.kg).map(x=>[String(x.t).slice(0,10),+x.kg]));
   GD.wt=gEma(GD.wtRaw,.1);
   GD.waist=byDay(((wa&&wa.r)||[]).map(x=>[String(x.t).slice(0,10),+x.cm]));
-  GD.gym=(gym||[]).filter(w=>w&&w.date&&w.endedAt!==null);
+  GD.gym=(gym||[]).filter(w=>w&&w.date&&w.endedAt!==null&&isLiftW(w));
   GD.sleep=byDay((sl||[]).map(r=>{try{return [r.path.slice(8),sQ(r.data)||null]}catch(_){return [null,null]}}));
   GD.mood=byDay((mo||[]).map(r=>{const xs=((r.data&&r.data.in)||[]).filter(x=>x.m);return [r.path.slice(7),xs.length?nxAvg(xs.map(moodV)):null]}));
   GD.screen=byDay((he||[]).map(r=>[r.path.slice(9),r.data&&r.data.screentime!=null?r.data.screentime/3600:null]));

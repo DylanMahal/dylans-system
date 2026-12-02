@@ -21,7 +21,7 @@ async function renderDash(){const el=$('todayDash');if(!el||typeof booted==='und
       T.push({k:'food',l:'Food',v:left>=0?left.toLocaleString('en-GB'):'+'+(-left).toLocaleString('en-GB'),s:left>=0?'calories left':'calories over',t:left<-150?'r':pp>=.8?'g':new Date().getHours()>=18&&pp<.6?'r':'a',go:'food'})}}catch(e){nxErr(e,'dash food')}
   /* training this week */
   try{const wk=wrDays(0);const ws=(typeof gymLoaded!=='undefined'&&gymLoaded)?WORKOUTS:await dashOnce('gym',6e5,async()=>(await listDocs('gym/w-')).map(r=>r.data).filter(w=>w&&w.date));
-    const n=ws.filter(w=>wk.includes(w.date)).length;const last=ws.map(w=>w.date).filter(Boolean).sort().pop();const ago=last?Math.round((new Date(DAYK+'T12:00')-new Date(last+'T12:00'))/864e5):null;
+    const lw=ws.filter(isLiftW);const n=lw.filter(w=>wk.includes(w.date)).length;const last=lw.map(w=>w.date).filter(Boolean).sort().pop();const ago=last?Math.round((new Date(DAYK+'T12:00')-new Date(last+'T12:00'))/864e5):null;
     const tg=((typeof TGA!=='undefined'&&Object.entries(TGA).find(([k])=>/gym|train|lift|workout/i.test(k)))||[])[1];const goal=tg&&tg.n||null;const dn=(new Date(DAYK+'T12:00').getDay()+6)%7+1;
     T.push({k:'gym',l:'Training',v:goal?n+'/'+goal:String(n),s:'',t:goal?(n>=goal*dn/7-.5?'g':n>=goal*dn/7-1.5?'a':'r'):ago==null?'':dashTone(ago,2,3),go:'gym'})}catch(e){nxErr(e,'dash gym')}
   /* weight rate */

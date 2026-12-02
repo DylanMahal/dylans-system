@@ -31,7 +31,7 @@ async function tgAuto(){if(tgBusy)return;tgBusy=true;const days=tgWeekDays(),A={
     A.dw={v:Math.round(m/6)/10,n:goal,unit:'h',sub:''}}catch(e){nxErr(e,'week targets')}
   try{if(typeof loadLeet==='function'&&!Object.keys(LEET.items||{}).length)await loadLeet();A.leet={v:leetWeek(),n:LEET.target||8,sub:''}}catch(e){nxErr(e,'week targets')}
   try{const ws=(typeof gymLoaded!=='undefined'&&gymLoaded)?WORKOUTS:(await listDocs('gym/w-')).map(r=>r.data).filter(Boolean);
-    A.gym={v:ws.filter(w=>w&&days.includes(w.date)&&w.endedAt!==null).length,sub:''}}catch(e){nxErr(e,'week targets')}
+    A.gym={v:ws.filter(w=>w&&days.includes(w.date)&&w.endedAt!==null&&isLiftW(w)).length,sub:''}}catch(e){nxErr(e,'week targets')}
   TGA=A;tgBusy=false;renderTargets(true)}
 function renderTargets(fromAuto){
   const rows=(M.targets||[]).filter(r=>TGK(r)!=='hide');const kinds=new Set(rows.map(TGK));
