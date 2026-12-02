@@ -447,7 +447,7 @@ function openWorkout(id){const w=WORKOUTS.find(x=>x.id===id);if(!w)return;const 
   <div class="wd-stats"><div><span>Duration</span><b class="num">${esc(dur)}</b></div><div><span>Volume</span><b class="num">${fmtVol(w.vol||stats(w).vol)}<small> kg</small></b></div><div><span>Sets</span><b class="num">${NS(w)}</b></div></div>
   ${(WPH[w.id]||[]).length?`<div class="swgal">${WPH[w.id].map(s=>`<img src="${s}" alt="">`).join('')}</div>`:''}${w.note?`<div class="wd-note">${esc(w.note)}</div>`:''}
   ${(w.prs||[]).length?`<div class="wd-prs">${w.prs.map(p=>`<div><i>PR</i><span>${esc(p.n)} ${esc(p.kind)}</span><b class="num">${esc(String(p.v))}</b></div>`).join('')}</div>`:''}
-  ${(w.ex||[]).map(x=>{const e=exOf(x);return `<div class="wd-ex"><div class="wd-exh">${thumb(e,'rth')}<div><b>${esc(e.n)}</b>${rlMini(rlScoreIn(e,x,w.date))}${x.ss?'<span class="wd-ss">Superset</span>':''}${x.note?`<small>${esc(x.note)}</small>`:''}</div></div>
+  ${(w.ex||[]).map(x=>{const e=exOf(x);return `<div class="wd-ex"><div class="wd-exh">${thumb(e,'rth')}<div><b>${esc(e.n)}</b>${rlMini(rlScoreIn(e,x,w.date))}${x.ss?'<span class="wd-ss">Superset</span>':''}</div></div>
     <div class="wd-sets">${x.sets.map((s,i)=>{const l=setLabel(x.sets,i);return `<div class="t-${s.t||'n'}"><span class="wd-n">${l}</span><span class="num">${esc(fmtSet(x,s))}</span></div>`}).join('')}</div></div>`}).join('')}
   <button class="wd-go" type="button" id="wRepeat">Repeat workout</button>
   <div class="wd-acts"><button type="button" id="wRoutine">Save routine</button><button type="button" id="wEdit">Edit</button><button type="button" class="d" id="wDel">Delete</button></div>`);
