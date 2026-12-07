@@ -269,9 +269,16 @@ function nAvatar(n,sz){const st=sz?` style="width:${sz}px;height:${sz}px;font-si
   const t=nTitle(n),ch=(Array.from(t.replace(/^[^\p{L}\p{N}\p{Extended_Pictographic}]+/u,''))[0]||'•').toUpperCase();
   let h=0;for(const c of String(n.id||t))h=(h*31+c.charCodeAt(0))>>>0;
   return `<span class="nav" aria-hidden="true" style="background:linear-gradient(135deg,hsl(${h%360} 70% 52%),hsl(${(h+50)%360} 75% 38%));${st?st.slice(8,-1):''}">${esc(ch)}</span>`}
-function nPickAv(n){const i=document.createElement('input');i.type='file';i.accept='image/*';
-  i.onchange=()=>{const f=i.files&&i.files[0];if(!f)return;const img=new Image();img.onload=()=>{const c=document.createElement('canvas');c.width=c.height=96;const x=c.getContext('2d'),m=Math.min(img.width,img.height);
-    x.drawImage(img,(img.width-m)/2,(img.height-m)/2,m,m,0,0,96,96);URL.revokeObjectURL(img.src);n.av=c.toDataURL('image/jpeg',.82);n.upd=new Date().toISOString();nSave();renderNotes()};img.src=URL.createObjectURL(f)};i.click()}
+function nPickAv(n){const id=n.id,i=document.createElement('input');i.type='file';i.accept='image/*';
+  /* iOS drops the change event of a file input that isn't in the page */
+  i.style.cssText='position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0';document.body.appendChild(i);
+  i.onchange=()=>{const f=i.files&&i.files[0];i.remove();if(!f)return;const img=new Image();
+    img.onerror=()=>{URL.revokeObjectURL(img.src);alert('Couldn\u2019t read that picture. Try a different one.')};
+    img.onload=()=>{const c=document.createElement('canvas');c.width=c.height=96;const x=c.getContext('2d'),m=Math.min(img.width,img.height);
+    x.drawImage(img,(img.width-m)/2,(img.height-m)/2,m,m,0,0,96,96);URL.revokeObjectURL(img.src);
+    /* the note may have been reloaded by sync while the photo picker was open: write to the current copy */
+    const cur=NOTES[id]||n;cur.av=c.toDataURL('image/jpeg',.82);cur.upd=new Date().toISOString();
+    if(NCUR===id)nSave();else save('notes/n-'+id,cur,true);renderNotes()};img.src=URL.createObjectURL(f)};i.click()}
 const nRx=w=>w.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
 function nHit(t,qw){return esc(t).replace(new RegExp('('+qw.map(w=>nRx(esc(w))).join('|')+')','gi'),'<mark>$1</mark>')}
 function nSnip(body,qw){const lo=body.toLowerCase();let at=-1;for(const w of qw){const i=lo.indexOf(w);if(i>=0&&(at<0||i<at))at=i}if(at<0)return '';const a=Math.max(0,at-24);return (a?'…':'')+nHit(body.slice(a,a+90),qw)}
