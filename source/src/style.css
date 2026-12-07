@@ -42,7 +42,7 @@ button,input{font:inherit;color:inherit}
 .iconbtn:hover{color:var(--fg);border-color:var(--dim)}
 .iconbtn[aria-pressed="true"]{color:var(--pink);border-color:var(--pink)}
 .tabs{flex-wrap:wrap}
-@media (max-width:1100px){.prompt{display:none}}
+@media (max-width:900px){.prompt{display:none}}
 @media (max-width:760px){.sync span,.hide-sm{display:none}.bar{gap:8px;flex-wrap:wrap}.tabs{margin-left:0;order:3;width:100%;overflow-x:auto;flex-wrap:nowrap}.tabs button{padding:7px 9px;font-size:11px;flex:none}.tabs button .k{display:none}}
 
 main{padding:clamp(18px,3vw,36px) clamp(12px,3vw,28px) 40px;max-width:1320px;margin:0 auto;position:relative}

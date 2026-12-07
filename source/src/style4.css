@@ -328,3 +328,8 @@
 #t-focus .deckseg{gap:22px;padding:0!important;margin-bottom:16px}
 #t-focus .deckseg button{height:auto;padding:4px 0 12px!important}
 .wd-ex .wexnote{display:block;font:italic 400 15px/1.35 var(--serif);color:rgba(255,255,255,.75);margin:10px 0 4px}
+/* today grid lines: inset shadows instead of per-tile borders, so every orientation draws the same lines */
+#v-today .dash-t{-webkit-appearance:none;appearance:none;border:0!important;box-shadow:inset 0 -1px 0 var(--hair)!important}
+#v-today .dash-t:nth-child(odd){box-shadow:inset -1px -1px 0 var(--hair)!important}
+@media (max-width:699px){#v-today .dash-t:last-child:nth-child(odd){box-shadow:inset 0 -1px 0 var(--hair)!important}}
+@media (min-width:700px){#v-today .dash-t,#v-today .dash-t:nth-child(odd){box-shadow:inset -1px -1px 0 var(--hair)!important}#v-today .dash-t:nth-child(4n){box-shadow:inset 0 -1px 0 var(--hair)!important}}
