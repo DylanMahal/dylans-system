@@ -124,7 +124,7 @@ function rCard(r,hot){return `<div class="rcard${hot?' hot':''}"><div class="rto
 function wCard(w){const st={vol:w.vol??stats(w).vol,n:NS(w)};const dur=w.endedAt&&w.startedAt?fmtDur(new Date(w.endedAt)-new Date(w.startedAt)):'';
   return `<div class="wcard" data-w="${esc(w.id)}">${(WPH[w.id]||[])[0]?`<img class="wcimg" src="${WPH[w.id][0]}" alt="">`:''}<div class="rtop"><b>${esc(w.name)}</b><span class="dim">${esc(nice(w.date))}</span></div><div class="wcrank">${rlChip(rlSession(w),18)}</div>
   <div class="wmeta num"><span>${dur||'—'}</span><span>${fmtVol(st.vol)} kg</span><span>${st.n||0} sets</span>${(w.prs||[]).length?`<span class="pink">${w.prs.length} PR</span>`:''}</div>
-  <div class="wex">${(w.ex||[]).map(x=>{const bs=bestSet(x);return `<div><span>${x.sets.filter(s=>s.done!==false&&s.t!=='w').length} × ${esc(exOf(x).n)}</span><span class="dim num">${bs?esc(fmtSet(x,bs)):''}</span>${x.note?`<em class="wexnote">${esc(x.note)}</em>`:''}</div>`}).join('')}</div></div>`}
+  <div class="wex">${(w.ex||[]).map(x=>{const bs=bestSet(x);return `<div><span>${x.sets.filter(s=>s.done!==false&&s.t!=='w').length} × ${esc(exOf(x).n)}</span><span class="dim num">${bs?esc(fmtSet(x,bs)):''}</span></div>`}).join('')}</div></div>`}
 function newSetsFor(x,count){const ps=prevSets(x);return Array.from({length:count},(_,i)=>({t:(ps[i]&&ps[i].t)||'n',kg:'',r:'',done:false}))}
 function exEntry(e,opt={}){const x={id:e.id,n:e.n,rest:opt.rest??(e.ty==='dur'||e.ty==='dd'?0:120),note:opt.note||'',ss:opt.ss||null,sets:[]};const ps=prevSets(x);x.sets=newSetsFor(x,opt.sets||Math.max(1,Math.min(ps.length||3,8)));if(opt.reps)x.sets.forEach(s=>s.tr=opt.reps);return x}
 function startWorkout(r){
@@ -447,7 +447,7 @@ function openWorkout(id){const w=WORKOUTS.find(x=>x.id===id);if(!w)return;const 
   <div class="wd-stats"><div><span>Duration</span><b class="num">${esc(dur)}</b></div><div><span>Volume</span><b class="num">${fmtVol(w.vol||stats(w).vol)}<small> kg</small></b></div><div><span>Sets</span><b class="num">${NS(w)}</b></div></div>
   ${(WPH[w.id]||[]).length?`<div class="swgal">${WPH[w.id].map(s=>`<img src="${s}" alt="">`).join('')}</div>`:''}${w.note?`<div class="wd-note">${esc(w.note)}</div>`:''}
   ${(w.prs||[]).length?`<div class="wd-prs">${w.prs.map(p=>`<div><i>PR</i><span>${esc(p.n)} ${esc(p.kind)}</span><b class="num">${esc(String(p.v))}</b></div>`).join('')}</div>`:''}
-  ${(w.ex||[]).map(x=>{const e=exOf(x);return `<div class="wd-ex"><div class="wd-exh">${thumb(e,'rth')}<div><b>${esc(e.n)}</b>${rlMini(rlScoreIn(e,x,w.date))}${x.ss?'<span class="wd-ss">Superset</span>':''}</div></div>
+  ${(w.ex||[]).map(x=>{const e=exOf(x);return `<div class="wd-ex"><div class="wd-exh">${thumb(e,'rth')}<div><b>${esc(e.n)}</b>${rlMini(rlScoreIn(e,x,w.date))}${x.ss?'<span class="wd-ss">Superset</span>':''}</div></div>${x.note?`<em class="wexnote">${esc(x.note)}</em>`:''}
     <div class="wd-sets">${x.sets.map((s,i)=>{const l=setLabel(x.sets,i);return `<div class="t-${s.t||'n'}"><span class="wd-n">${l}</span><span class="num">${esc(fmtSet(x,s))}</span></div>`}).join('')}</div></div>`}).join('')}
   <button class="wd-go" type="button" id="wRepeat">Repeat workout</button>
   <div class="wd-acts"><button type="button" id="wRoutine">Save routine</button><button type="button" id="wEdit">Edit</button><button type="button" class="d" id="wDel">Delete</button></div>`);

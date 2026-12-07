@@ -324,3 +324,7 @@
 .g2-st{display:inline-block}
 .g2-log[hidden]{display:none!important}
 .g2-ms li{display:block;padding:0;margin:0}
+
+#t-focus .deckseg{gap:22px;padding:0!important;margin-bottom:16px}
+#t-focus .deckseg button{height:auto;padding:4px 0 12px!important}
+.wd-ex .wexnote{display:block;font:italic 400 15px/1.35 var(--serif);color:rgba(255,255,255,.75);margin:10px 0 4px}
