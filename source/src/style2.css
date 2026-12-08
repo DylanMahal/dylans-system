@@ -2055,7 +2055,7 @@ h1,h2,h3,h4{letter-spacing:-.022em}
 .btn{font-family:var(--sf);font-size:14px;font-weight:600;letter-spacing:0;padding:9px 16px}
 .iconbtn,.chip,.seg button{font-family:var(--sf);letter-spacing:0}
 /* the vignette darkened the bars on tall phone screens — keep it under them */
-.vign{z-index:29}
+.vign{z-index:29;background:radial-gradient(ellipse 120% 100% at 50% 0%,transparent 60%,rgba(0,0,0,.6))}
 
 /* ---- page header: art backdrop, date eyebrow, large title ---- */
 .banner,.banner.slim{height:clamp(148px,20vw,196px);min-height:0;margin:0 0 20px;border:0;border-radius:24px;background:#000;isolation:isolate}
