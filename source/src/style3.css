@@ -505,3 +505,13 @@ html:has(#v-alter.aego.on){overflow-x:clip}
 /* rounded cards on the gym page already have their own outline; the hairline dividers that sat right against them read as doubled, broken edges */
 .rlwin{border-top:0!important;border-bottom:0!important;padding:14px 0!important}
 #v-gym .bigstart+.rgrid{border-top:0!important}
+/* Today keeps its cards here: give the logging panels inside them room and visible fields */
+#v-today .panel>.ph{padding:14px 16px 4px!important}
+#v-today .panel>.pb{padding:10px 16px 16px!important}
+#v-today .panel .inp{background:rgba(255,255,255,.07)!important;border-color:rgba(255,255,255,.08)!important}
+#v-today .bpgrid{align-items:end}
+
+/* buttons with an icon: keep icon and label apart and centred */
+.btn:has(>svg),.btn:has(>i){display:inline-flex;align-items:center;justify-content:center;gap:8px;line-height:1.2}
+#v-today .dp-l{grid-template-columns:repeat(auto-fit,minmax(170px,1fr))!important}
+.strip:not(:has(button)){display:none}

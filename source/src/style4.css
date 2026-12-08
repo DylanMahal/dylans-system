@@ -333,3 +333,32 @@
 #v-today .dash-t:nth-child(odd){box-shadow:inset -1px -1px 0 var(--hair)!important}
 @media (max-width:699px){#v-today .dash-t:last-child:nth-child(odd){box-shadow:inset 0 -1px 0 var(--hair)!important}}
 @media (min-width:700px){#v-today .dash-t,#v-today .dash-t:nth-child(odd){box-shadow:inset -1px -1px 0 var(--hair)!important}#v-today .dash-t:nth-child(4n){box-shadow:inset 0 -1px 0 var(--hair)!important}}
+/* daily rules: rows fill the width, one continuous rule line under each row */
+#v-today .dp-l{grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:0!important}
+#v-today .dp-r{padding:14px 14px 14px 0!important;min-height:52px}
+#v-today .dp-r i{width:22px;height:22px;flex:0 0 22px;box-sizing:border-box}
+/* NOW label stays inside the strip at either end */
+.strip .nowline.atl::before{left:0;transform:none}
+.strip .nowline.atr::before{left:auto;right:0;transform:none}
+/* week review tiles: fixed columns (2 on phones, 4 wider) with one continuous grid of lines */
+.wr-tiles .sl-note{grid-column:1/-1}
+.wr-tiles{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+.wr-tiles>.wr-tile,.wr-tiles>.wr-tile:nth-child(odd),.wr-tiles>.wr-tile:nth-child(even){border-right:0!important;border-bottom:0!important;box-shadow:inset -1px -1px 0 var(--hair)!important;padding:14px!important}
+.wr-tiles>.wr-tile:nth-child(2n+1){padding-left:0!important}
+.wr-tiles>.wr-tile:nth-child(2n){box-shadow:inset 0 -1px 0 var(--hair)!important}
+@media (min-width:700px){
+  .wr-tiles{grid-template-columns:repeat(4,minmax(0,1fr))!important}
+  .wr-tiles>.wr-tile:nth-child(n){padding-left:14px!important;box-shadow:inset -1px -1px 0 var(--hair)!important}
+  .wr-tiles>.wr-tile:nth-child(4n+1){padding-left:0!important}
+  .wr-tiles>.wr-tile:nth-child(4n){box-shadow:inset 0 -1px 0 var(--hair)!important}
+}
+/* streak cards and daily rules stretch to fill the row instead of leaving a gap on the right */
+.hk-list{grid-template-columns:repeat(auto-fit,minmax(300px,1fr))!important}
+
+/* buttons with an icon: keep icon and label apart and centred */
+.btn:has(>svg),.btn:has(>i){display:inline-flex;align-items:center;justify-content:center;gap:8px;line-height:1.2}
+#main .jw{padding-left:0!important;padding-right:0!important}
+#toolSeg button{display:flex!important;flex-direction:row!important;align-items:center!important;gap:12px!important}
+.gc-ev.sm b{display:block;flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.gc-ev.sm i{flex:0 1000 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.strip:not(:has(button)){display:none}
+.gc-ev.sm{display:flex!important;flex-direction:row!important;align-items:center!important}

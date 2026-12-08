@@ -19,7 +19,7 @@ function renderMoney(){
   $('rateLbl').textContent=gbp(M.rate,2)+'/h take-home';calc();renderActuals();
 }
 function billRow(e){return `<div class="bill" data-key="${esc(e.key)}"><span>${esc(e.name)}</span><span class="s num">${e.y?gbp(e.y)+'/yr':''} <button class="ed" type="button" data-xe="${esc(e.key)}">✎</button></span><span class="co num">${e.m?gbp(e.m,2):'<span class="dim">—</span>'}</span></div>`}
-function calc(){let v=parseFloat($('calcIn').value)||0;if($('calcCur').textContent==='$')v=usd2gbp(v);const h=M.rate?v/M.rate:0;$('calcOut').textContent=h>=1?`${h.toFixed(1)} h`:`${Math.round(h*60)} min`;$('calcNote').textContent=`That's ${(h/(M.inc.hours/21.7)).toFixed(2)} working days at your take-home rate.`}
+function calc(){let v=parseFloat($('calcIn').value)||0;if($('calcCur').textContent==='$')v=usd2gbp(v);const h=M.rate?v/M.rate:0;$('calcOut').textContent=h>=1?`${h.toFixed(1)} h`:`${Math.round(h*60)} min`;const dh=M.inc&&+M.inc.hours?M.inc.hours/21.7:0;$('calcNote').textContent=dh&&M.rate?`That's ${(h/dh).toFixed(2)} working days at your take-home rate.`:'Add your take-home pay and hours to see this.'}
 $('calcIn').oninput=calc;$('avCur').onclick=()=>{const b=$('avCur');b.textContent=b.textContent==='£'?'$':'£';b.classList.toggle('usd');FXR.get()};$('calcCur').onclick=()=>{const b=$('calcCur');b.textContent=b.textContent==='£'?'$':'£';b.classList.toggle('usd');FXR.get().then(calc);calc()};
 $('cats').onclick=e=>{const c=e.target.closest('.cat');if(!c)return;billCat=billCat===c.dataset.c?null:c.dataset.c;renderMoney();glitchAll()};
 $('cats').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.target.click()}};
