@@ -71,7 +71,7 @@ function renderFocus(){const el=$('t-focus');if(!el)return;const live=YTP&&$('mB
       <div class="fz-wk"><div class="gl" style="bottom:calc(22px + (100% - 22px) * ${(DW_TARGET/mx).toFixed(3)})"></div>${per.map((v,i)=>`<div class="d${i===6?' now':''}${v>=DW_TARGET?' hit':''}"><div class="bw"><div class="b" style="height:${(v/mx*100).toFixed(1)}%" title="${fzHm(v)}"></div></div><span class="l">${new Date(days[i]+'T12:00').toLocaleDateString('en-GB',{weekday:'narrow'})}</span></div>`).join('')}</div>
       ${today.length?`<div class="fz-log">${today.map(s=>`<div><span class="t num">${new Date(s.at).toTimeString().slice(0,5)}</span><span class="n">${esc(s.task||'Focus session')}${(s.tasks||[]).length?`<small>${s.tasks.filter(x=>x.x).length}/${s.tasks.length} tasks</small>`:''}</span><b class="num">${s.min} min</b></div>`).join('')}</div>`:`<div class="fz-empty">No sessions yet today</div>`}
     </div></div>
-    <div class="panel"><div class="ph"><span class="tag">Audio deck</span></div><div class="pb${MUSIC.showVid?' showvid':''}" id="mBox">${musicHTML()}</div></div>
+    <div class="panel"><div class="ph"><span class="tag">Audio deck</span></div><div class="pb${showVidNow()?' showvid':''}" id="mBox">${musicHTML()}</div></div>
     <div class="panel"><div class="ph"><span class="tag">Ambient</span></div><div class="pb"><div class="fz-amb" id="ambBtns">${AMBS.map(([k,l,ic])=>`<button type="button" data-amb="${k}" aria-pressed="${AMB.kind===k}"><i>${FI[ic]}</i>${l}</button>`).join('')}</div>
       <div class="fz-vol">${FI.vlo}<input type="range" id="ambVol" min="0" max="100" value="${AMB.vol}" class="fz-range" style="--v:${AMB.vol}%" aria-label="Ambient volume">${FI.vhi}</div></div></div>
   </div></div>`;
@@ -159,7 +159,8 @@ const deckNow=()=>DECKS[MUSIC.deck]?MUSIC.deck:'lofi';
 function deckSrc(){const d=deckNow();if((d===LX('dk','picks')||d==='lofi')&&VLIST[d]&&VLIST[d].length)return {type:'vids',key:d+'-vids',ids:VLIST[d],deck:d};if(d==='mine'){const s=MUSIC.list.find(x=>x.id===MUSIC.cur);return s?{...s,deck:'mine'}:null}const l=d==='scholz'?SCHOLZ:(MUSIC.decks||{})[d];return l?{type:'list',key:l,deck:d}:null}
 /* phones show the video by default (their own setting, not the synced one) */
 const PHONE=/iPhone|iPod/.test(navigator.userAgent)||(navigator.maxTouchPoints>0&&matchMedia('(max-width:520px)').matches);
-function showVidNow(){if(!PHONE)return !!MUSIC.showVid;const o=LS.get('phonevid');return o===null||o===undefined?true:!!o}
+/* the deck opens with the video hidden (just the visualiser); the button shows it for the rest of the session */
+let VIDON=false;function showVidNow(){return VIDON}
 /* the deck's video across the whole screen — over focus mode too; the timer keeps running behind it */
 function vidFull(on){const b=$('mVidBox');if(!b)return;if(on===undefined)on=!b.classList.contains('vfull');
   b.classList.toggle('vfull',on);document.body.classList.toggle('vfullon',on);let x=$('vfX');
@@ -191,7 +192,7 @@ function musicClick(e){const b=e.target.closest('button');if(!b)return;
   if(b.id==='mAdd')return addStation();
   if(b.id==='dkSave'){const p=parseYT($('dkUrl').value||'');if(!p||p.type!=='list'){flash('paste_a_playlist_link');return}MUSIC.decks={...(MUSIC.decks||{}),[deckNow()]:p.key};delete DPOS[deckNow()];LS.set('deckpos',DPOS);save('tools/music',MUSIC);musicRender(false);return}
   if(b.id==='dkEdit'){const d=deckNow();const old=(MUSIC.decks||{})[d];MUSIC.decks={...MUSIC.decks};delete MUSIC.decks[d];musicRender(false);if(old)$('dkUrl').value='https://music.youtube.com/playlist?list='+old;MUSIC.decks[d]=old;return}
-  if(b.id==='dkVid'){const nv=!showVidNow();if(PHONE)LS.set('phonevid',nv);else{MUSIC.showVid=nv;save('tools/music',MUSIC)}$('mBox').classList.toggle('showvid',nv);b.querySelector('span').textContent=(nv?'Hide':'Show')+' video';return}
+  if(b.id==='dkVid'){const nv=!showVidNow();VIDON=nv;$('mBox').classList.toggle('showvid',nv);b.querySelector('span').textContent=(nv?'Hide':'Show')+' video';return}
   if(b.id==='dkFull'){vidFull(true);return}
   if(b.id==='vfX')return;
   if(b.dataset.om){MUSIC.open={...(MUSIC.open||{}),[deckNow()]:b.dataset.om};$('dkOpen').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));save('tools/music',MUSIC);return}
