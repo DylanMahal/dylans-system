@@ -362,3 +362,15 @@
 .gc-ev.sm b{display:block;flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.gc-ev.sm i{flex:0 1000 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .strip:not(:has(button)){display:none}
 .gc-ev.sm{display:flex!important;flex-direction:row!important;align-items:center!important}
+/* Today: one line per section, even spacing above and below */
+#main #v-today .hud{border-top:1px solid var(--hair)}
+#main #v-today .hud .clockp,#main #v-today .hud .nn>.panel:first-child{border-top:0!important}
+@media (max-width:860px){#main #v-today .hud .nn>.panel:first-child{border-top:1px solid var(--hair)!important}}
+#main #v-today .panel.prog>.pb{padding:20px 0!important;align-items:center}
+#main #v-today .strip{border-top:1px solid var(--hair)!important;margin:0!important;padding:26px 0 0!important;height:auto}
+#main #v-today .strip,#main #v-today .strip button:first-child,#main #v-today .strip button:last-child{border-radius:0!important}
+#main #v-today .strip button{height:40px}
+#main #v-today .strip .nowline{top:20px}
+#main #v-today .strip button:first-child{padding-left:0}
+#main #v-today .tools{margin:14px 0 12px}
+@media (max-width:520px){#main #v-today .strip button:not(.cur) .t{visibility:hidden}}
