@@ -3000,3 +3000,7 @@ html.inkfull-on .inkfull{z-index:2147483000;background:#0a0a0a!important;backdro
 
 /* the scrim reaches well past the screen so a keyboard-shifted viewport on iOS never leaves part of the page undimmed */
 .scrim{inset:-50vh 0}
+
+/* iPad: keep the top bar clear of the system fade under the status bar */
+@media (min-width:700px) and (pointer:coarse){.bar{padding-top:calc(10px + env(safe-area-inset-top) + min(22px,env(safe-area-inset-top))).wbar{top:calc(74px + env(safe-area-inset-top))}}
+@media (min-width:900px) and (pointer:coarse){.sm-l{top:calc(92px + env(safe-area-inset-top))}}
