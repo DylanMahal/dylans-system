@@ -761,22 +761,36 @@ function cvGoal(d, f) {
 }
 
 /* ---------- YEAR: three habits as year-long grids (iPad extra-large) ---------- */
-async function raw(q) { const t = await token(), r = new Request(`${SUPA_URL}/rest/v1/kv?${q}`); r.headers = { apikey: SUPA_KEY, Authorization: `Bearer ${t}` }; const j = await r.loadJSON(); if (!Array.isArray(j)) throw new Error((j && j.message) || 'read failed'); return j }
+/* the server returns at most 1000 rows per request, so page through everything in path order */
+async function raw(q) {
+  const t = await token(), out = [];
+  for (let off = 0; ; off += 1000) {
+    const r = new Request(`${SUPA_URL}/rest/v1/kv?${q}&order=path&limit=1000&offset=${off}`); r.headers = { apikey: SUPA_KEY, Authorization: `Bearer ${t}` };
+    const j = await r.loadJSON(); if (!Array.isArray(j)) throw new Error((j && j.message) || 'read failed'); out.push(...j); if (j.length < 1000) return out;
+  }
+}
 const WEEKS = 51;
 async function dYear() {
   const k = dayK(), from = addD(monOf(k), -(WEEKS - 1) * 7), old = cache('year-sleep') || { at: '', n: {} }, enc = encodeURIComponent;
   /* sleep nights only change for the last few days, so older scores are kept from the last run */
   const sFrom = old.at && old.at > from ? addD(old.at, -3) : from;
-  const [gym, days, sl, lt, set] = await Promise.all([
+  const [gym, days, sl, lt, set, hb] = await Promise.all([
     raw('select=path,updated_at,d:data->>date,s:data->>startedAt,ns:data->>nsets&or=' + enc('(path.like.gym/w-*,path.like.gym/s-*)')),
     raw('select=path,n:data->names&path=like.' + enc('days/d-*') + '&path=gte.' + enc('days/d-' + from)),
     raw('select=path,data&path=like.' + enc('sleep/w-*') + '&path=gte.' + enc('sleep/w-' + sFrom)),
-    docs(['tools/leet']), docs(['sleep/settings'])]);
+    docs(['tools/leet']), docs(['sleep/settings']), docs(['habits/list', 'habits/log', 'gym/active'])]);
   const S = { wake: '07:30', goal: 8, ...(set['sleep/settings'] || {}) };
-  const wo = {}, lc = {}, sp = { ...old.n };
+  const wo = {}, lc = {}, sp = { ...old.n }, WRE = /gym|cardio|workout|\brun\b|lift|train/i;
   /* every session counts, gym or cardio: current ones live at gym/w-, older ones at gym/s- (those only when they had sets) */
-  gym.forEach(r => { const d = r.d || (r.s && addD(String(r.s).slice(0, 10), 0)) || (r.updated_at && new Date(new Date(r.updated_at) - 5 * 36e5).toISOString().slice(0, 10)); if (d && (r.path.startsWith('gym/w-') || +r.ns > 0)) wo[String(d).slice(0, 10)] = 1 });
-  days.forEach(r => { if ((r.n || []).some(x => /gym|cardio|workout|\brun\b|lift/i.test(String(x)))) wo[r.path.slice(7)] = 1 });
+  /* the app's day starts at 5am, so a timestamp is shifted back 5h before taking its date */
+  const lday = ts => { const t = new Date(ts); return isNaN(t) ? null : ymd(new Date(t - 5 * 36e5)) };
+  gym.forEach(r => { if (r.path === 'gym/active') return; const d = r.d || (r.s && lday(r.s)) || (r.updated_at && lday(r.updated_at)); if (d && (r.path.startsWith('gym/w-') || +r.ns > 0)) wo[String(d).slice(0, 10)] = 1 });
+  /* a session still open in the logger (never finished) counts once it has a done set */
+  const act = hb['gym/active']; if (act && act.startedAt && (act.ex || []).some(x => (x.sets || []).some(z => z.done))) { const d = lday(act.startedAt); if (d) wo[d] = 1 }
+  days.forEach(r => { if ((r.n || []).some(x => WRE.test(String(x)))) wo[r.path.slice(7)] = 1 });
+  /* ticks made on the Habits page for a workout habit (built-in gym/cardio merges or a custom one) */
+  const hl = (hb['habits/list'] || {}).list || [], hids = new Set(['mg:gym', 'mg:cardio', ...hl.filter(h => h && WRE.test(String(h.n || ''))).map(h => h.id)]);
+  Object.entries(((hb['habits/log'] || {}).d) || {}).forEach(([d, m]) => { if (m && Object.keys(m).some(id => m[id] > 0 && (hids.has(id) || WRE.test(id)))) wo[d] = 1 });
   sl.forEach(r => { if (r.data && r.data.asleep) sp[r.path.slice(8)] = sScore(r.data, S) >= 80 ? 1 : 0 });
   Object.values(((lt['tools/leet'] || {}).items) || {}).forEach(it => (it.attempts || []).forEach(a => { if (a.ok && a.d) lc[String(a.d).slice(0, 10)] = 1 }));
   cache('year-sleep', { at: k, n: sp });
@@ -784,7 +798,7 @@ async function dYear() {
 }
 function cvYear(d, f) {
   const { c, W, H } = canvas('extraLarge'), P = 18, MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], on = new Color('#5fd38d');
-  T(c, 'Habits', P, P - 2, 17, 'b'); T(c, 'Last 12 months', W - P, P + 1, 11, 'm', K.t2, 'r');
+  T(c, 'Habits', P, P - 2, 17, 'b'); T(c, STALE ? 'Not updating · ' + STALE : 'Last 12 months', W - P, P + 1, 11, 'm', STALE ? RED : K.t2, 'r');
   const gx = P + 134, cell = 9, gap = 2.4, step = cell + gap, top0 = P + 30, bh = (H - P - top0 + 6) / 3;
   d.rows.forEach(([name, set], r) => {
     const y0 = top0 + r * bh, gy = y0 + 13;
@@ -1342,7 +1356,9 @@ function wPeople(d) {
 
 /* =============================== router =============================== */
 function errW(e) { const w = base(''); sf(w, "Dylan's System", Font.semiboldSystemFont(13)); w.addSpacer(4); sf(w, e, Font.systemFont(11), GREY, 4); return w }
-async function load(mode, fn) { try { return cache(mode, await fn()) } catch (e) { const c = cache(mode); if (c) return c; throw e } }
+/* on a failed read the last good copy is shown, but STALE says why so the widget can flag it instead of silently freezing */
+let STALE = '';
+async function load(mode, fn) { try { return cache(mode, await fn()) } catch (e) { const c = cache(mode); if (c) { STALE = String((e && e.message) || e || 'offline').slice(0, 60); return c } throw e } }
 async function build(param) {
   const [mode, ...a] = String(param || 'today').split('|').map(s => s.trim()); const m = mode.toLowerCase();
   try {
