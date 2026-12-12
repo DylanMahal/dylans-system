@@ -774,11 +774,12 @@ async function dYear() {
   const k = dayK(), from = addD(monOf(k), -(WEEKS - 1) * 7), old = cache('year-sleep') || { at: '', n: {} }, enc = encodeURIComponent;
   /* sleep nights only change for the last few days, so older scores are kept from the last run */
   const sFrom = old.at && old.at > from ? addD(old.at, -3) : from;
-  const [gym, days, sl, lt, set, hb] = await Promise.all([
-    raw('select=path,updated_at,d:data->>date,s:data->>startedAt,ns:data->>nsets&or=' + enc('(path.like.gym/w-*,path.like.gym/s-*)')),
-    raw('select=path,n:data->names&path=like.' + enc('days/d-*') + '&path=gte.' + enc('days/d-' + from)),
+  /* one list of every document, filtered here: the server's prefix search has missed rows that are there, so it isn't trusted */
+  const [all, sl, lt, set, hb] = await Promise.all([
+    raw('select=path,updated_at,d:data->>date,s:data->>startedAt,ns:data->>nsets,n:data->names'),
     raw('select=path,data&path=like.' + enc('sleep/w-*') + '&path=gte.' + enc('sleep/w-' + sFrom)),
     docs(['tools/leet']), docs(['sleep/settings']), docs(['habits/list', 'habits/log', 'gym/active'])]);
+  const gym = all.filter(r => /^gym\/[ws]-/.test(r.path)), days = all.filter(r => r.path.startsWith('days/d-') && r.path >= 'days/d-' + from);
   const S = { wake: '07:30', goal: 8, ...(set['sleep/settings'] || {}) };
   const wo = {}, lc = {}, sp = { ...old.n }, WRE = /gym|cardio|workout|\brun\b|lift|train/i;
   /* every session counts, gym or cardio: current ones live at gym/w-, older ones at gym/s- (those only when they had sets) */
@@ -1428,7 +1429,8 @@ async function checkData() {
   const L = [];
   const n = async (label, q, last) => { try { const r = await raw(q); L.push(`${label}: ${r.length}${r.length && last ? '  latest ' + last(r) : ''}`) } catch (e) { L.push(`${label}: error ${e.message}`) } };
   const enc = encodeURIComponent, mx = (r, f) => r.map(f).filter(Boolean).sort().pop() || '?';
-  await n('Workouts', 'select=path,d:data->>date&path=like.' + enc('gym/w-*'), r => mx(r, x => x.d));
+  try { const al = await raw('select=path,d:data->>date'), gw = al.filter(x => x.path.startsWith('gym/w-')); L.push(`Workouts: ${gw.length}${gw.length ? '  latest ' + mx(gw, x => x.d) : ''}  (of ${al.length} docs)`) } catch (e) { L.push('Workouts: error ' + e.message) }
+  await n('Workouts by search', 'select=path&path=like.' + enc('gym/w-*'));
   await n('Old workouts', 'select=path&path=like.' + enc('gym/s-*'));
   await n('Today days', 'select=path&path=like.' + enc('days/d-*'), r => mx(r, x => x.path.slice(7)));
   await n('Sleep nights', 'select=path&path=like.' + enc('sleep/w-*'), r => mx(r, x => x.path.slice(8)));
@@ -1441,7 +1443,7 @@ async function checkData() {
   try { const t = await token(), q = new Request(`${SUPA_URL}/rest/v1/kv?select=path,updated_at&order=updated_at.desc&limit=6`); q.headers = { apikey: SUPA_KEY, Authorization: `Bearer ${t}` }; const r = await q.loadJSON(); if (!Array.isArray(r)) throw new Error((r && r.message) || 'read failed'); L.push('', 'Last saved:'); r.slice(0, 6).forEach(x => L.push(`${String(x.updated_at || '').slice(5, 16).replace('T', ' ')}  ${x.path.replace(/-.*/, '-…')}`)) } catch (e) { L.push('Last saved: error ' + e.message) }
   const a = new Alert(); a.title = 'Widget data'; a.message = 'Signed in as ' + who + '\n\n' + L.join('\n') + '\n\nCode ' + CODE_V; a.addAction('OK'); await a.present();
 }
-const CODE_V = '12-12e';
+const CODE_V = '12-12f';
 module.exports = async function main(mode) {
   const saved = mode ? PICK(mode).get() : '';
   let wp = String(args.widgetParameter || '').trim(); if (/^lock$/i.test(wp)) { LOCKBG = true; wp = '' }
