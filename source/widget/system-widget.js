@@ -1435,11 +1435,13 @@ async function checkData() {
   await n('LeetCode doc', 'select=path&path=eq.tools/leet');
   await n('All docs', 'select=path');
   try { const g = (await docs(['diag/sync']))['diag/sync']; if (g) { const f = Object.entries(g.fail || {}); L.push('', `Save errors (${String(g.at).slice(5, 16).replace('T', ' ')}): ${f.length || 'none'}`); f.slice(0, 5).forEach(([p, x]) => L.push(`${p.replace(/-.*/, '-…')} ×${x.n}: ${x.m}`)); L.push('Saved OK: ' + (Object.keys(g.ok || {}).sort().join(', ') || 'nothing')) } else L.push('', 'Save errors: no report yet') } catch (e) { }
+  /* per-device reports the app leaves on each open: what that device holds locally and what it uploaded */
+  try { const rr = await raw('select=path,data&path=like.' + enc('diag/rescue-*')); rr.sort((a, b) => String(b.data.at).localeCompare(String(a.data.at))).slice(0, 4).forEach(({ data: d }) => { const lc = Object.entries(d.local || {}).map(([k, v]) => `${k.split('/').pop()} ${v}`).join(', ') || 'nothing'; L.push('', `${d.ua || 'device'} ${String(d.at).slice(5, 16).replace('T', ' ')}${d.uid ? ' · ' + d.uid : ''}`, `holds: ${lc}`, `uploaded ${d.up} · gym tab shows ${d.app}${d.src ? ' (' + d.src + ')' : ''}${d.err ? ' · error ' + d.err : ''}`) }); if (!rr.length) L.push('', 'Device reports: none yet') } catch (e) { L.push('Device reports: error ' + e.message) }
   /* the newest writes show whether the app is saving to this database at all, and when it last did */
   try { const t = await token(), q = new Request(`${SUPA_URL}/rest/v1/kv?select=path,updated_at&order=updated_at.desc&limit=6`); q.headers = { apikey: SUPA_KEY, Authorization: `Bearer ${t}` }; const r = await q.loadJSON(); if (!Array.isArray(r)) throw new Error((r && r.message) || 'read failed'); L.push('', 'Last saved:'); r.slice(0, 6).forEach(x => L.push(`${String(x.updated_at || '').slice(5, 16).replace('T', ' ')}  ${x.path.replace(/-.*/, '-…')}`)) } catch (e) { L.push('Last saved: error ' + e.message) }
   const a = new Alert(); a.title = 'Widget data'; a.message = 'Signed in as ' + who + '\n\n' + L.join('\n') + '\n\nCode ' + CODE_V; a.addAction('OK'); await a.present();
 }
-const CODE_V = '12-12d';
+const CODE_V = '12-12e';
 module.exports = async function main(mode) {
   const saved = mode ? PICK(mode).get() : '';
   let wp = String(args.widgetParameter || '').trim(); if (/^lock$/i.test(wp)) { LOCKBG = true; wp = '' }
