@@ -76,10 +76,40 @@ function mRow(k,it){const K=MK[k],max=K.stars,p=+it.prog||0;
 function mLibrary(k){const all=mItems(k);const q=norm(MFILT.q||'');let shut={};try{shut=JSON.parse(LS.get('mshut')||'{}')}catch(e){}
   const list=all.filter(x=>!q||norm(x.title).includes(q)).sort((a,b)=>(b.upd||'')>(a.upd||'')?1:-1);
   const sec=MSTAT(k).map(([s,l])=>{const xs=list.filter(x=>(x.st||'plan')===s);if(!xs.length&&s!=='cur')return '';const open=q?true:!shut[k+s];
-    return `<section class="msec${open?' open':''}"><button type="button" class="msh" data-sec="${s}"><span>${esc(l[0].toUpperCase()+l.slice(1))}</span><span class="num">${xs.length}</span>${MSVG('<path d="M9 6l6 6-6 6"/>')}</button>${open?`<div class="mrows">${xs.map(it=>mRow(k,it)).join('')||`<div class="dim mempty">Nothing ${esc(MK[k].ing)} right now.</div>`}</div>`:''}</section>`}).join('');
+    return `<section class="msec${open?' open':''}" data-drop="${s}"><button type="button" class="msh" data-sec="${s}"><span>${esc(l[0].toUpperCase()+l.slice(1))}</span><span class="num">${xs.length}</span>${MSVG('<path d="M9 6l6 6-6 6"/>')}</button>${open?`<div class="mrows">${xs.map(it=>mRow(k,it)).join('')||`<div class="dim mempty">Nothing ${esc(MK[k].ing)} right now.</div>`}</div>`:''}</section>`}).join('');
   $('mBody').innerHTML=`<div class="ma-search mlsearch">${MSVG('<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>')}<input id="mQ" placeholder="Search your ${esc(MK[k].label)}" value="${esc(MFILT.q||'')}" autocomplete="off"></div>${all.length?sec:`<div class="dim mempty">Nothing here yet</div>`}`;
   const qi=$('mQ');qi.oninput=()=>{MFILT.q=qi.value;clearTimeout(mLibrary.t);mLibrary.t=setTimeout(()=>{mLibrary(k);const n=$('mQ');n.focus();n.setSelectionRange(n.value.length,n.value.length)},250)};
-  $('mBody').onclick=e=>{const h=e.target.closest('[data-sec]');if(h){shut[k+h.dataset.sec]=!shut[k+h.dataset.sec];LS.set('mshut',JSON.stringify(shut));mLibrary(k);return}const b=e.target.closest('[data-mkey]');if(b)mEntry(k,b.dataset.mkey)}}
+  $('mBody').onclick=e=>{if(Date.now()<MDND.skip)return;const h=e.target.closest('[data-sec]');if(h){shut[k+h.dataset.sec]=!shut[k+h.dataset.sec];LS.set('mshut',JSON.stringify(shut));mLibrary(k);return}const b=e.target.closest('[data-mkey]');if(b)mEntry(k,b.dataset.mkey)};mDnD($('mBody'))}
+/* library drag & drop: hold a row (touch) or drag it (mouse) onto another status section or the drop bar to move it */
+const MDND={p:null,t:null,g:null,bar:null,over:null,sc:null,raf:0,lx:0,ly:0,skip:0};
+function mDnD(box){const D=MDND;if(box._dnd)return;box._dnd=1;
+  box.addEventListener('dragstart',e=>{if(e.target.closest('.mrow'))e.preventDefault()});
+  box.addEventListener('pointerdown',e=>{const row=e.target.closest('.mrow');if(!row||e.button>0||D.g)return;
+    D.p={row,key:row.dataset.mkey,x:e.clientX,y:e.clientY,id:e.pointerId,touch:e.pointerType!=='mouse'};D.lx=e.clientX;D.ly=e.clientY;
+    clearTimeout(D.t);if(D.p.touch)D.t=setTimeout(()=>{D.t=null;if(D.p)mDnD.begin()},280)});
+  if(mDnD.on)return;mDnD.on=1;
+  const hit=(x,y)=>{const el=document.elementFromPoint(x,y);return el&&el.closest('[data-drop]')};
+  const mark=()=>{const d=hit(D.lx,D.ly);if(d!==D.over){D.over&&D.over.classList.remove('mover');D.over=d;d&&d.classList.add('mover')}};
+  const loop=()=>{D.raf=0;if(!D.g)return;const y=D.ly,bt=D.bar.getBoundingClientRect().top;
+    const v=y<90?-(90-y)/5:y>bt-80&&y<bt?(y-(bt-80))/5:0;if(v){const b4=D.sc.scrollTop;D.sc.scrollTop+=v;if(D.sc.scrollTop!==b4)mark()}D.raf=requestAnimationFrame(loop)};
+  mDnD.begin=()=>{const p=D.p,k=MEDIAK,it=MEDIA[k]&&MEDIA[k].items[p.key];if(!it){D.p=null;return}const r=p.row.getBoundingClientRect();
+    const g=D.g=p.row.cloneNode(true);g.className='mrow mghost';g.style.cssText=`width:${Math.min(r.width,260)}px;left:${r.left}px;top:${r.top}px`;p.ox=r.left-p.x;p.oy=r.top-p.y;
+    document.body.appendChild(g);p.row.classList.add('mdragsrc');document.body.classList.add('mdragging');
+    const bar=D.bar=document.createElement('div');bar.className='mdrop';
+    bar.innerHTML=MSTAT(k).map(([s,l])=>`<div data-drop="${s}" style="--c:${MSC[s]}"${(it.st||'plan')===s?' class="cur"':''}>${esc(l[0].toUpperCase()+l.slice(1))}</div>`).join('');document.body.appendChild(bar);
+    let e=p.row.parentElement;D.sc=document.scrollingElement;while(e&&e!==document.body){const o=getComputedStyle(e).overflowY;if((o==='auto'||o==='scroll')&&e.scrollHeight>e.clientHeight){D.sc=e;break}e=e.parentElement}
+    try{navigator.vibrate&&navigator.vibrate(12)}catch(_){}mDnD.move();loop()};
+  mDnD.move=()=>{const p=D.p;D.g.style.left=D.lx+p.ox+'px';D.g.style.top=D.ly+p.oy+'px';mark()};
+  const end=cancel=>{clearTimeout(D.t);D.t=null;const p=D.p;D.p=null;if(!D.g)return;
+    const s=!cancel&&D.over&&D.over.dataset.drop,k=MEDIAK,it=MEDIA[k]&&MEDIA[k].items[p.key];cancelAnimationFrame(D.raf);D.raf=0;
+    D.g.remove();D.bar.remove();D.over&&D.over.classList.remove('mover');p.row.classList.remove('mdragsrc');document.body.classList.remove('mdragging');D.g=D.bar=D.over=null;D.skip=Date.now()+400;
+    if(s&&it&&(it.st||'plan')!==s){it.st=s;if(s==='done'&&it.total)it.prog=+it.total;it.upd=new Date().toISOString();saveMedia(k);try{navigator.vibrate&&navigator.vibrate(8)}catch(_){}}};
+  addEventListener('pointermove',e=>{const p=D.p;if(!p||e.pointerId!==p.id)return;D.lx=e.clientX;D.ly=e.clientY;const m=Math.hypot(e.clientX-p.x,e.clientY-p.y);
+    if(!D.g){if(p.touch){if(m>8){clearTimeout(D.t);D.p=null}return}if(m<6)return;mDnD.begin();if(!D.g)return}e.preventDefault();mDnD.move()});
+  addEventListener('touchmove',e=>{if(D.g)e.preventDefault()},{passive:false});
+  addEventListener('pointerup',e=>{if(D.p&&e.pointerId===D.p.id)end(false)});
+  addEventListener('pointercancel',e=>{if(D.p&&e.pointerId===D.p.id)end(true)});
+  addEventListener('blur',()=>end(true))}
 
 /* ---- add (search) ---- */
 mAdd.seq=0;

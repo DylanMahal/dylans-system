@@ -11,7 +11,7 @@ addEventListener('pointerdown',e=>{if(!EDIT)return;const t=e.target;if(!t.closes
   /* the tap that ends a long-press must not also tick/open the thing under the finger */
   ['click','pointerup','mouseup'].forEach(ev=>addEventListener(ev,e=>{if(Date.now()<swallow){e.preventDefault();e.stopPropagation();e.stopImmediatePropagation();if(ev==='click')swallow=0}},true));
   const EDITABLE='.it,.tr,.trk,.tgt,.blk,.panel,.exp,.row';
-  const trigger=(target)=>{if(target.closest('input,textarea,select,#sheet,.drawer,.modal,#v-gym,#v-journal'))return false;if(!target.closest('#main'))return false;
+  const trigger=(target)=>{if(target.closest('input,textarea,select,#sheet,.drawer,.modal,#v-gym,#v-journal,.mrow'))return false;if(!target.closest('#main'))return false;
     const row=target.closest('.it,.tr,.trk,.tgt,[data-key]');const ed=row&&row.querySelector('.ed,[data-edit],[data-editx],[data-tedit]');
     try{navigator.vibrate&&navigator.vibrate(18)}catch(e){}
     if(ed){setEdit(false);ed.click();return true}
