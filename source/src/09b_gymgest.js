@@ -1,8 +1,10 @@
 /* ================= GYM GESTURES =================
    Hold an exercise header to reorder exercises (drag the rows, Done saves). Swipe a set left to show Delete.
    The rest dock sits just above whatever bottom bar is showing. */
-function restLift(){const d=$('restDock'),n=document.querySelector('.bnav');if(!d)return;const r=n&&getComputedStyle(n).display!=='none'?n.getBoundingClientRect():null;
-  const vh=document.documentElement.clientHeight||innerHeight;d.style.bottom=r&&r.height?Math.max(0,Math.round(vh-r.top+10))+'px':'';document.body.classList.toggle('resting',d.classList.contains('on'))}
+function restLift(){const d=$('restDock'),n=document.querySelector('.bnav');if(!d)return;const cs=n&&getComputedStyle(n);
+  /* the bar's own CSS gap from the screen bottom plus its height: iOS home-screen apps report a short viewport, so never measure against that */
+  const nb=cs&&cs.display!=='none'&&cs.position==='fixed'?(parseFloat(cs.bottom)||0)+n.offsetHeight:0;
+  d.style.bottom=nb?Math.round(nb+10)+'px':'';document.body.classList.toggle('resting',d.classList.contains('on'))}
 addEventListener('resize',()=>restLift());
 
 /* ---------- reorder ---------- */
