@@ -39,8 +39,6 @@ async function loadGym(force){
   const [a,r,l,rows]=await Promise.all([load('gym/active'),load('gym/routines'),load('gym/lib'),listDocs('gym/'),loadExDb()]);
   ACTIVE=a&&a.ex?a:null;ROUTINES={list:[],...(r||{})};GLIB={custom:[],...(l||{})};
   const ws=[];PHOTOS={};rows.forEach(x=>{if(x.path.startsWith('gym/w-')&&x.data&&x.data.date)ws.push(x.data);else if(x.path.startsWith('gym/s-')&&x.data&&x.data.date&&(x.data.nsets||0)>0)ws.push(convertOld(x.data));else if(x.path.startsWith('gym/xp-')&&x.data&&x.data.img)PHOTOS[x.path.slice(7)]=x.data.img;else if(x.path.startsWith('gym/wp-')&&x.data&&x.data.imgs)WPH[x.path.slice(7)]=x.data.imgs});
-  /* one-off rescue: sessions saved on this device that never reached the server (written before the outbox covered failed writes) */
-  if(R&&ONLINE&&!LS.get('gymrescue1')&&rows.some(x=>x.at)){try{const have=new Set(rows.map(x=>x.path)),lim=addDays(DAYK,-150);for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(!k||!k.startsWith('ds3:gym/w-'))continue;const p=k.slice(4);if(have.has(p))continue;const w=LS.get(p);if(w&&w.date&&w.date>=lim&&(w.ex||[]).length){save(p,w,true);ws.push(w)}}LS.set('gymrescue1',1)}catch(e){}}
   WORKOUTS=ws.sort((a,b)=>(b.startedAt||b.date)<(a.startedAt||a.date)?-1:1);indexEx();recountUsed();gymLoaded=true;renderGym();
 }
 let gymDefer=false;function typingInGym(){const a=document.activeElement;return a&&a.closest&&a.closest('#g-workout')&&/INPUT|TEXTAREA/.test(a.tagName)}

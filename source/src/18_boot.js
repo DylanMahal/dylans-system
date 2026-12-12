@@ -50,12 +50,19 @@ async function startApp(session){
   cur=null;go(location.hash.slice(1)||HOME,true);
   BFX('ui compiled '+(cur||'today'),78);
   await loadDay();await loadTools();loadBody();BFX('day state + tools restored',90);
-  startRealtime();startAgentLink();loadArtImages();flushOutbox();
+  startRealtime();startAgentLink();loadArtImages();flushOutbox();setTimeout(rescueLocal,3000);
   setSync(ONLINE?'on':'',ONLINE?'synced':'offline');BFX('realtime channel open',96);BFXdone('system ready');setTimeout(cacheBootVideo,600);setTimeout(()=>wotdShow(),1800);
   schedWidget();setInterval(()=>{if(!document.hidden)publishWidget()},10*60*1000);setTimeout(()=>{Promise.all([loadHabits(),loadTasks()]).catch(()=>{}).then(()=>{if(typeof pushSync==='function')pushSync()})},4000);document.addEventListener('visibilitychange',()=>{if(!document.hidden&&typeof pushSync==='function'){NQ=null;pushSync()}});
 }
 function flushOutbox(){try{const ks=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith('ds3:outbox:'))ks.push(k.slice(11))}/* 1 = saved while signed out: always send. 2 = a signed-in write that never got through: only send if the server has no copy, so it can't overwrite newer edits from another device */
   ks.forEach(async p=>{const v=LS.get(p),m=LS.get('outbox:'+p),drop=()=>localStorage.removeItem('ds3:outbox:'+p);if(v==null)return drop();if(m===2){let r;try{r=await KV.get(p)}catch(e){return}if(r!==undefined)return drop()}save(p,v,true)})}catch(e){}}
+/* documents this device holds that the server has never had (saves lost before the outbox existed) are uploaded;
+   anything the server already has is left alone, so newer edits made elsewhere are never overwritten */
+const RESCUE_RE=/^(gym\/(w-|routines$|lib$|units$)|days\/d-|tools\/(leet|focus|brick|trackers|protocols|protolog|decks|music)$|food\/|journal\/|habits\/|tasks\/|mood\/|body\/|notes\/)/;
+async function rescueLocal(){if(!R||!ONLINE)return;try{const have=new Set();for(let from=0;;from+=1000){const {data,error}=await SB.from('kv').select('path').order('path').range(from,from+999);if(error)throw error;data.forEach(r=>have.add(r.path));if(data.length<1000)break}
+  const ks=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith('ds3:'))ks.push(k.slice(4))}
+  let n=0;ks.forEach(p=>{if(!RESCUE_RE.test(p)||have.has(p)||pend[p]!=null)return;const v=LS.get(p);if(v==null||v===''||(typeof v==='object'&&!Object.keys(v).length))return;setTimeout(()=>{if(!have.has(p))save(p,v,true)},150*n++)});
+  if(n)SYNCOK['rescued '+n]=new Date().toISOString().slice(11,16)}catch(e){syncErr('rescue',e)}}
 let resumeAt=0;
 async function refreshAfterResume(){if(!booted)return;/* realtime keeps an open app current; only re-pull after a real break */if(Date.now()-resumeAt<30e3)return;resumeAt=Date.now();const g=await loadGridsFromDb(),e0=stab(EDITS.p);await loadEdits();if(!g&&stab(EDITS.p)!==e0)rebuild();const p='days/d-'+DAYK;const d=await load(p);if(d){const nd={ticks:{},water:0,msg:{},dw:0,...d};if(stab(nd)!==stab(DAY)){DAY=nd;applyTicks();renderTools()}}AGENT=await load('agent/status');agentState();const y=scrollY;if(cur==='gym'&&!typingInGym())await loadGym(true);if(typeof foodResume==='function')await foodResume().catch(()=>{});if(cur==='journal'&&jLoaded&&!jDirty){const e=await load(jpath(JDATE));if(e&&stab(e)!==stab(JE)&&document.activeElement!==$('jText')){JE=e;if(!JE.ink)JE.ink={h:PAGE_H,strokes:[]};renderJEditor(true)}}if(Math.abs(scrollY-y)>2)scrollTo(0,y)}
 async function signOut(){try{await SB.auth.signOut()}catch(e){}try{Object.keys(localStorage).filter(k=>k.startsWith('ds3:')).forEach(k=>localStorage.removeItem(k))}catch(e){}location.reload()}
