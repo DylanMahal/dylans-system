@@ -1,7 +1,8 @@
 /* ================= GYM GESTURES =================
    Hold an exercise header to reorder exercises (drag the rows, Done saves). Swipe a set left to show Delete.
    The rest dock sits just above whatever bottom bar is showing. */
-function restLift(){const d=$('restDock'),n=document.querySelector('.bnav');if(!d)return;const h=n&&getComputedStyle(n).display!=='none'?n.getBoundingClientRect().height:0;d.style.bottom=h?Math.round(h+8)+'px':''}
+function restLift(){const d=$('restDock'),n=document.querySelector('.bnav');if(!d)return;const r=n&&getComputedStyle(n).display!=='none'?n.getBoundingClientRect():null;
+  const vh=document.documentElement.clientHeight||innerHeight;d.style.bottom=r&&r.height?Math.max(0,Math.round(vh-r.top+10))+'px':'';document.body.classList.toggle('resting',d.classList.contains('on'))}
 addEventListener('resize',()=>restLift());
 
 /* ---------- reorder ---------- */
@@ -31,12 +32,18 @@ function exReorder(){if(!ACTIVE||ACTIVE.ex.length<2){closeSheet();return}
 /* ---------- swipe a set left to delete ---------- */
 (()=>{const W=$('g-workout');if(!W)return;const OPEN=-84;let s=null;
   const shut=except=>W.querySelectorAll('.srow.swo').forEach(r=>{if(r!==except){r.classList.remove('swo');r.style.transform=''}});
-  W.addEventListener('touchstart',e=>{const r=e.target.closest('.srow');if(!r||!ACTIVE){shut();return}const p=e.touches[0];
+  W.addEventListener('touchstart',e=>{if(e.target.closest('.swdel')){s=null;return}const r=e.target.closest('.srow');if(!r||!ACTIVE){shut();return}const p=e.touches[0];
     s={r,x:p.clientX,y:p.clientY,base:r.classList.contains('swo')?OPEN:0,dx:0,lock:null};shut(r)},{passive:true});
   W.addEventListener('touchmove',e=>{if(!s)return;const p=e.touches[0],dx=p.clientX-s.x,dy=p.clientY-s.y;
     if(s.lock==null&&Math.hypot(dx,dy)>8)s.lock=Math.abs(dx)>Math.abs(dy)*1.2?'x':'y';if(s.lock!=='x')return;
     e.preventDefault();s.dx=dx;const v=Math.max(OPEN-30,Math.min(0,s.base+dx));s.r.style.transition='none';s.r.style.transform=`translateX(${v}px)`;s.r.classList.add('swg')},{passive:false});
   W.addEventListener('touchend',()=>{if(!s)return;const {r}=s;r.style.transition='';r.classList.remove('swg');
     if(s.lock==='x'){const v=s.base+s.dx;if(v<OPEN/2){r.classList.add('swo');r.style.transform=`translateX(${OPEN}px)`}else{r.classList.remove('swo');r.style.transform=''}}s=null});
-  W.addEventListener('click',e=>{const b=e.target.closest('[data-swdel]');if(b){e.stopPropagation();const [xi,si]=SXY(b.dataset.swdel);mut(()=>ACTIVE.ex[xi].sets.splice(si,1));return}
+  /* Delete acts on touch-down: waiting for the click let a field's blur re-render the list first, which slid the row shut
+     and dropped the tap on the set's tick. The tap that follows is swallowed so it can't land on the row that moves up. */
+  let eat=0;
+  W.addEventListener('pointerdown',e=>{const b=e.target.closest('.swdel[data-swdel]');if(!b||!b.parentNode.querySelector('.srow.swo'))return;
+    e.preventDefault();e.stopPropagation();eat=Date.now()+700;s=null;const [xi,si]=SXY(b.dataset.swdel);try{navigator.vibrate&&navigator.vibrate(10)}catch(_){}mut(()=>ACTIVE.ex[xi].sets.splice(si,1))},true);
+  document.addEventListener('click',e=>{if(Date.now()<eat){e.stopPropagation();e.preventDefault();eat=0}},true);
+  W.addEventListener('click',e=>{const b=e.target.closest('.swdel[data-swdel]');if(b){e.stopPropagation();e.preventDefault();const [xi,si]=SXY(b.dataset.swdel);mut(()=>ACTIVE.ex[xi].sets.splice(si,1));return}
     const r=e.target.closest('.srow.swo');if(r){e.stopPropagation();e.preventDefault();shut()}},true)})();

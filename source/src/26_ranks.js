@@ -265,7 +265,7 @@ function rlSession(w,ws){ws=ws||WORKOUTS;const t=w.startedAt||w.date;const prev=
   return Math.min(21.5,Math.min(9,rlSets(w)*.45)+Math.min(5,prs*1.5)+Math.max(0,Math.min(5,(r-.6)/.8*5))+q/21*2.5)}
 /* live session for the active workout (records counted from ticked sets) */
 function rlLive(){if(!ACTIVE)return 0;const w={...ACTIVE,ex:ACTIVE.ex.map(x=>({...x,sets:x.sets.filter(s=>s.done)}))};w.vol=stats(ACTIVE).vol;
-  let n=0;ACTIVE.ex.forEach(x=>{const e=exOf(x);const b=bests(e.id,ACTIVE.id);x.sets.forEach(s=>{if(s.done&&s.t!=='w'&&isPR(e,s,b))n++})});w._prs=n;delete w.prs;return rlSession(w)}
+  let n=0;ACTIVE.ex.forEach(x=>{n+=prFlags(x,exOf(x)).filter(Boolean).length});w._prs=n;delete w.prs;return rlSession(w)}
 /* toast when a ticked set moves an exercise up a division */
 function rlUpToast(name,from,to){const a=rlOf(from),b=rlOf(to);const t=document.createElement('div');t.className='rltoast';t.style.setProperty('--rc',RL[b.t][1]);
   t.innerHTML=`${rlBadge(to,40)}<span><small>rank up ${esc(name)}</small><b>${b.name}</b><small class="dim">from ${a.name}</small></span>`;document.body.appendChild(t);

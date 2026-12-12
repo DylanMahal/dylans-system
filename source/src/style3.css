@@ -561,3 +561,14 @@ main .panel:not(.fmeal)>.pb:first-child{padding-top:var(--sp)!important}
 #v-food .fform .inp{height:44px;box-sizing:border-box;font:500 15px var(--sf)!important;letter-spacing:normal;text-transform:none}
 /* sleep: section titles on the gutter, with room under their rule */
 #v-sleep .sm-sec{margin:var(--sp) 0 12px!important;padding-top:16px!important}
+
+/* gym: the exercise picture sits level with the exercise name; muscle and rank run underneath the name */
+#g-workout .exhead{display:grid!important;grid-template-columns:64px minmax(0,1fr);gap:0 16px!important;align-items:start}
+#g-workout .exhead>.thumb{grid-column:1;grid-row:1;align-self:center}
+#g-workout .exhead>span:not(.thumb){display:contents}
+#g-workout .exhead .exname{grid-column:2;grid-row:1;align-self:center}
+#g-workout .exhead .exsub{grid-column:2;grid-row:2;margin-top:4px}
+#g-workout .exh{align-items:flex-start}#g-workout .exh>.iconbtn{flex:none;margin-top:14px}
+#g-workout .exhead .rlchip{grid-column:2;grid-row:3}
+/* rest timer showing: room under the last set so the dock never hides it */
+@media (max-width:900px){body.resting main{padding-bottom:calc(196px + env(safe-area-inset-bottom))}}
