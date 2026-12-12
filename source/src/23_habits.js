@@ -4,7 +4,11 @@
 const HCOLS=['#ff2a6d','#05d9e8','#9b5cff','#57f5a8','#ffb000','#ff6b3d','#4da3ff','#e6e6e6'];
 const HICONS='💪 🏋️ 🏃 🚶 🧘 💧 🥗 🍎 💊 🧴 🦷 🛏️ 📖 ✍️ 💻 🧠 🎯 🧹 🐈 ☀️ 🌙 🚿 🧊 📵 🚭 🍺 🍬 ☕ 🎧 🙏 💸 📞 🪥 ✂️ 👔 🔥 ⭐ ✅'.split(' ');
 let HAB={list:[]},HLOG={d:{}},habLoaded=false,HSEL=null;
-let HSLP={};async function loadHabits(){if(habLoaded){renderHabits();return}const [l,g,dd,sl,mdl,mlg]=await Promise.all([load('habits/list'),load('habits/log'),listDocs('days/d-'),listDocs('sleep/w-').catch(()=>[]),load('meds/list').catch(()=>null),listDocs('meds/log-').catch(()=>[])]);hMedIdx(mdl,mlg);(sl||[]).forEach(r=>{if(r.data&&r.data.asleep)HSLP[r.path.slice(8)]=+r.data.asleep});(dd||[]).forEach(r=>{if(r.data&&r.data.names)DNAMES[r.path.slice(7)]=r.data.names});HAB={list:[],...(l||{})};HLOG={d:{},...(g||{})};habLoaded=true;renderHabits()}
+/* sessions from the gym logger count for the Gym / Cardio habits, even on days the plan has no such item */
+let HWL=[],HWOc={src:null,n:-1,m:{}};
+function hWoDay(d){const src=(typeof gymLoaded!=='undefined'&&gymLoaded)?WORKOUTS:HWL;if(HWOc.src!==src||HWOc.n!==src.length){const m={};src.forEach(w=>{if(!w||!w.date)return;let c=false;try{c=isCardioW(w)}catch(e){}const o=m[w.date]=m[w.date]||{l:0,c:0};c?o.c++:o.l++});HWOc={src,n:src.length,m}}return HWOc.m[d]}
+const hWoN=(h,d)=>{const g=h.id==='mg:gym'||/^gym\b/i.test(h.n||''),c=!g&&(h.id==='mg:cardio'||/^cardio\b/i.test(h.n||''));if(!g&&!c)return 0;const o=hWoDay(d);return o?(g?o.l:o.c):0};
+let HSLP={};async function loadHabits(){if(habLoaded){renderHabits();return}const [l,g,dd,sl,mdl,mlg,gw]=await Promise.all([load('habits/list'),load('habits/log'),listDocs('days/d-'),listDocs('sleep/w-').catch(()=>[]),load('meds/list').catch(()=>null),listDocs('meds/log-').catch(()=>[]),listDocs('gym/w-').catch(()=>[])]);HWL=(gw||[]).map(r=>r.data).filter(w=>w&&w.date);hMedIdx(mdl,mlg);(sl||[]).forEach(r=>{if(r.data&&r.data.asleep)HSLP[r.path.slice(8)]=+r.data.asleep});(dd||[]).forEach(r=>{if(r.data&&r.data.names)DNAMES[r.path.slice(7)]=r.data.names});HAB={list:[],...(l||{})};HLOG={d:{},...(g||{})};habLoaded=true;renderHabits()}
 watch('habits/list',d=>{if(d){HAB={list:[],...d};if(cur==='streaks')renderHabits()}});
 watch('habits/log',d=>{if(d){HLOG={d:{},...d};if(cur==='streaks'&&!hHold)renderHabits()}});
 const hSave=()=>save('habits/list',HAB),hSaveLog=()=>{save('habits/log',HLOG);hWidget()};
@@ -40,10 +44,11 @@ let HMED={};function hMedIdx(ml,rows){HMED={};const nm={};((ml&&ml.meds)||[]).fo
 const hMedHit=(h,d)=>{const S=HMED[d];if(!S||!h.names)return false;return h.names.some(n=>{const a=norm(n).replace(/[^a-z0-9]/g,'');return a.length>=3&&[...S].some(b=>a===b||a.includes(b)||b.includes(a))})};
 const hIsSleep=h=>!h.names&&/^sleep$/i.test(String(h.n).trim());
 const hMan=(h,d)=>(((HLOG.d[d]||{})[h.id])||0)+(hIsSleep(h)&&HSLP[d]>=420?1:0);
-const hCnt=(h,d)=>{if(h.names){let c=hMan(h,d);if(d===DAYK&&M.plans)c+=visibleItems().filter(i=>h.names.includes(i.item.trim())&&DAY.ticks[i.tk]).length;else{c+=(DNAMES[d]||[]).filter(x=>hNm(h.names,x)).length;if(!c&&hMedHit(h,d))c=1}return c}return hMan(h,d)};
+const hCnt=(h,d)=>{if(h.names){let c=hMan(h,d)+hWoN(h,d);if(d===DAYK&&M.plans)c+=visibleItems().filter(i=>h.names.includes(i.item.trim())&&DAY.ticks[i.tk]).length;else{c+=(DNAMES[d]||[]).filter(x=>hNm(h.names,x)).length;if(!c&&hMedHit(h,d))c=1}return c}return hMan(h,d)};
 const hTarget=(h,d)=>h.names?(h.once?1:Math.max(1,hItemsFor(d||DAYK,h).length)):Math.max(1,+h.q||1);
 const hDone=(h,d)=>h.type==='neg'?hCnt(h,d)===0:hCnt(h,d)>=hTarget(h,d);
-const hDue=(h,d)=>{if(h.names)return !!h.every||hItemsFor(d,h).length>0;const dow=new Date(d+'T12:00').getDay();return h.type==='days'?(h.days||[]).includes(dow):true};
+/* a day counts when the habit was planned, or when it was done anyway (ticked on a rest day, a session logged off-plan) */
+const hDue=(h,d)=>{if(h.names)return !!h.every||hItemsFor(d,h).length>0||hCnt(h,d)>0;const dow=new Date(d+'T12:00').getDay();return h.type==='days'?(h.days||[]).includes(dow)||hMan(h,d)>0:true};
 const hAdd=(d,n)=>{const x=new Date(d+'T12:00');x.setDate(x.getDate()+n);return ymd(x)};
 const hWeekStart=d=>{const x=new Date(d+'T12:00');const k=(x.getDay()+6)%7;x.setDate(x.getDate()-k);return ymd(x)};
 function hWeekCount(h,d){const s=hWeekStart(d);let n=0;for(let i=0;i<7;i++){const k=hAdd(s,i);if(k>DAYK)break;if(hCnt(h,k)>=hTarget(h))n++}return n}

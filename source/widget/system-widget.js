@@ -793,6 +793,10 @@ async function dYear() {
   const hl = (hb['habits/list'] || {}).list || [], hids = new Set(['mg:gym', 'mg:cardio', ...hl.filter(h => h && WRE.test(String(h.n || ''))).map(h => h.id)]);
   Object.entries(((hb['habits/log'] || {}).d) || {}).forEach(([d, m]) => { if (m && Object.keys(m).some(id => m[id] > 0 && (hids.has(id) || WRE.test(id)))) wo[d] = 1 });
   sl.forEach(r => { if (r.data && r.data.asleep) sp[r.path.slice(8)] = sScore(r.data, S) >= 80 ? 1 : 0 });
+  /* LeetCode also counts when it's ticked on Today or on the Habits page */
+  days.forEach(r => { if ((r.n || []).some(x => /leet ?code/i.test(String(x)))) lc[r.path.slice(7)] = 1 });
+  const lids = new Set(hl.filter(h => h && /leet ?code/i.test(String(h.n || ''))).map(h => h.id));
+  Object.entries(((hb['habits/log'] || {}).d) || {}).forEach(([d, m]) => { if (m && Object.keys(m).some(id => m[id] > 0 && (lids.has(id) || /leet ?code/i.test(id)))) lc[d] = 1 });
   Object.values(((lt['tools/leet'] || {}).items) || {}).forEach(it => (it.attempts || []).forEach(a => { if (a.ok && a.d) lc[String(a.d).slice(0, 10)] = 1 }));
   cache('year-sleep', { at: k, n: sp });
   return { k, from, at: Date.now(), rows: [['Workout', wo], ['Sleep', sp], ['LeetCode', lc]] };
