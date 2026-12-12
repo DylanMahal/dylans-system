@@ -15,7 +15,7 @@ async function remoteWrite(p){
   try{
     while(pend[p]!==undefined&&pend[p]!==null){const v=pend[p];pend[p]=null;
       try{lastW[p]=stab(v);await KV.set(p,v)}
-      catch(e){pend[p]=pend[p]??v;setSync('','offline will retry');busy[p]=false;scheduleRetry();return}}
+      catch(e){pend[p]=pend[p]??v;setSync('',ONLINE?'save failed '+String((e&&(e.message||e.code))||e).slice(0,40):'offline will retry');busy[p]=false;scheduleRetry();return}}
     try{localStorage.removeItem('ds3:outbox:'+p)}catch(e){}setSync('on','synced');
   }finally{busy[p]=false}
 }
