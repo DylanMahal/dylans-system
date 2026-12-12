@@ -1434,11 +1434,12 @@ async function checkData() {
   await n('Sleep nights', 'select=path&path=like.' + enc('sleep/w-*'), r => mx(r, x => x.path.slice(8)));
   await n('LeetCode doc', 'select=path&path=eq.tools/leet');
   await n('All docs', 'select=path');
+  try { const g = (await docs(['diag/sync']))['diag/sync']; if (g) { const f = Object.entries(g.fail || {}); L.push('', `Save errors (${String(g.at).slice(5, 16).replace('T', ' ')}): ${f.length || 'none'}`); f.slice(0, 5).forEach(([p, x]) => L.push(`${p.replace(/-.*/, '-…')} ×${x.n}: ${x.m}`)); L.push('Saved OK: ' + (Object.keys(g.ok || {}).sort().join(', ') || 'nothing')) } else L.push('', 'Save errors: no report yet') } catch (e) { }
   /* the newest writes show whether the app is saving to this database at all, and when it last did */
   try { const t = await token(), q = new Request(`${SUPA_URL}/rest/v1/kv?select=path,updated_at&order=updated_at.desc&limit=6`); q.headers = { apikey: SUPA_KEY, Authorization: `Bearer ${t}` }; const r = await q.loadJSON(); if (!Array.isArray(r)) throw new Error((r && r.message) || 'read failed'); L.push('', 'Last saved:'); r.slice(0, 6).forEach(x => L.push(`${String(x.updated_at || '').slice(5, 16).replace('T', ' ')}  ${x.path.replace(/-.*/, '-…')}`)) } catch (e) { L.push('Last saved: error ' + e.message) }
   const a = new Alert(); a.title = 'Widget data'; a.message = 'Signed in as ' + who + '\n\n' + L.join('\n') + '\n\nCode ' + CODE_V; a.addAction('OK'); await a.present();
 }
-const CODE_V = '12-12c';
+const CODE_V = '12-12d';
 module.exports = async function main(mode) {
   const saved = mode ? PICK(mode).get() : '';
   let wp = String(args.widgetParameter || '').trim(); if (/^lock$/i.test(wp)) { LOCKBG = true; wp = '' }

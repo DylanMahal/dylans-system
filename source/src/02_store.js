@@ -15,10 +15,14 @@ async function remoteWrite(p){
   try{
     while(pend[p]!==undefined&&pend[p]!==null){const v=pend[p];pend[p]=null;
       try{lastW[p]=stab(v);await KV.set(p,v)}
-      catch(e){pend[p]=pend[p]??v;setSync('',ONLINE?'save failed '+String((e&&(e.message||e.code))||e).slice(0,40):'offline will retry');busy[p]=false;scheduleRetry();return}}
-    try{localStorage.removeItem('ds3:outbox:'+p)}catch(e){}setSync('on','synced');
+      catch(e){pend[p]=pend[p]??v;if(ONLINE)syncErr(p,e);setSync('',ONLINE?'save failed '+String((e&&(e.message||e.code))||e).slice(0,40):'offline will retry');busy[p]=false;scheduleRetry();return}}
+    try{localStorage.removeItem('ds3:outbox:'+p)}catch(e){}{const k=p.replace(/-.*/,'');if(SYNCERR[p]||!SYNCOK[k]){SYNCOK[k]=new Date().toISOString().slice(11,16);syncErr(p,null)}}const ne=Object.keys(SYNCERR).length;setSync(ne?'':'on',ne?ne+' not saving':'synced');
   }finally{busy[p]=false}
 }
+/* writes the server refuses are listed in diag/sync (written directly, so a failing path can't block it) and keep the sync label off 'synced' until they go through */
+const SYNCERR={},SYNCOK={};let syncErrT=null;
+function syncErr(p,e){if(e)SYNCERR[p]={m:String((e&&[e.code,e.message,e.details,e.hint].filter(Boolean).join(' | '))||e).slice(0,300),at:new Date().toISOString(),n:((SYNCERR[p]&&SYNCERR[p].n)||0)+1};else delete SYNCERR[p];
+  clearTimeout(syncErrT);syncErrT=setTimeout(()=>{KV.set('diag/sync',{at:new Date().toISOString(),ua:navigator.userAgent.slice(0,120),fail:SYNCERR,ok:SYNCOK}).catch(()=>{})},1500)}
 let retryT=null;function scheduleRetry(){clearTimeout(retryT);retryT=setTimeout(flushAll,8000)}
 function flushAll(){Object.keys(pend).forEach(p=>{if(pend[p]!=null)remoteWrite(p)});Object.keys(pendDel).forEach(p=>removeRemote(p))}
 addEventListener('online',()=>{ONLINE=true;flushAll()});addEventListener('offline',()=>{ONLINE=false;setSync('','offline')});
