@@ -794,11 +794,13 @@ async function dYear() {
   sl.forEach(r => { if (r.data && r.data.asleep) sp[r.path.slice(8)] = sScore(r.data, S) >= 80 ? 1 : 0 });
   Object.values(((lt['tools/leet'] || {}).items) || {}).forEach(it => (it.attempts || []).forEach(a => { if (a.ok && a.d) lc[String(a.d).slice(0, 10)] = 1 }));
   cache('year-sleep', { at: k, n: sp });
-  return { k, from, rows: [['Workout', wo], ['Sleep', sp], ['LeetCode', lc]] };
+  return { k, from, at: Date.now(), rows: [['Workout', wo], ['Sleep', sp], ['LeetCode', lc]] };
 }
 function cvYear(d, f) {
   const { c, W, H } = canvas('extraLarge'), P = 18, MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], on = new Color('#5fd38d');
-  T(c, 'Habits', P, P - 2, 17, 'b'); T(c, STALE ? 'Not updating · ' + STALE : 'Last 12 months', W - P, P + 1, 11, 'm', STALE ? RED : K.t2, 'r');
+  T(c, 'Habits', P, P - 2, 17, 'b'); /* the refresh time shows the widget is running current code and when it last read the data */
+  const upd = d.at ? new Date(d.at).toLocaleString('en-GB', { weekday: 'short', hour: '2-digit', minute: '2-digit' }) : '';
+  T(c, STALE ? 'Not updating · ' + STALE : 'Last 12 months' + (upd ? ' · updated ' + upd : ''), W - P, P + 1, 11, 'm', STALE ? RED : K.t2, 'r');
   const gx = P + 134, cell = 9, gap = 2.4, step = cell + gap, top0 = P + 30, bh = (H - P - top0 + 6) / 3;
   d.rows.forEach(([name, set], r) => {
     const y0 = top0 + r * bh, gy = y0 + 13;
@@ -837,7 +839,7 @@ function cvYearL(d, f) {
   d.rows.forEach(([name, set], r) => {
     const y0 = top0 + r * (sh + sg), gy = y0 + 20;
     let n30 = 0; for (let i = 0; i < 30; i++) if (set[addD(d.k, -i)]) n30++;
-    T(c, name, P, y0 - 1, 13, 'b'); T(c, `${n30}/30 days`, W - P, y0 + 1, 10.5, 'm', K.t3, 'r');
+    T(c, name, P, y0 - 1, 13, 'b'); T(c, r === 0 && STALE ? 'Not updating' : `${n30}/30 days`, W - P, y0 + 1, 10.5, 'm', r === 0 && STALE ? RED : K.t3, 'r');
     ['M', '', 'W', '', 'F', '', ''].forEach((l, j) => l && T(c, l, gx - 4, gy + j * step + cell / 2 - 8 * 1.35 / 2, 8, 'm', K.t3, 'r'));
     for (let w = 0; w < weeks; w++) for (let dd = 0; dd < 7; dd++) {
       const key = addD(start, w * 7 + dd); if (key > d.k) continue; const x = gx + w * step, y = gy + dd * step;

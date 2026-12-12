@@ -16,16 +16,17 @@ async function remoteWrite(p){
     while(pend[p]!==undefined&&pend[p]!==null){const v=pend[p];pend[p]=null;
       try{lastW[p]=stab(v);await KV.set(p,v)}
       catch(e){pend[p]=pend[p]??v;setSync('','offline will retry');busy[p]=false;scheduleRetry();return}}
-    setSync('on','synced');
+    try{localStorage.removeItem('ds3:outbox:'+p)}catch(e){}setSync('on','synced');
   }finally{busy[p]=false}
 }
 let retryT=null;function scheduleRetry(){clearTimeout(retryT);retryT=setTimeout(flushAll,8000)}
 function flushAll(){Object.keys(pend).forEach(p=>{if(pend[p]!=null)remoteWrite(p)});Object.keys(pendDel).forEach(p=>removeRemote(p))}
 addEventListener('online',()=>{ONLINE=true;flushAll()});addEventListener('offline',()=>{ONLINE=false;setSync('','offline')});
-function save(p,v,now){LS.set(p,v);if(!R){LS.set('outbox:'+p,1);return}pend[p]=v;clearTimeout(timers[p]);timers[p]=setTimeout(()=>remoteWrite(p),now?0:450)}
+/* every save is marked in the outbox until the server confirms it, so a write that failed (no signal) and was lost when the app closed is re-sent on the next start */
+function save(p,v,now){LS.set(p,v);LS.set('outbox:'+p,R?2:1);if(!R)return;pend[p]=v;clearTimeout(timers[p]);timers[p]=setTimeout(()=>remoteWrite(p),now?0:450)}
 const pendDel={};
 async function removeRemote(p){try{await KV.del(p);delete pendDel[p]}catch(e){scheduleRetry()}}
-function removeDoc(p){try{localStorage.removeItem('ds3:'+p)}catch(e){}delete pend[p];if(!R)return;pendDel[p]=1;removeRemote(p)}
+function removeDoc(p){try{localStorage.removeItem('ds3:'+p);localStorage.removeItem('ds3:outbox:'+p)}catch(e){}delete pend[p];if(!R)return;pendDel[p]=1;removeRemote(p)}
 /* key-order-independent JSON: Postgres jsonb reorders keys, so a plain stringify never matched our own echoes */
 const stab=v=>JSON.stringify(v,(k,x)=>x&&typeof x==='object'&&!Array.isArray(x)?Object.keys(x).sort().reduce((o,k2)=>(o[k2]=x[k2],o),{}):x);
 const clone=o=>o==null?o:JSON.parse(JSON.stringify(o));
