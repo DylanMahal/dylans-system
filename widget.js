@@ -1422,6 +1422,21 @@ async function preview(p) {
   big ? await w.presentLarge() : ['sleep', 'streak', 'goal'].includes(m) ? await w.presentSmall() : await w.presentMedium();
 }
 
+/* what the widgets can actually read: the signed-in account and how much of each kind of data it holds */
+async function checkData() {
+  let who = '?'; try { const t = await token(), b = t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'); const j = JSON.parse(Data.fromBase64String(b + '==='.slice((b.length + 3) % 4)).toRawString()); who = (j.email || '(no email)') + '\nid ' + String(j.sub || '').slice(0, 8) } catch (e) { who = 'not signed in: ' + e.message }
+  const L = [];
+  const n = async (label, q, last) => { try { const r = await raw(q); L.push(`${label}: ${r.length}${r.length && last ? '  latest ' + last(r) : ''}`) } catch (e) { L.push(`${label}: error ${e.message}`) } };
+  const enc = encodeURIComponent, mx = (r, f) => r.map(f).filter(Boolean).sort().pop() || '?';
+  await n('Workouts', 'select=path,d:data->>date&path=like.' + enc('gym/w-*'), r => mx(r, x => x.d));
+  await n('Old workouts', 'select=path&path=like.' + enc('gym/s-*'));
+  await n('Today days', 'select=path&path=like.' + enc('days/d-*'), r => mx(r, x => x.path.slice(7)));
+  await n('Sleep nights', 'select=path&path=like.' + enc('sleep/w-*'), r => mx(r, x => x.path.slice(8)));
+  await n('LeetCode doc', 'select=path&path=eq.tools/leet');
+  await n('All docs', 'select=path');
+  const a = new Alert(); a.title = 'Widget data'; a.message = 'Signed in as ' + who + '\n\n' + L.join('\n') + '\n\nCode ' + CODE_V; a.addAction('OK'); await a.present();
+}
+const CODE_V = '12-12b';
 module.exports = async function main(mode) {
   const saved = mode ? PICK(mode).get() : '';
   let wp = String(args.widgetParameter || '').trim(); if (/^lock$/i.test(wp)) { LOCKBG = true; wp = '' }
@@ -1442,7 +1457,10 @@ module.exports = async function main(mode) {
   const n = installScripts();
   const a = new Alert(); a.title = "Dylan's System widgets";
   a.message = (n ? `Added ${TYPES.length} widget scripts: ${TYPES.map(t => t[0]).join(', ')}.\n\n` : '') + 'Add a Scriptable widget, edit it, and pick one of these from the Script list. Leave Parameter empty.';
-  TYPES.forEach(t => a.addAction('Preview ' + t[0])); a.addCancelAction('Done');
-  const i = await a.presentSheet(); if (i >= 0) { const m = TYPES[i][1]; await choose(m); await preview(PICK(m).get() || m) }
+  TYPES.forEach(t => a.addAction('Preview ' + t[0])); a.addAction('Check data'); a.addAction('Sign in again'); a.addCancelAction('Done');
+  const i = await a.presentSheet();
+  if (i === TYPES.length) await checkData();
+  else if (i === TYPES.length + 1) { try { await signIn() } catch (e) { } await checkData() }
+  else if (i >= 0) { const m = TYPES[i][1]; await choose(m); await preview(PICK(m).get() || m) }
   Script.complete();
 };
