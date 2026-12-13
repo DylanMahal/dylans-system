@@ -62,6 +62,7 @@ function renderFocus(){const el=$('t-focus');if(!el)return;const live=YTP&&$('mB
       <label class="fz-row"><span class="fz-ic g">${FI.moon}</span><span class="fz-t"><b>Auto break</b><small>Breaks start on their own</small></span><input type="checkbox" class="sl-sw" id="fPomo"${FOCUS.pomo?' checked':''}></label>
       ${FOCUS.pomo?`<div class="fz-row"><span class="fz-ic b">${FI.cup}</span><span class="fz-t"><b>Break length</b></span><div class="fz-step" id="fBrk"><button type="button" data-b="-5" aria-label="Shorter break">−</button><span class="num" id="fBrkV">${FOCUS.brk} min</span><button type="button" data-b="5" aria-label="Longer break">+</button></div></div>`:''}
       <button type="button" class="fz-row tap" id="fFull"><span class="fz-ic p">${FI.full}</span><span class="fz-t"><b>Focus mode</b><small>Full screen, nothing else</small></span><span class="fz-chev">${FI.chev}</span></button>
+      <div class="fz-row" id="fBrick"><span class="fz-ic p"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span><span class="fz-t"><b>Brick</b><small id="fBrickS">Locks iPhone + iPad</small></span><button type="button" class="fz-bk" id="fBrickGo" hidden>Brick</button></div>
     </div>
   </div></div>
   <div class="fside">
@@ -108,7 +109,7 @@ function bindFocus(keepDeck){
   $('tmStep').onclick=e=>{const b=e.target.closest('button');if(!b||TM.end)return;setLen(Math.max(5,Math.min(240,TM.len+(+b.dataset.d))))};
   $('fPomo').onchange=e=>{FOCUS.pomo=e.target.checked;save('tools/focus',FOCUS);setTimeout(renderFocus,220)};
   if($('fBrk'))$('fBrk').onclick=e=>{const b=e.target.closest('button');if(!b)return;FOCUS.brk=Math.max(5,Math.min(30,(FOCUS.brk||10)+(+b.dataset.b)));$('fBrkV').textContent=FOCUS.brk+' min';save('tools/focus',FOCUS);drawTimer()};
-  $('fFull').onclick=openFocusMode;fzClBind();
+  $('fFull').onclick=openFocusMode;if(typeof bRowBind==='function')bRowBind();fzClBind();
   $('mBox').onclick=musicClick;vizAttach($('vizC'));
   $('ambBtns').onclick=e=>{const b=e.target.closest('[data-amb]');if(!b)return;ambient(AMB.kind===b.dataset.amb?null:b.dataset.amb);$('ambBtns').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.amb===AMB.kind))};
   $('ambVol').oninput=e=>{AMB.vol=+e.target.value;LS.set('amb',{vol:AMB.vol});if(AMB.g)AMB.g.gain.value=AMB.vol/100*.6};

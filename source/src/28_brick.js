@@ -23,7 +23,7 @@ async function loadBrick(){if(brickLoaded){renderBrick();return}
   renderBrick()}
 const bSave=()=>save('tools/brick',BRICK,true);
 /* another device bricked or unbricked: follow it live */
-watch('tools/brick',d=>{if(!d||!brickLoaded)return;BRICK={...BRICK,...d};if(cur==='tools'&&TOOLV==='brick')renderBrick();else if(typeof toolCardSubs==='function'&&$('tcBrick'))toolCardSubs()});
+watch('tools/brick',d=>{if(!d||!brickLoaded)return;BRICK={...BRICK,...d};if(cur==='tools')renderBrick();else if(typeof toolCardSubs==='function'&&$('tcBrick'))toolCardSubs()});
 /* fire a Shortcut by name. Needs a real tap, so only call this from a click handler.
    An <a> click is used rather than location.href so a missing handler can't blank the page. */
 const bIOS=()=>/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
@@ -95,7 +95,7 @@ function renderBrick(){const el=$('t-brick');if(!el)return;if(!brickLoaded){load
       <div class="bk-bars">${per.map((v,i)=>`<div><em class="num">${v?(v/60).toFixed(1)+'h':''}</em><span style="height:${(v/mx*100).toFixed(1)}%"${days[i]===DAYK?' class="t"':''}></span><small>${new Date(days[i]+'T12:00').toLocaleDateString('en-GB',{weekday:'narrow'})}</small></div>`).join('')}</div>
       ${log.length?`<div class="sl-rows bk-log">${log.map(s=>`<div><span><i class="dot" style="background:${s.broke?'#ff453a':'#30d158'}"></i>${new Date(s.at).toTimeString().slice(0,5)}<small>${s.broke?'ended early':'completed'}</small></span><b class="num">${bHM(s.min)}</b></div>`).join('')}</div>`:''}</div>
   </div></div>`;
-  bindBrick();if(typeof toolCardSubs==='function')toolCardSubs();clearInterval(brickTick);if(BRICK.on)brickTick=setInterval(()=>{if(cur==='tools'&&TOOLV==='brick'&&!document.hidden){const x=bLeft();if(x===0){bEnd(true);return}const t=$('bkLeft');if(!t)return;if(x!=null){t.textContent=bHMS(x);const r=$('bkRing'),T=(BRICK.until-BRICK.since)/1000;if(r)r.setAttribute('stroke-dasharray',Math.max(0,Math.min(100,(1-x/T)*100)).toFixed(2)+' 100')}else t.textContent=bHM(bMin(BRICK.since,Date.now()))}},1000)}
+  bindBrick();bRowSync();if(typeof toolCardSubs==='function')toolCardSubs();clearInterval(brickTick);if(BRICK.on)brickTick=setInterval(()=>{if(cur==='tools'&&!document.hidden){const x=bLeft();if(x===0){bEnd(true);return}bRowSync();if(TOOLV!=='brick')return;const t=$('bkLeft');if(!t)return;if(x!=null){t.textContent=bHMS(x);const r=$('bkRing'),T=(BRICK.until-BRICK.since)/1000;if(r)r.setAttribute('stroke-dasharray',Math.max(0,Math.min(100,(1-x/T)*100)).toFixed(2)+' 100')}else t.textContent=bHM(bMin(BRICK.since,Date.now()))}},1000)}
 function bindBrick(){
   if($('bkOn'))$('bkOn').onclick=()=>{bStart(BRICK.pre==null?25:BRICK.pre)};
   if($('bkPre'))$('bkPre').onclick=e=>{const b=e.target.closest('button');if(!b)return;let m=b.dataset.m;
@@ -111,6 +111,14 @@ function bindBrick(){
   document.querySelectorAll('#t-brick [data-age]').forEach(b=>b.onclick=()=>{BRICK.ageTmp=Math.max(10,Math.min(90,(BRICK.ageTmp||21)+ +b.dataset.age));renderBrick()});
   if($('bkAgeOk'))$('bkAgeOk').onclick=()=>{BRICK.age=BRICK.ageTmp||21;delete BRICK.ageTmp;bSave();renderBrick()};
   document.querySelectorAll('#t-brick [data-gh]').forEach(b=>b.onclick=()=>{BRICK.goalH=Math.max(0,Math.min(12,(BRICK.goalH==null?2:+BRICK.goalH)+ +b.dataset.gh));bSave();renderBrick()});}
+/* the one-line brick row on the focus page */
+const bPreLab=m=>m>=60?(m/60+'h').replace('.5h','½h'):m+'m';
+function bRowSync(){const s=$('fBrickS'),b=$('fBrickGo');if(!s||!b)return;
+  if(!brickLoaded){s.textContent='Locks iPhone + iPad';b.hidden=true;return}
+  if(BRICK.on){const l=bLeft();s.textContent=l!=null?'Locked · '+bHMS(l)+' left':'Locked';b.hidden=true}
+  else{s.textContent='Locks iPhone + iPad';b.hidden=false;b.textContent='Brick '+bPreLab(BRICK.pre==null?25:BRICK.pre)}}
+function bRowBind(){const b=$('fBrickGo');if(!b)return;if(!brickLoaded)loadBrick();bRowSync();
+  b.onclick=()=>{if(!BRICK.on)bStart(BRICK.pre==null?25:BRICK.pre)}}
 /* called by the focus timer */
 function brickAuto(on,mins){if(!BRICK.auto||!BRICK.sOn)return;
   if(on){if(!BRICK.on&&mins>0)bStart(mins)}else if(BRICK.on)bEnd(true)}
