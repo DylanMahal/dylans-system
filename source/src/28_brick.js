@@ -124,7 +124,7 @@ function bSetup(ready){const c=window.APP_CONFIG||{},ref=((c.supabaseUrl||'').ma
     ${n<S.length?`<p class="bk-p">One tap on Brick then locks your iPhone and iPad together. You're on the <b>${dev}</b>; steps marked "${other} too" need doing there as well.</p>`:''}
     <div class="bkw-list">${S.map((x,i)=>`<div class="bkw-s${x.ok?' ok':''}${x.id===openId?' open':''}"><button type="button" class="bkw-hd" data-open="${x.id}"><i>${x.ok?'✓':i+1}</i><span><b>${x.t}</b><small>${x.w}</small></span></button>
       ${x.id===openId?`<div class="bkw-bd">${x.b}${x.auto===undefined?`<button type="button" class="btn sm bkw-done" data-done="${x.id}" data-once="${x.once?1:''}">${x.ok?'Not done':'Done, next step'}</button>`:''}</div>`:''}</div>`).join('')}</div>
-    <div class="bkw-test"><button class="btn p bk-wide" type="button" id="bkTestOn"${BRICK.on?' disabled':''}>Test: lock both for 2 min</button>
+    <div class="bkw-test"><button class="btn p bk-wide" type="button" id="bkTestOn"${BRICK.on?' disabled':''}>Test: lock both for 5 min</button>
       <p class="sl-note">Both devices should lock within a few seconds and unlock by themselves. Not logged.</p>
       <label class="bk-frow"><span>Lock shortcut name<small>only if you named Shortcut 1 differently</small></span><input class="inp" id="bkSOn" value="${esc(BRICK.sOn||'')}" placeholder="Brick On"></label></div></div>`}
 function renderBrick(){const el=$('t-brick');if(!el)return;if(!brickLoaded){loadBrick();return}
@@ -174,7 +174,7 @@ function bindBrick(){
   if($('bkStrict'))$('bkStrict').onchange=e=>{BRICK.strict=e.target.checked;bSave()};
   const nm=(id,k)=>{const n=$(id);if(n)n.oninput=e=>{BRICK[k]=e.target.value.trim();clearTimeout(bindBrick['t'+k]);bindBrick['t'+k]=setTimeout(bSave,700)}};
   nm('bkSOn','sOn');
-  if($('bkTestOn'))$('bkTestOn').onclick=()=>{if(!BRICK.on)bStart(2,true)};
+  if($('bkTestOn'))$('bkTestOn').onclick=()=>{if(!BRICK.on)bStart(5,true)};
   if($('bkHere'))$('bkHere').onclick=()=>bRun('Brick Sync');
   document.querySelectorAll('#t-brick [data-cpt]').forEach(b=>b.onclick=()=>bCopy(b.dataset.cpt,b));
   document.querySelectorAll('#t-brick [data-open]').forEach(b=>b.onclick=()=>{const id=b.dataset.open,on=b.parentNode.classList.contains('open');bSetup.open=on?'-':id;renderBrick()});
