@@ -161,7 +161,7 @@ function wotdOpen(day){const [w,pos,pr,def,ex]=wotdPick(day);wotdCss();
   document.addEventListener('keydown',key);document.body.appendChild(bg);
   requestAnimationFrame(()=>requestAnimationFrame(()=>bg.classList.add('on')))}
 
-async function wotdShow(tries){tries=tries||0;
+async function wotdShow(tries){if(APP==='body')return; /* main app only */tries=tries||0;
   /* wait for the boot screen to clear */
   const bf=document.getElementById('bootfx');
   if(bf&&bf.isConnected&&getComputedStyle(bf).display!=='none'&&getComputedStyle(bf).visibility!=='hidden'&&tries<20){setTimeout(()=>wotdShow(tries+1),500);return}
