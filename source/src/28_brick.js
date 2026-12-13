@@ -131,8 +131,8 @@ function renderBrick(){const el=$('t-brick');if(!el)return;if(!brickLoaded){load
           <button class="btn sm" type="button" data-cp="sync">Copy sync link</button></li>
         <li><div><b>Automation</b><em>iPhone and iPad</em></div>
           <p>Shortcuts → Automation → <b>+</b> → Focus → <b>Brick</b> → When Turning On → <b>Run Immediately</b> → Run Shortcut <b>Brick Sync</b>.</p></li>
-        <li><div><b>Lock screen</b><em>optional, each device</em></div>
-          <p>Covers Jomo's grey block screen with this app's own. Shortcut <b>Brick Screen</b>: <i>Get Contents of URL</i> (sync link) → <i>Get Dictionary Value</i> <code>state</code> → <i>If</i> is <code>on</code>: <i>Open URLs</i> (lock link). Then Automation → App → the same apps → Is Opened → Run Immediately → Brick Screen.</p>
+        <li><div><b>Lock screen</b><em>recommended, each device</em></div>
+          <p>Opens this app's lock screen over Jomo's, and clears a block that's stuck after time is up. Shortcut <b>Brick Screen</b>: <i>Get Contents of URL</i> (sync link) → <i>Get Dictionary Value</i> <code>state</code> → <i>If</i> is <code>on</code>: <i>Open URLs</i> (lock link). <i>Otherwise</i>: Jomo's stop session action. Then Automation → App → the same apps → Is Opened → Run Immediately → Brick Screen.</p>
           <button class="btn sm" type="button" data-cp="lock">Copy lock link</button> <button class="btn sm" type="button" data-cp="see">Preview</button></li>
       </ol>
       <div class="bk-form" style="margin-top:6px"><label class="bk-frow"><span>Lock shortcut<small>must match the name exactly</small></span><input class="inp" id="bkSOn" value="${esc(BRICK.sOn||'')}" placeholder="Brick On"></label></div>
