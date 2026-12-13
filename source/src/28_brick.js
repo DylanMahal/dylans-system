@@ -102,9 +102,7 @@ function bSetup(ready){const c=window.APP_CONFIG||{},ref=((c.supabaseUrl||'').ma
     {id:'jomo',t:'Make the Jomo rule on this '+dev,w:'do this on the '+other+' too',
       b:`<ol class="bkw-ol"><li>Jomo → <b>Rules</b> → <b>Start blocking</b> → <b>Block now</b></li><li>Tap the name at the top and call it ${cp('Brick')}</li><li>Tap <b>Block</b> and tick the apps to block</li><li>Leave <b>Active</b>, <b>Unlocks</b> and <b>Strict Mode</b> as they are</li><li>Tap <b>New template</b> (not Start)</li></ol><p class="bkw-tip">No Plus needed. Same name on both devices.</p>`},
     {id:'on',once:1,t:'Shortcut 1: Brick On',w:'once, iCloud copies it',
-      b:`<p>Make a new shortcut called ${cp('Brick On')} with one action:</p>
-        <div class="bkw-sc">${act('Set Focus','Turn <i>Brick</i> <i>On</i> Until <i>Time</i>, Time = <i>Shortcut Input</i>')}</div>
-        <p class="bkw-tip">Search the actions for ${cp('Set Focus')}. Tap the arrow on the action to see <i>Until</i>.</p><div class="bkw-btns">${NEW}</div>`},
+      b:`<ol class="bkw-ol"><li>Tap <b>New shortcut</b> below, tap the name at the top, call it ${cp('Brick On')}</li><li>Search the actions for ${cp('Set Focus')} and add it. It reads <i>Turn Do Not Disturb Off</i></li><li>Tap <b>Do Not Disturb</b> → pick <b>Brick</b>. That list only shows Focuses, so this Brick is the Focus from step 2, not Jomo's</li><li>Tap <b>Off</b> so it says <b>On</b></li><li>Tap the <b>›</b> arrow on the action → <b>Until</b> → <b>Time</b></li><li>Tap the <b>Time</b> field → <b>Shortcut Input</b></li><li>Tap <b>Done</b></li></ol><div class="bkw-btns">${NEW}</div>`},
     {id:'sync',once:1,t:'Shortcut 2: Brick Sync',w:'once, iCloud copies it',
       b:`<p>New shortcut called ${cp('Brick Sync')}:</p>
         <div class="bkw-sc">${act('Wait','2 seconds')}${act('Get Contents of URL','paste the sync link')}${act('Get Dictionary Value','Value for <i>state</i>')}${act('If','<i>Dictionary Value</i> is <i>on</i>')}
