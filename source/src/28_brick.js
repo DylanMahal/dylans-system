@@ -105,8 +105,8 @@ function bSetup(ready){const c=window.APP_CONFIG||{},ref=((c.supabaseUrl||'').ma
       b:`<ol class="bkw-ol"><li>Tap <b>New shortcut</b> below, tap the name at the top, call it ${cp('Brick On')}</li><li>Search the actions for ${cp('Set Focus')} and add it. It reads <i>Turn Do Not Disturb Off</i></li><li>Tap <b>Do Not Disturb</b> → pick <b>Brick</b>. That list only shows Focuses, so this Brick is the Focus from step 2, not Jomo's</li><li>Tap <b>Off</b> so it says <b>On</b></li><li>Tap the <b>›</b> arrow on the action → <b>Until</b> → <b>Time</b></li><li>Tap the <b>Time</b> field → <b>Shortcut Input</b></li><li>It should now read: <i>Turn Brick On until Time Shortcut Input</i>. Tap <b>‹</b> to save</li></ol><div class="bkw-btns">${NEW}</div>`},
     {id:'sync',once:1,t:'Shortcut 2: Brick Sync',w:'once, iCloud copies it',
       b:`<p>New shortcut called ${cp('Brick Sync')}:</p>
-        <div class="bkw-sc">${act('Wait','2 seconds')}${act('Get Contents of URL','paste the sync link')}${act('Get Dictionary Value','Value for <i>state</i>')}${act('If','<i>Dictionary Value</i> is <i>on</i>')}
-          ${act('Get Dictionary Value','Value for <i>until</i> in <i>Contents of URL</i>','in')}${act('Start Session (Jomo)','pick <i>Brick</i>, timing <i>Until Date</i>, then set the date to <i>Dictionary Value</i>','in')}${act('End If','')}</div>
+        <div class="bkw-sc">${act('Wait','2 seconds')}${act('Get Contents of URL','paste the sync link')}${act('Get Dictionary Value','Get <i>Value</i> for <i>until</i> in <i>Contents of URL</i>')}${act('Jomo: start a session','search <i>Jomo</i> in the actions to find it; pick <i>Brick</i>, timing <i>Until Date</i>, date <i>Dictionary Value</i>')}</div>
+
         <div class="bkw-btns"><button class="btn p sm" type="button" data-cp="sync">Copy sync link</button>${NEW}</div>`},
     {id:'auto',t:'Automation on this '+dev,w:'do this on the '+other+' too',
       b:`<ol class="bkw-ol"><li>Shortcuts → <b>Automation</b> → <b>+</b></li><li><b>Focus</b> → <b>Brick</b> → <b>When Turning On</b></li><li><b>Run Immediately</b> → Next</li><li>Pick <b>Brick Sync</b></li></ol><div class="bkw-btns">${OPEN}</div>`},
