@@ -29,7 +29,7 @@ const bSyncURL=()=>{const c=window.APP_CONFIG||{};return (c.supabaseUrl||'').rep
 const bLockURL=()=>new URL('lock.html',location.href).href+'#'+BRICK.tok;
 let bSrv='';/* '', 'ok', 'missing', 'off' (offline or other error) */
 async function bCheck(){try{const r=await fetch(bSyncURL(),{cache:'no-store'});const j=r.ok?await r.json():null;bSrv=j&&j.state?'ok':(r.status===404||r.status===400?'missing':'off')}catch(e){bSrv='off'}
-  if(cur==='tools'&&TOOLV==='brick'&&$('bkSrv'))renderBrick()}
+  if(cur==='tools'&&TOOLV==='brick')renderBrick()}
 const BRICK_SQL=`create or replace function public.brick_state(tok text) returns json
 language sql stable security definer set search_path = public as $$
   select coalesce((
@@ -85,6 +85,50 @@ function bLife(){const ks=Object.keys(BST).sort().slice(-7),vals=ks.map(k=>bSTh(
     <div class="bk-keys"><span><i style="background:var(--pink)"></i>phone ${yrs.toFixed(1)}y</span><span><i style="background:#5e5ce6"></i>sleep ${sl.toFixed(0)}y</span><span><i style="background:rgba(255,255,255,.3)"></i>everything else ${Math.max(0,free).toFixed(1)}y</span></div>
     <div class="bk-goal"><div><span>Cut it to</span><div class="bk-step"><button type="button" data-gh="-0.5" aria-label="Less">−</button><b class="num">${String(goal).replace(/\.0$/,'')}h</b><button type="button" data-gh="0.5" aria-label="More">+</button></div><span>a day</span></div>
       <div class="bk-back"><b class="num">+${back.toFixed(1)} years</b><span>of your life back</span></div></div></div>`}
+/* setup: a guided checklist, one step open at a time. "once" steps tick in kv (shared), "here" steps per device */
+const bDev=()=>/iPad/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)?'iPad':'iPhone';
+const bHereDone=()=>LS.get('bkdone')||{};
+function bSetup(ready){const c=window.APP_CONFIG||{},ref=((c.supabaseUrl||'').match(/\/\/([^.]+)\./)||[])[1]||'',dev=bDev(),other=dev==='iPad'?'iPhone':'iPad';
+  const cp=(v,lab)=>`<button type="button" class="bkw-v" data-cpt="${esc(v)}">${esc(lab||v)}</button>`;
+  const act=(name,detail,cls)=>`<div class="bkw-a${cls?' '+cls:''}"><b>${name}</b>${detail?`<span>${detail}</span>`:''}</div>`;
+  const NEW='<a class="btn sm" href="shortcuts://create-shortcut">New shortcut</a>',OPEN='<a class="btn sm" href="shortcuts://">Open Shortcuts</a>';
+  const S=[
+    {id:'srv',once:1,t:'Switch on sync',w:'once, 20 seconds',auto:bSrv==='ok',
+      b:`<p>Copies the code and opens Supabase on a new query. Paste it, tap <b>Run</b>, come back.</p>
+        <div class="bkw-btns"><a class="btn p sm" href="https://supabase.com/dashboard/project/${ref}/sql/new" target="_blank" rel="noopener" data-cp="sql">Copy &amp; open Supabase</a></div>
+        <div class="bkw-st">${bSrv==='ok'?'Ready':bSrv==='missing'?'Not run yet':bSrv==='off'?'Can\'t check right now':'Checking…'} · <button type="button" class="bk-link" data-recheck>check again</button></div>`},
+    {id:'focus',once:1,t:'Make the Brick Focus',w:'once, on either device',
+      b:`<ol class="bkw-ol"><li>Settings → <b>Focus</b> → <b>+</b> → <b>Custom</b></li><li>Name it ${cp('Brick')}, pick any icon, tap through to the end</li><li>Back on the Focus list, switch on <b>Share Across Devices</b></li></ol>`},
+    {id:'jomo',t:'Make the Jomo rule on this '+dev,w:'do this on the '+other+' too',
+      b:`<ol class="bkw-ol"><li>Jomo → <b>Rules</b> → <b>+</b></li><li>Name it ${cp('Brick')}</li><li>Pick the apps to block</li><li>Switch on <b>Strict Mode</b> and save</li></ol>`},
+    {id:'on',once:1,t:'Shortcut 1: Brick On',w:'once, iCloud copies it',
+      b:`<p>Make a new shortcut called ${cp('Brick On')} with one action:</p>
+        <div class="bkw-sc">${act('Set Focus','Turn <i>Brick</i> <i>On</i> Until <i>Time</i>, Time = <i>Shortcut Input</i>')}</div>
+        <p class="bkw-tip">Search the actions for ${cp('Set Focus')}. Tap the arrow on the action to see <i>Until</i>.</p><div class="bkw-btns">${NEW}</div>`},
+    {id:'sync',once:1,t:'Shortcut 2: Brick Sync',w:'once, iCloud copies it',
+      b:`<p>New shortcut called ${cp('Brick Sync')}:</p>
+        <div class="bkw-sc">${act('Wait','2 seconds')}${act('Get Contents of URL','paste the sync link')}${act('Get Dictionary Value','Value for <i>state</i>')}${act('If','<i>Dictionary Value</i> is <i>on</i>')}
+          ${act('Get Dictionary Value','Value for <i>until</i> in <i>Contents of URL</i>','in')}${act('Start Session','Jomo · <i>Brick</i> · Until Date = <i>Dictionary Value</i>','in')}${act('End If','')}</div>
+        <div class="bkw-btns"><button class="btn p sm" type="button" data-cp="sync">Copy sync link</button>${NEW}</div>`},
+    {id:'auto',t:'Automation on this '+dev,w:'do this on the '+other+' too',
+      b:`<ol class="bkw-ol"><li>Shortcuts → <b>Automation</b> → <b>+</b></li><li><b>Focus</b> → <b>Brick</b> → <b>When Turning On</b></li><li><b>Run Immediately</b> → Next</li><li>Pick <b>Brick Sync</b></li></ol><div class="bkw-btns">${OPEN}</div>`},
+    {id:'scr',once:1,t:'Shortcut 3: Brick Screen',w:'once, recommended',
+      b:`<p>Shows this app's lock screen instead of Jomo's, and clears a block that sticks after time's up. New shortcut called ${cp('Brick Screen')}:</p>
+        <div class="bkw-sc">${act('Get Contents of URL','paste the sync link')}${act('Get Dictionary Value','Value for <i>state</i>')}${act('If','<i>Dictionary Value</i> is <i>on</i>')}
+          ${act('Open URLs','paste the lock link','in')}${act('Otherwise','')}${act('Stop Session','Jomo (its end or stop action)','in')}${act('End If','')}</div>
+        <div class="bkw-btns"><button class="btn p sm" type="button" data-cp="sync">Copy sync link</button><button class="btn sm" type="button" data-cp="lock">Copy lock link</button>${NEW}</div>`},
+    {id:'scra',t:'App automation on this '+dev,w:'do this on the '+other+' too',
+      b:`<ol class="bkw-ol"><li>Shortcuts → <b>Automation</b> → <b>+</b> → <b>App</b></li><li>Choose the same apps you block in Jomo</li><li><b>Is Opened</b> → <b>Run Immediately</b> → Next</li><li>Pick <b>Brick Screen</b></li></ol><div class="bkw-btns">${OPEN}</div>`}];
+  const D={...(BRICK.done||{})},H=bHereDone();S.forEach(x=>x.ok=x.auto||(x.once?D[x.id]:H[x.id]));
+  const n=S.filter(x=>x.ok).length;bSetup.left=S.length-n;const curI=S.findIndex(x=>!x.ok),openId=bSetup.open||(curI>=0?S[curI].id:'');
+  return `<div class="bk-card bkw"><div class="bk-h"><span>Setup</span><em>${n} of ${S.length} done${n<S.length?' · about 10 min':''}</em></div>
+    <div class="bkw-bar"><i style="width:${(n/S.length*100).toFixed(0)}%"></i></div>
+    ${n<S.length?`<p class="bk-p">One tap on Brick then locks your iPhone and iPad together. You're on the <b>${dev}</b>; steps marked "${other} too" need doing there as well.</p>`:''}
+    <div class="bkw-list">${S.map((x,i)=>`<div class="bkw-s${x.ok?' ok':''}${x.id===openId?' open':''}"><button type="button" class="bkw-hd" data-open="${x.id}"><i>${x.ok?'✓':i+1}</i><span><b>${x.t}</b><small>${x.w}</small></span></button>
+      ${x.id===openId?`<div class="bkw-bd">${x.b}${x.auto===undefined?`<button type="button" class="btn sm bkw-done" data-done="${x.id}" data-once="${x.once?1:''}">${x.ok?'Not done':'Done, next step'}</button>`:''}</div>`:''}</div>`).join('')}</div>
+    <div class="bkw-test"><button class="btn p bk-wide" type="button" id="bkTestOn"${BRICK.on?' disabled':''}>Test: lock both for 2 min</button>
+      <p class="sl-note">Both devices should lock within a few seconds and unlock by themselves. Not logged.</p>
+      <label class="bk-frow"><span>Lock shortcut name<small>only if you named Shortcut 1 differently</small></span><input class="inp" id="bkSOn" value="${esc(BRICK.sOn||'')}" placeholder="Brick On"></label></div></div>`}
 function renderBrick(){const el=$('t-brick');if(!el)return;if(!brickLoaded){loadBrick();return}
   const l=bLeft(),today=bToday(),streak=bStreak();
   const days=[...Array(7)].map((_,i)=>addDays(DAYK,i-6));
@@ -106,38 +150,17 @@ function renderBrick(){const el=$('t-brick');if(!el)return;if(!brickLoaded){load
       <div class="bk-lab">Duration</div>
       <div class="seg bk-pre" id="bkPre">${[25,50,90,180].map(m=>`<button type="button" data-m="${m}" aria-pressed="${pre===m}">${m>=60?(m/60+'h').replace('.5h','½h'):m+'m'}</button>`).join('')}<button type="button" data-m="custom" aria-pressed="${![25,50,90,180].includes(pre)}">${![25,50,90,180].includes(pre)?pre+'m':'Custom'}</button></div>
       <button class="btn p bk-wide bk-go" type="button" id="bkOn"${ready?'':' disabled'}>Brick my phone</button>
-      ${!ready?'<div class="bk-warn">Set up the shortcuts first, see Setup below.</div>':bSrv==='missing'?'<div class="bk-warn">Only this device will lock until step 1 of Setup is done.</div>':''}
+      ${!ready?'<div class="bk-warn">Finish Setup first, it takes about 10 minutes.</div>':bSrv==='missing'?'<div class="bk-warn">Only this device will lock until "Switch on sync" in Setup is done.</div>':''}
       <div class="bk-form bk-opts">${sw('bkAuto',BRICK.auto,'Brick with focus timer','Locks when a focus timer starts')}</div></div>`;
   const tile=(lab,v,s)=>`<div class="sl-tile"><span>${lab}</span><b class="num">${v}</b><em>${s}</em></div>`;
-  el.innerHTML=`<div class="bk-grid"><div class="bk-col">${hero}
+  const setup=bSetup(ready),setupTop=bSetup.left>0;
+  el.innerHTML=`<div class="bk-grid"><div class="bk-col">${hero}${setupTop?setup:''}
     <div class="sl-tiles bk-tiles">${tile('Today',bHM(today),log.length+' session'+(log.length===1?'':'s'))}${tile('Streak',streak+'<small> day'+(streak===1?'':'s')+'</small>','25 min+ a day')}${tile('This week',bHM(week),'')}${tile('Reclaimed',(all/60).toFixed(all<600?1:0)+'<small> h</small>','≈ '+(all/1440).toFixed(1)+' days, all time')}</div></div>
     <div class="bk-col">${bLife()}
     <div class="bk-card"><div class="bk-h"><span>Last 7 days</span><em>${bHM(week)}</em></div>
       <div class="bk-bars">${per.map((v,i)=>`<div><em class="num">${v?(v/60).toFixed(1)+'h':''}</em><span style="height:${(v/mx*100).toFixed(1)}%"${days[i]===DAYK?' class="t"':''}></span><small>${new Date(days[i]+'T12:00').toLocaleDateString('en-GB',{weekday:'narrow'})}</small></div>`).join('')}</div>
       ${log.length?`<div class="sl-rows bk-log">${log.map(s=>`<div><span><i class="dot" style="background:${s.broke?'#ff453a':'#30d158'}"></i>${new Date(s.at).toTimeString().slice(0,5)}<small>${s.broke?'ended early':'completed'}</small></span><b class="num">${bHM(s.min)}</b></div>`).join('')}</div>`:''}</div>
-    <div class="bk-card"><details class="sl-det bk-setup"${ready&&bSrv==='ok'?'':' open'}><summary>Setup · every device</summary>
-      <p class="bk-p">Tap Brick on any device and your iPhone and iPad both lock. The Focus syncs between them, and each one then starts its own blocker. Blocker rules can't sync, which is why it only ever worked on the device where you made the rule.</p>
-      <ol class="bk-steps">
-        <li><div><b>Server</b><span class="bk-st ${bSrv==='ok'?'ok':bSrv==='missing'?'no':''}" id="bkSrv">${bSrv==='ok'?'ready':bSrv==='missing'?'not set up':bSrv==='off'?'can\'t reach':'checking'}</span></div>
-          <p>Once: Supabase → SQL Editor → paste → Run.</p><button class="btn sm" type="button" data-cp="sql">Copy SQL</button></li>
-        <li><div><b>Brick Focus</b><em>once</em></div>
-          <p>Settings → Focus → <b>+</b> → Custom, name it <b>Brick</b>. Make sure <b>Share Across Devices</b> is on (bottom of the Focus list).</p></li>
-        <li><div><b>Jomo rule</b><em>iPhone and iPad</em></div>
-          <p>In Jomo on <b>each</b> device: Rules → new rule <b>Brick</b> → pick the apps → Strict Mode on.</p></li>
-        <li><div><b>Brick On</b> shortcut<em>once, iCloud syncs it</em></div>
-          <p>Receive <b>Text</b> input → <i>Set Focus</i>: Turn <b>Brick</b> On <b>Until Time</b>, Time = <i>Shortcut Input</i>. Nothing else.</p></li>
-        <li><div><b>Brick Sync</b> shortcut<em>once</em></div>
-          <p><i>Wait</i> 2 s → <i>Get Contents of URL</i> (sync link) → <i>Get Dictionary Value</i> <code>state</code> → <i>If</i> is <code>on</code>: Jomo <i>Start Session</i> → Brick, Timing <i>Until Date</i>, Date = <i>Get Dictionary Value</i> <code>until</code> from Contents of URL.</p>
-          <button class="btn sm" type="button" data-cp="sync">Copy sync link</button></li>
-        <li><div><b>Automation</b><em>iPhone and iPad</em></div>
-          <p>Shortcuts → Automation → <b>+</b> → Focus → <b>Brick</b> → When Turning On → <b>Run Immediately</b> → Run Shortcut <b>Brick Sync</b>.</p></li>
-        <li><div><b>Lock screen</b><em>recommended, each device</em></div>
-          <p>Opens this app's lock screen over Jomo's, and clears a block that's stuck after time is up. Shortcut <b>Brick Screen</b>: <i>Get Contents of URL</i> (sync link) → <i>Get Dictionary Value</i> <code>state</code> → <i>If</i> is <code>on</code>: <i>Open URLs</i> (lock link). <i>Otherwise</i>: Jomo's stop session action. Then Automation → App → the same apps → Is Opened → Run Immediately → Brick Screen.</p>
-          <button class="btn sm" type="button" data-cp="lock">Copy lock link</button> <button class="btn sm" type="button" data-cp="see">Preview</button></li>
-      </ol>
-      <div class="bk-form" style="margin-top:6px"><label class="bk-frow"><span>Lock shortcut<small>must match the name exactly</small></span><input class="inp" id="bkSOn" value="${esc(BRICK.sOn||'')}" placeholder="Brick On"></label></div>
-      <div class="sl-btns"><button class="btn p" type="button" id="bkTestOn"${BRICK.on?' disabled':''}>Test: lock both for 2 min</button></div>
-      <div class="sl-note">Both devices should grey out within a few seconds and unlock by themselves. The test isn't logged.</div></details></div>
+    ${setupTop?'':setup}
   </div></div>`;
   bindBrick();if(typeof toolCardSubs==='function')toolCardSubs();clearInterval(brickTick);if(BRICK.on)brickTick=setInterval(()=>{if(cur==='tools'&&TOOLV==='brick'&&!document.hidden){const x=bLeft();if(x===0){bEnd(true);return}const t=$('bkLeft');if(!t)return;if(x!=null){t.textContent=bHMS(x);const r=$('bkRing'),T=(BRICK.until-BRICK.since)/1000;if(r)r.setAttribute('stroke-dasharray',Math.max(0,Math.min(100,(1-x/T)*100)).toFixed(2)+' 100')}else t.textContent=bHM(bMin(BRICK.since,Date.now()))}},1000)}
 function bindBrick(){
@@ -155,6 +178,11 @@ function bindBrick(){
   nm('bkSOn','sOn');
   if($('bkTestOn'))$('bkTestOn').onclick=()=>{if(!BRICK.on)bStart(2,true)};
   if($('bkHere'))$('bkHere').onclick=()=>bRun('Brick Sync');
+  document.querySelectorAll('#t-brick [data-cpt]').forEach(b=>b.onclick=()=>bCopy(b.dataset.cpt,b));
+  document.querySelectorAll('#t-brick [data-open]').forEach(b=>b.onclick=()=>{const id=b.dataset.open,on=b.parentNode.classList.contains('open');bSetup.open=on?'-':id;renderBrick()});
+  document.querySelectorAll('#t-brick [data-done]').forEach(b=>b.onclick=()=>{const id=b.dataset.done;bSetup.open='';
+    if(b.dataset.once){BRICK.done={...(BRICK.done||{}),[id]:!BRICK.done?.[id]};bSave()}else{const h=bHereDone();h[id]=!h[id];LS.set('bkdone',h)}renderBrick()});
+  if($('t-brick').querySelector('[data-recheck]'))$('t-brick').querySelector('[data-recheck]').onclick=()=>{bSrv='';renderBrick();bCheck()};
   document.querySelectorAll('#t-brick [data-cp]').forEach(b=>b.onclick=()=>{const k=b.dataset.cp;
     if(k==='see'){window.open(bLockURL(),'_blank');return}bCopy(k==='sql'?BRICK_SQL:k==='sync'?bSyncURL():bLockURL(),b)});
   document.querySelectorAll('#t-brick [data-age]').forEach(b=>b.onclick=()=>{BRICK.ageTmp=Math.max(10,Math.min(90,(BRICK.ageTmp||21)+ +b.dataset.age));renderBrick()});
