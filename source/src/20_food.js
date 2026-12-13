@@ -39,7 +39,7 @@ function fSnap(p,doc,fields){fields.forEach(f=>FBASE[p+'|'+f]=new Set((fGet(doc,
 async function fSaveMerged(p,loc,fields){let rem=null,added=0;try{rem=await load(p)}catch(e){}
   if(rem)fields.forEach(f=>{const mine=fGet(loc,f)||[],have=new Set(mine.map(e=>e&&e.id)),base=FBASE[p+'|'+f];
     const extra=(fGet(rem,f)||[]).filter(e=>e&&e.id&&!have.has(e.id)&&!(base&&base.has(e.id)));if(extra.length){added+=extra.length;fSet(loc,f,mine.concat(extra))}});
-  if(rem&&p==='food/lib')loc.fav={...(rem.fav||{}),...(loc.fav||{})};
+  if(rem&&p==='food/lib'){loc.fav={...(rem.fav||{}),...(loc.fav||{})};if(rem.codes||loc.codes)loc.codes={...(rem.codes||{}),...(loc.codes||{})}}
   fSnap(p,loc,fields);save(p,loc);if(added&&cur==='food'&&!$('sheet').classList.contains('on'))renderFood()}
 const saveDay=d=>fSaveMerged(fK(d),fDay(d),DAYF);
 const saveLib=()=>fSaveMerged('food/lib',FLIB,LIBF);
@@ -105,16 +105,16 @@ function fAdd(meal){const lab=FMEALS.find(z=>z[0]===meal)[1];
   <div class="seg mini" id="fTabs" style="margin:8px 0">${[['recent','recent'],['freq','frequent'],['mine','my foods'],['meals','meals']].map(([k,l])=>`<button type="button" data-ft="${k}" aria-pressed="${FTAB===k}">${l}</button>`).join('')}</div>
   <div class="row" style="gap:6px;margin-bottom:8px"><button class="iconbtn" type="button" id="fQuick">+ Quick add</button><button class="iconbtn" type="button" id="fCreate">+ Create food</button></div>
   <div id="fRes" class="fres"></div>`);
-  const sb=$('sheetBody');const list=()=>{const q=$('fQ').value.trim();if(q)return fSearch(q,meal);$('fRes').innerHTML=fTabList(FTAB)};list();
+  fukLoad();const sb=$('sheetBody');const list=()=>{const q=$('fQ').value.trim();if(q)return fSearch(q,meal);$('fRes').innerHTML=fTabList(FTAB)};list();
   sb.oninput=e=>{if(e.target.id==='fQ'){clearTimeout(fAdd.t);fAdd.t=setTimeout(list,250)}};
   sb.onclick=e=>{const b=e.target.closest('button');if(!b)return;
     if(b.dataset.ft){FTAB=b.dataset.ft;sb.querySelectorAll('[data-ft]').forEach(z=>z.setAttribute('aria-pressed',z===b));$('fQ').value='';list();return}
     if(b.id==='fScan')return fScan(meal);if(b.id==='fQuick')return fQuickAdd(meal);if(b.id==='fCreate')return fCreate(meal);
     if(b.dataset.fmeal){const M=FLIB.meals.find(z=>z.id===b.dataset.fmeal);if(!M)return;const x=fDay(FD);x.m[meal]=(x.m[meal]||[]).concat(clone(M.items).map(e=>({...e,id:rid()})));saveDay(FD);closeSheet();fLog();return}
     if(b.dataset.fdelmeal){FLIB.meals=FLIB.meals.filter(z=>z.id!==b.dataset.fdelmeal);saveLib();list();return}
-    if(b.dataset.fpick){const f=fFind(b.dataset.fpick);if(f)fPortion(f,{meal,isNew:true});return}}}
+    if(b.dataset.fpick){const f=fFind(b.dataset.fpick);if(f){fSeen(f);fPortion(f,{meal,isNew:true})}return}}}
 let FCACHE={};
-function fFind(id){return FCACHE[id]||FLIB.custom.find(f=>f.id===id)||FGEN.find(f=>f.id===id)||(FLIB.recent.find(f=>f.id===id))}
+function fFind(id){return FCACHE[id]||FLIB.custom.find(f=>f.id===id)||FGEN.find(f=>f.id===id)||FLIB.recent.find(f=>f.id===id)||(/^off\d/.test(id)&&FUKC.get(fCodeKey(id.slice(3))))}
 function fRow(f){FCACHE[f.id]=f;const s=(f.sv&&f.sv[0])||['100 g',100];const k=Math.round((+f.k||0)*s[1]/100);
   return `<button type="button" class="frow" data-fpick="${esc(f.id)}">${f.img?`<img src="${esc(f.img)}" alt="" loading="lazy">`:''}<span><b>${esc(f.n)}${FLIB.fav[f.id]?' ★':''}</b><span class="dim">${esc([f.b,s[0]].filter(Boolean).join(' '))}</span></span><span class="num">${k}<small> kcal</small></span></button>`}
 function fTabList(t){
@@ -135,12 +135,6 @@ async function offCall(body){const C=window.APP_CONFIG||{};let tok='';try{tok=JS
       if(r.status===401&&!a){try{const s=await Promise.race([SB.auth.refreshSession(),new Promise(z=>setTimeout(z,4000))]);tok=(s&&s.data&&s.data.session&&s.data.session.access_token)||tok}catch(e){}continue}
       if(!r.ok)continue;const j=await r.json();return j.items||[]}catch(e){clearTimeout(to)}}
   return null}
-async function fSearch(q,meal){const my=++fSeq;const ql=q.toLowerCase(),words=ql.split(/\s+/);const hit=f=>{const s=(f.n+' '+(f.b||'')).toLowerCase();return words.every(w=>s.includes(w))};
-  const seen=new Set();const loc=[...FLIB.custom,...FLIB.recent,...FGEN].filter(f=>{if(seen.has(f.id)||!hit(f))return false;seen.add(f.id);return true}).slice(0,25);
-  $('fRes').innerHTML=(loc.length?loc.map(fRow).join(''):'')+'<div class="flab" id="fOnl">searching online…</div>';
-  const items=await offCall({q});if(my!==fSeq||!$('fRes'))return;try{
-  const on=(items||[]).map(offToFood).filter(Boolean).filter(f=>!seen.has(f.id));
-  const lab=$('fOnl');if(!lab)return;lab.outerHTML=items===null?'<div class="dim fempty">Search is offline</div>':on.length?'<div class="flab">from Open Food Facts</div>'+on.map(fRow).join(''):(loc.length?'':'<div class="dim fempty">Nothing found</div>')}catch(e){const l=$('fOnl');if(l)l.outerHTML='<div class="dim fempty">Online search hit an error, try again</div>'}}
 
 /* portion editor (used for new picks and for editing logged entries) */
 function fPortion(f,{meal,idx,isNew}){const ent=!isNew;const sv=(f.sv&&f.sv.length?f.sv:[['100 g',100]]).concat([['g',1]]);
@@ -150,7 +144,7 @@ function fPortion(f,{meal,idx,isNew}){const ent=!isNew;const sv=(f.sv&&f.sv.leng
   const draw=()=>{const g=gr(),K=(+f.k||0)*g/100,P=(+f.p||0)*g/100,Cc=(+f.c||0)*g/100,F=(+f.f||0)*g/100,tot=P*4+Cc*4+F*9||1;
     $('fpOut').innerHTML=`<div class="fpk num"><b>${Math.round(K)}</b><span>kcal</span></div><div class="fpm num"><span><b>${r1(P)}</b> g protein</span><span><b>${r1(Cc)}</b> g carbs</span><span><b>${r1(F)}</b> g fat</span></div><div class="fpbar"><i style="flex:${P*4/tot};background:var(--pink)"></i><i style="flex:${Cc*4/tot};background:var(--cyan)"></i><i style="flex:${F*9/tot};background:#ffb000"></i></div><div class="dim" style="font-size:11px;margin-top:6px">${Math.round(g)} g fibre ${r1((+f.fi||0)*g/100)} g sugar ${r1((+f.su||0)*g/100)} g sodium ${Math.round((+f.na||0)*g/100)} mg</div>`};
   openSheet(ent?'edit food':'add food',`${f.img?`<img class="fpimg" src="${esc(f.img)}" alt="">`:''}<b style="font-size:17px">${esc(f.n)}</b>${f.b?`<div class="dim">${esc(f.b)}</div>`:''}
-    <div class="row" style="gap:8px;margin:12px 0"><input class="inp num" id="fpQ" value="${r1(q)}" inputmode="decimal" style="width:90px;text-align:center"><select class="inp" id="fpU" style="flex:1">${sv.map(s=>`<option value="${esc(s[0])}" ${s[0]===u?'selected':''}>${esc(s[0]==='g'?'grams':s[0]+(s[1]!==100||s[0]!=='100 g'?` (${r1(s[1])} g)`:''))}</option>`).join('')}</select></div>
+    <div class="row" style="gap:8px;margin:12px 0"><input class="inp num" id="fpQ" value="${r1(q)}" inputmode="decimal" style="width:90px;text-align:center"><select class="inp" id="fpU" style="flex:1">${sv.map(s=>`<option value="${esc(s[0])}" ${s[0]===u?'selected':''}>${esc(s[0]==='g'?'grams':s[0]+((s[1]!==100||s[0]!=='100 g')&&!/\d\s*(g|ml)\b/i.test(s[0])?` (${r1(s[1])} g)`:''))}</option>`).join('')}</select></div>
     <div id="fpOut"></div>
     <div class="seg mini" id="fpMeal" style="margin-top:12px">${FMEALS.map(([k,l])=>`<button type="button" data-fpm="${k}" aria-pressed="${k===m}">${l}</button>`).join('')}</div>
     <div class="bigbtns" style="margin-top:14px">${ent?'<button class="btn d" type="button" id="fpDel">Delete</button>':''}<button class="iconbtn" type="button" id="fpFav">${FLIB.fav[f.fid||f.id]?'★ favourite':'☆ favourite'}</button><span style="flex:1"></span><button class="btn p" type="button" id="fpOk">${ent?'save':'add'}</button></div>`);
@@ -195,19 +189,13 @@ function fCreate(meal,pre={}){openSheet('create food',`<label class="fl">Name<in
    trying the EAN-13 / UPC-A spellings of the same code (a leading zero is often added or dropped) */
 const OFFF='code,product_name,product_name_en,brands,nutriments,serving_size,serving_quantity,quantity,image_small_url';
 async function offDirect(c){try{const ac=new AbortController();const t=setTimeout(()=>ac.abort(),10000);const r=await fetch(`https://world.openfoodfacts.org/api/v2/product/${c}.json?fields=${OFFF}`,{signal:ac.signal});clearTimeout(t);if(!r.ok)return null;const j=await r.json();return j&&j.status===1&&j.product?{...j.product,code:j.product.code||c}:null}catch(e){return null}}
-async function fByCode(code){code=String(code).replace(/\D/g,'');const mine=FLIB.custom.find(f=>f.code&&String(f.code).replace(/^0+/,'')===code.replace(/^0+/,''));if(mine)return {f:mine};
-  const vs=[...new Set([code,code.padStart(13,'0'),code.replace(/^0+/,''),code.length===12?'0'+code:code])].filter(v=>v.length>=8);let raw=null;
-  const items=await offCall({code});if(items&&items[0]){raw=items[0];const f=offToFood(raw);if(f)return {f,raw}}
-  for(const v of vs){const p=await offDirect(v);if(p){raw=raw||p;const f=offToFood(p);if(f)return {f,raw:p}}}
-  return {f:null,raw}}
 /* barcode: native BarcodeDetector where available, otherwise ZXing (loaded only when you scan) */
 let fStream=null,fZX=null;
 function fScanStop(){try{fZX&&fZX.reset()}catch(e){}fZX=null;if(fStream){fStream.getTracks().forEach(t=>t.stop());fStream=null}}
 async function fScan(meal){openSheet('scan barcode',`<div class="fscan"><video id="fsV" playsinline muted></video><i class="fsline"></i></div><div class="dim" id="fsMsg" style="margin-top:8px">point the camera at the barcode…</div><div class="row" style="gap:8px;margin-top:8px"><input class="inp num" id="fsCode" placeholder="Or type the barcode number" inputmode="numeric" style="flex:1"><button class="btn" type="button" id="fsGo">Look up</button></div>`);
   const done=async code=>{fScanStop();$('fsMsg').textContent='looking up '+code+'…';const {f,raw}=await fByCode(code);if(!$('fsMsg'))return;
-    if(f){FCACHE[f.id]=f;fPortion(f,{meal,isNew:true})}
-    else{const pre={code,n:raw?offStr(raw.product_name_en||raw.product_name).trim():'',b:raw?offStr(raw.brands).split(',')[0].trim():''};
-      $('fsMsg').innerHTML=(raw?'Found it, but it has no nutrition info yet, ':'Not in the database yet, ')+'<button class="iconbtn" type="button" id="fsNew">Create it</button>';$('fsNew').onclick=()=>fCreate(meal,pre)}};
+    if(f){FCACHE[f.id]=f;fSeen(f);fPortion(f,{meal,isNew:true})}
+    else fScanMiss(meal,code,raw)};
   $('fsGo').onclick=()=>{const c=$('fsCode').value.replace(/\D/g,'');if(c)done(c)};
   const obs=new MutationObserver(()=>{if(!$('fsV')){fScanStop();obs.disconnect()}});obs.observe($('sheetBody'),{childList:true});
   $('sheetX')&&$('sheetX').addEventListener('click',fScanStop,{once:true});
@@ -216,7 +204,7 @@ async function fScan(meal){openSheet('scan barcode',`<div class="fscan"><video i
       const loop=async()=>{if(!fStream||!$('fsV'))return;try{const r=await det.detect(v);if(r[0]){done(r[0].rawValue);return}}catch(e){}requestAnimationFrame(loop)};loop()}
     else{if(!window.ZXing)await new Promise((res,rej)=>{const s=document.createElement('script');s.src='vendor/zxing.min.js';s.onload=res;s.onerror=rej;document.head.appendChild(s)});
       const hints=new Map();hints.set(ZXing.DecodeHintType.POSSIBLE_FORMATS,[ZXing.BarcodeFormat.EAN_13,ZXing.BarcodeFormat.EAN_8,ZXing.BarcodeFormat.UPC_A,ZXing.BarcodeFormat.UPC_E]);
-      fZX=new ZXing.BrowserMultiFormatReader(hints);fZX.decodeFromConstraints({video:{facingMode:'environment'}},'fsV',(res)=>{if(res&&fZX){const c=res.getText();done(c)}})}}
+      fZX=new ZXing.BrowserMultiFormatReader(hints);const pr=fZX.decodeFromConstraints({video:{facingMode:'environment'}},'fsV',(res)=>{if(res&&fZX){const c=res.getText();done(c)}});if(pr&&pr.catch)pr.catch(()=>{if($('fsMsg')&&!$('fRes'))$('fsMsg').textContent='Camera unavailable, type the barcode number instead'})}}
   catch(e){$('fsMsg').textContent='Camera unavailable, type the barcode number instead'}}
 
 function fExercise(){const kg=curKg();openSheet('add exercise',`<div class="fexl">${FEX.map(([n,met],i)=>`<button type="button" class="chip" data-fxp="${i}">${n}</button>`).join('')}</div>
