@@ -100,7 +100,7 @@ function bSetup(ready){const c=window.APP_CONFIG||{},ref=((c.supabaseUrl||'').ma
     {id:'focus',once:1,t:'Make the Brick Focus',w:'once, on either device',
       b:`<ol class="bkw-ol"><li>Settings → <b>Focus</b> → <b>+</b> → <b>Custom</b></li><li>Name it ${cp('Brick')}, pick any icon, tap through to the end</li><li>Back on the Focus list, switch on <b>Share Across Devices</b></li></ol>`},
     {id:'jomo',t:'Make the Jomo rule on this '+dev,w:'do this on the '+other+' too',
-      b:`<ol class="bkw-ol"><li>Jomo → <b>Rules</b> → <b>Start blocking</b> → <b>Block now</b></li><li>Choose the apps, name it ${cp('Brick')}, save</li><li>If it starts blocking straight away, that's fine; let it run out or stop it</li></ol><p class="bkw-tip">No Plus needed. Same name on both devices.</p>`},
+      b:`<ol class="bkw-ol"><li>Jomo → <b>Rules</b> → <b>Start blocking</b> → <b>Block now</b></li><li>Tap the name at the top and call it ${cp('Brick')}</li><li>Tap <b>Block</b> and tick the apps to block</li><li>Leave <b>Active</b>, <b>Unlocks</b> and <b>Strict Mode</b> as they are</li><li>Tap <b>New template</b> (not Start)</li></ol><p class="bkw-tip">No Plus needed. Same name on both devices.</p>`},
     {id:'on',once:1,t:'Shortcut 1: Brick On',w:'once, iCloud copies it',
       b:`<p>Make a new shortcut called ${cp('Brick On')} with one action:</p>
         <div class="bkw-sc">${act('Set Focus','Turn <i>Brick</i> <i>On</i> Until <i>Time</i>, Time = <i>Shortcut Input</i>')}</div>
