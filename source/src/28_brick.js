@@ -1,22 +1,49 @@
-/* ================= BRICK — phone lockdown =================
-   A web app can't block iPhone apps itself (only Apple's Screen Time API can, and that needs a native app).
-   What this does instead: it drives an iOS Shortcut, which CAN turn on a Focus that hides and silences your apps —
-   and if you own the real Brick, it runs that app's shortcut too. The app tracks the state, time and streaks. */
+/* ================= BRICK — phone lockdown, every device at once =================
+   A web app can't block apps itself (only Screen Time can, through a blocker app such as Jomo).
+   How it locks every device:
+   1. the button saves {on, until, ut} to kv and runs the "Brick On" Shortcut, which turns on the Brick Focus until `ut`;
+   2. the Focus is shared across devices by iOS, so it switches on everywhere signed in to the same Apple ID;
+   3. on each device an automation "When Brick turns on" runs "Brick Sync", which asks the brick_state RPC for the
+      end time and starts that device's own blocker session until then (blocker rules can't sync between devices).
+   An app-open automation can open lock.html, the branded lock screen, over a blocked app. */
 /* date of birth arrives once via ?dob=YYYY-MM-DD and is kept in kv (never in this repo) */
 {const q=new URLSearchParams(location.search).get('dob');if(q&&/^\d{4}-\d\d-\d\d$/.test(q)){LS.set('dobq',q);history.replaceState(null,'',location.pathname+location.hash)}}
 const bAge=()=>{if(!BRICK.dob)return +BRICK.age||null;const d=new Date(BRICK.dob+'T12:00'),n=new Date();return (n-d)/(365.2425*864e5)};
 let BST={};/* daily screen time from the morning Shortcut, health/d-<day>.screentime */
 const bSTh=v=>v<=0||isNaN(v)?null:v/3600;   // Jomo sends seconds
-let BRICK={on:false,since:null,until:null,sessions:[],strict:false,auto:false,sOn:'Brick On',sOff:'Brick Off'},brickLoaded=false,brickTick=null;
+let BRICK={on:false,since:null,until:null,sessions:[],strict:false,auto:false,sOn:'Brick On',sOff:'Brick Off',tok:''},brickLoaded=false,brickTick=null;
 const bMin=(a,b)=>Math.max(0,Math.round((b-a)/60000));
 async function loadBrick(){if(brickLoaded){renderBrick();return}
   try{const d=await load('tools/brick');if(d)BRICK={...BRICK,...d}}catch(e){}
   try{(await listDocs('health/d-')).forEach(r=>{const v=r.data&&(r.data.screentime??r.data.screen);if(v!=null)BST[r.path.slice(9)]=+v})}catch(e){}
   {const q=LS.get('dobq');if(q){BRICK.dob=q;LS.set('dobq','');bSave()}}
-  brickLoaded=true;
+  if(!BRICK.tok){const a=new Uint8Array(18);crypto.getRandomValues(a);BRICK.tok=[...a].map(x=>(x%36).toString(36)).join('');bSave()}
+  brickLoaded=true;bCheck();
   if(BRICK.on&&BRICK.until&&Date.now()>BRICK.until)bEnd(true);   // ran out while the app was closed
   renderBrick()}
 const bSave=()=>save('tools/brick',BRICK,true);
+/* another device bricked or unbricked: follow it live */
+watch('tools/brick',d=>{if(!d||!brickLoaded)return;BRICK={...BRICK,...d};if(cur==='tools'&&TOOLV==='brick')renderBrick();else if(typeof toolCardSubs==='function'&&$('tcBrick'))toolCardSubs()});
+/* the Shortcuts on every device read the shared state from here (needs the SQL in BRICK_SQL run once) */
+const bSyncURL=()=>{const c=window.APP_CONFIG||{};return (c.supabaseUrl||'').replace(/\/$/,'')+'/rest/v1/rpc/brick_state?tok='+BRICK.tok+'&apikey='+c.supabaseKey};
+const bLockURL=()=>new URL('lock.html',location.href).href+'#'+BRICK.tok;
+let bSrv='';/* '', 'ok', 'missing', 'off' (offline or other error) */
+async function bCheck(){try{const r=await fetch(bSyncURL(),{cache:'no-store'});const j=r.ok?await r.json():null;bSrv=j&&j.state?'ok':(r.status===404||r.status===400?'missing':'off')}catch(e){bSrv='off'}
+  if(cur==='tools'&&TOOLV==='brick'&&$('bkSrv'))renderBrick()}
+const BRICK_SQL=`create or replace function public.brick_state(tok text) returns json
+language sql stable security definer set search_path = public as $$
+  select coalesce((
+    select json_build_object(
+      'state', case when (data->>'on') = 'true' and coalesce((data->>'until')::bigint, 0) > (extract(epoch from now()) * 1000)::bigint then 'on' else 'off' end,
+      'until', coalesce(data->>'ut', ''), 'ms', coalesce((data->>'until')::bigint, 0), 'since', coalesce((data->>'since')::bigint, 0),
+      'streak', coalesce((data->>'stk')::int, 0), 'hours', coalesce((data->>'tot')::int, 0) / 60)
+    from kv where path = 'tools/brick' and length(tok) >= 16 and data->>'tok' = tok limit 1),
+    json_build_object('state', 'off', 'until', '', 'ms', 0))
+$$;
+revoke all on function public.brick_state(text) from public;
+grant execute on function public.brick_state(text) to anon, authenticated;`;
+async function bCopy(v,b){try{await navigator.clipboard.writeText(v)}catch(e){const t=document.createElement('textarea');t.value=v;document.body.appendChild(t);t.select();try{document.execCommand('copy')}catch(_){}t.remove()}
+  if(b){const o=b.textContent;b.textContent='Copied';b.classList.add('ok');setTimeout(()=>{b.textContent=o;b.classList.remove('ok')},1600)}}
 /* fire a Shortcut by name. Needs a real tap, so only call this from a click handler.
    An <a> click is used rather than location.href so a missing handler can't blank the page. */
 const bIOS=()=>/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
@@ -25,12 +52,15 @@ function bRun(name,input){if(!name)return false;
   const a=document.createElement('a');a.href='shortcuts://run-shortcut?name='+encodeURIComponent(name)+(input?'&input=text&text='+encodeURIComponent(input):'');a.style.display='none';
   document.body.appendChild(a);a.click();setTimeout(()=>a.remove(),0);return true}
 function bToast(msg){const t=document.createElement('div');t.className='bktoast';t.textContent=msg;document.body.appendChild(t);setTimeout(()=>t.remove(),3200)}
-function bStart(mins){const now=Date.now();BRICK.on=true;BRICK.since=now;BRICK.until=mins?now+mins*60000:null;bSave();
-  const e=new Date(BRICK.until||now+864e5);bRun(BRICK.sOn,ymd(e)+' '+pad(e.getHours())+':'+pad(e.getMinutes()));renderBrick();try{navigator.vibrate&&navigator.vibrate([25,60,25])}catch(e){}}
+function bStart(mins,test){const now=Date.now(),e=new Date(now+(mins||1440)*60000);
+  BRICK.on=true;BRICK.since=now;BRICK.until=+e;BRICK.test=!!test;BRICK.ut=ymd(e)+' '+pad(e.getHours())+':'+pad(e.getMinutes());
+  BRICK.stk=bStreak();BRICK.tot=BRICK.sessions.reduce((a,s)=>a+s.min,0);bSave();
+  bRun(BRICK.sOn,BRICK.ut);renderBrick();try{navigator.vibrate&&navigator.vibrate([25,60,25])}catch(e){}}
 function bEnd(auto){const now=Date.now();const min=BRICK.since?bMin(BRICK.since,Math.min(now,BRICK.until||now)):0;
   const broke=!auto&&BRICK.until&&now<BRICK.until;
-  if(min>0)BRICK.sessions.unshift({d:DAYK,at:new Date(BRICK.since).toISOString(),min,broke:!!broke});
-  BRICK.sessions=BRICK.sessions.slice(0,400);BRICK.on=false;BRICK.since=null;BRICK.until=null;bSave();
+  const at=BRICK.since?new Date(BRICK.since).toISOString():'';
+  if(min>0&&!BRICK.test&&!BRICK.sessions.some(x=>x.at===at))BRICK.sessions.unshift({d:DAYK,at:new Date(BRICK.since).toISOString(),min,broke:!!broke});
+  BRICK.sessions=BRICK.sessions.slice(0,400);BRICK.on=false;BRICK.since=null;BRICK.until=null;BRICK.ut='';BRICK.test=false;bSave();
   if(!auto)bRun(BRICK.sOff);renderBrick()}
 function bLeft(){return BRICK.on&&BRICK.until?Math.max(0,Math.round((BRICK.until-Date.now())/1000)):null}
 const bToday=()=>BRICK.sessions.filter(s=>s.d===DAYK).reduce((a,s)=>a+s.min,0)+(BRICK.on&&BRICK.since?bMin(BRICK.since,Date.now()):0);
@@ -67,15 +97,16 @@ function renderBrick(){const el=$('t-brick');if(!el)return;if(!brickLoaded){load
   const hero=BRICK.on?`<div class="bk-card bk-hero on">
       <div class="bk-ringw"><div class="sl-ring" style="width:210px;height:210px"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="46" class="tr" stroke-width="5"/><circle id="bkRing" cx="50" cy="50" r="46" class="fl" stroke="var(--pink)" stroke-width="5" pathLength="100" stroke-dasharray="${(l!=null?pct:100).toFixed(2)} 100"/></svg>
         <div class="in"><svg viewBox="0 0 24 24" width="22" height="22" class="bk-lk"><rect x="5" y="10.5" width="14" height="10" rx="2.5" fill="currentColor"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" fill="none" stroke="currentColor" stroke-width="2"/></svg><b class="num" id="bkLeft">${l!=null?bHMS(l):bHM(bMin(BRICK.since,Date.now()))}</b><span>${l!=null?'until '+new Date(BRICK.until).toTimeString().slice(0,5):'bricked open-ended'}</span></div></div></div>
-      <div class="bk-title">Phone bricked</div><p class="bk-p c">Stay with it. Everything unlocks by itself at ${l!=null?new Date(BRICK.until).toTimeString().slice(0,5):'the end'}.</p>
-      <div class="bk-sealed"><svg viewBox="0 0 24 24" width="15" height="15"><rect x="5" y="10.5" width="14" height="10" rx="2.5" fill="currentColor"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" fill="none" stroke="currentColor" stroke-width="2"/></svg>No way out until it ends</div></div>`
+      <div class="bk-title">${BRICK.test?'Test lock':'Bricked'}</div><p class="bk-p c">Stay with it. Everything unlocks by itself at ${l!=null?new Date(BRICK.until).toTimeString().slice(0,5):'the end'}.</p>
+      <div class="bk-sealed"><svg viewBox="0 0 24 24" width="15" height="15"><rect x="5" y="10.5" width="14" height="10" rx="2.5" fill="currentColor"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" fill="none" stroke="currentColor" stroke-width="2"/></svg>No way out until it ends</div>
+      <button class="bk-link bk-here" type="button" id="bkHere">This device didn't lock? Lock it now</button></div>`
     :`<div class="bk-card bk-hero">
       <div class="bk-lock"><svg viewBox="0 0 24 24" width="40" height="40"><rect x="5" y="10.5" width="14" height="10" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M8 10.5V8a4 4 0 0 1 7.6-1.7" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><circle cx="12" cy="15.5" r="1.4" fill="currentColor"/></svg></div>
       <div class="bk-title">Phone is open</div><p class="bk-p c">${today?bHM(today)+' bricked today':'Nothing bricked yet today'}</p>
       <div class="bk-lab">Duration</div>
       <div class="seg bk-pre" id="bkPre">${[25,50,90,180].map(m=>`<button type="button" data-m="${m}" aria-pressed="${pre===m}">${m>=60?(m/60+'h').replace('.5h','½h'):m+'m'}</button>`).join('')}<button type="button" data-m="custom" aria-pressed="${![25,50,90,180].includes(pre)}">${![25,50,90,180].includes(pre)?pre+'m':'Custom'}</button></div>
       <button class="btn p bk-wide bk-go" type="button" id="bkOn"${ready?'':' disabled'}>Brick my phone</button>
-      ${ready?'':'<div class="bk-warn">Set up the shortcuts first, see Setup below.</div>'}
+      ${!ready?'<div class="bk-warn">Set up the shortcuts first, see Setup below.</div>':bSrv==='missing'?'<div class="bk-warn">Only this device will lock until step 1 of Setup is done.</div>':''}
       <div class="bk-form bk-opts">${sw('bkAuto',BRICK.auto,'Brick with focus timer','Locks when a focus timer starts')}</div></div>`;
   const tile=(lab,v,s)=>`<div class="sl-tile"><span>${lab}</span><b class="num">${v}</b><em>${s}</em></div>`;
   el.innerHTML=`<div class="bk-grid"><div class="bk-col">${hero}
@@ -84,15 +115,29 @@ function renderBrick(){const el=$('t-brick');if(!el)return;if(!brickLoaded){load
     <div class="bk-card"><div class="bk-h"><span>Last 7 days</span><em>${bHM(week)}</em></div>
       <div class="bk-bars">${per.map((v,i)=>`<div><em class="num">${v?(v/60).toFixed(1)+'h':''}</em><span style="height:${(v/mx*100).toFixed(1)}%"${days[i]===DAYK?' class="t"':''}></span><small>${new Date(days[i]+'T12:00').toLocaleDateString('en-GB',{weekday:'narrow'})}</small></div>`).join('')}</div>
       ${log.length?`<div class="sl-rows bk-log">${log.map(s=>`<div><span><i class="dot" style="background:${s.broke?'#ff453a':'#30d158'}"></i>${new Date(s.at).toTimeString().slice(0,5)}<small>${s.broke?'ended early':'completed'}</small></span><b class="num">${bHM(s.min)}</b></div>`).join('')}</div>`:''}</div>
-    <div class="bk-card"><details class="sl-det bk-setup"${ready?'':' open'}><summary>Setup</summary>
-      <ol class="sl-steps">
-        <li><b>Jomo</b> (free): Rules → Start blocking → pick the apps to block, turn on <b>Strict Mode</b>, save it as <b>Brick</b>.</li>
-        
-        <li>Shortcuts app → new shortcut <b>Brick On</b> → Jomo <i>Start Session</i> → Brick, Timing <i>Until Date</i>, Date = <i>Shortcut Input</i>, Show When Run off.</li>
-        <li>Tap <b>Test lock</b> below. Your blocked apps grey out for about a minute, then unlock by themselves.</li></ol>
-      <div class="bk-form" style="margin-top:12px"><label class="bk-frow"><span>Lock shortcut</span><input class="inp" id="bkSOn" value="${esc(BRICK.sOn||'')}" placeholder="Brick On"></label></div>
-      <div class="sl-btns"><button class="btn" type="button" id="bkTestOn">Test lock</button></div>
-      <div class="sl-note">Name must match your Shortcut exactly.</div></details></div>
+    <div class="bk-card"><details class="sl-det bk-setup"${ready&&bSrv==='ok'?'':' open'}><summary>Setup · every device</summary>
+      <p class="bk-p">Tap Brick on any device and your iPhone and iPad both lock. The Focus syncs between them, and each one then starts its own blocker. Blocker rules can't sync, which is why it only ever worked on the device where you made the rule.</p>
+      <ol class="bk-steps">
+        <li><div><b>Server</b><span class="bk-st ${bSrv==='ok'?'ok':bSrv==='missing'?'no':''}" id="bkSrv">${bSrv==='ok'?'ready':bSrv==='missing'?'not set up':bSrv==='off'?'can\'t reach':'checking'}</span></div>
+          <p>Once: Supabase → SQL Editor → paste → Run.</p><button class="btn sm" type="button" data-cp="sql">Copy SQL</button></li>
+        <li><div><b>Brick Focus</b><em>once</em></div>
+          <p>Settings → Focus → <b>+</b> → Custom, name it <b>Brick</b>. Make sure <b>Share Across Devices</b> is on (bottom of the Focus list).</p></li>
+        <li><div><b>Jomo rule</b><em>iPhone and iPad</em></div>
+          <p>In Jomo on <b>each</b> device: Rules → new rule <b>Brick</b> → pick the apps → Strict Mode on.</p></li>
+        <li><div><b>Brick On</b> shortcut<em>once, iCloud syncs it</em></div>
+          <p>Receive <b>Text</b> input → <i>Set Focus</i>: Turn <b>Brick</b> On <b>Until Time</b>, Time = <i>Shortcut Input</i>. Nothing else.</p></li>
+        <li><div><b>Brick Sync</b> shortcut<em>once</em></div>
+          <p><i>Wait</i> 2 s → <i>Get Contents of URL</i> (sync link) → <i>Get Dictionary Value</i> <code>state</code> → <i>If</i> is <code>on</code>: Jomo <i>Start Session</i> → Brick, Timing <i>Until Date</i>, Date = <i>Get Dictionary Value</i> <code>until</code> from Contents of URL.</p>
+          <button class="btn sm" type="button" data-cp="sync">Copy sync link</button></li>
+        <li><div><b>Automation</b><em>iPhone and iPad</em></div>
+          <p>Shortcuts → Automation → <b>+</b> → Focus → <b>Brick</b> → When Turning On → <b>Run Immediately</b> → Run Shortcut <b>Brick Sync</b>.</p></li>
+        <li><div><b>Lock screen</b><em>optional, each device</em></div>
+          <p>Covers Jomo's grey block screen with this app's own. Shortcut <b>Brick Screen</b>: <i>Get Contents of URL</i> (sync link) → <i>Get Dictionary Value</i> <code>state</code> → <i>If</i> is <code>on</code>: <i>Open URLs</i> (lock link). Then Automation → App → the same apps → Is Opened → Run Immediately → Brick Screen.</p>
+          <button class="btn sm" type="button" data-cp="lock">Copy lock link</button> <button class="btn sm" type="button" data-cp="see">Preview</button></li>
+      </ol>
+      <div class="bk-form" style="margin-top:6px"><label class="bk-frow"><span>Lock shortcut<small>must match the name exactly</small></span><input class="inp" id="bkSOn" value="${esc(BRICK.sOn||'')}" placeholder="Brick On"></label></div>
+      <div class="sl-btns"><button class="btn p" type="button" id="bkTestOn"${BRICK.on?' disabled':''}>Test: lock both for 2 min</button></div>
+      <div class="sl-note">Both devices should grey out within a few seconds and unlock by themselves. The test isn't logged.</div></details></div>
   </div></div>`;
   bindBrick();if(typeof toolCardSubs==='function')toolCardSubs();clearInterval(brickTick);if(BRICK.on)brickTick=setInterval(()=>{if(cur==='tools'&&TOOLV==='brick'&&!document.hidden){const x=bLeft();if(x===0){bEnd(true);return}const t=$('bkLeft');if(!t)return;if(x!=null){t.textContent=bHMS(x);const r=$('bkRing'),T=(BRICK.until-BRICK.since)/1000;if(r)r.setAttribute('stroke-dasharray',Math.max(0,Math.min(100,(1-x/T)*100)).toFixed(2)+' 100')}else t.textContent=bHM(bMin(BRICK.since,Date.now()))}},1000)}
 function bindBrick(){
@@ -107,9 +152,11 @@ function bindBrick(){
   if($('bkAuto'))$('bkAuto').onchange=e=>{BRICK.auto=e.target.checked;bSave()};
   if($('bkStrict'))$('bkStrict').onchange=e=>{BRICK.strict=e.target.checked;bSave()};
   const nm=(id,k)=>{const n=$(id);if(n)n.oninput=e=>{BRICK[k]=e.target.value.trim();clearTimeout(bindBrick['t'+k]);bindBrick['t'+k]=setTimeout(bSave,700)}};
-  nm('bkSOn','sOn');nm('bkSOff','sOff');
-  if($('bkTestOn'))$('bkTestOn').onclick=()=>{const e=new Date(Date.now()+12e4);bRun($('bkSOn').value.trim(),ymd(e)+' '+pad(e.getHours())+':'+pad(e.getMinutes()))};
-  if($('bkTestOff'))$('bkTestOff').onclick=()=>bRun($('bkSOff').value.trim());
+  nm('bkSOn','sOn');
+  if($('bkTestOn'))$('bkTestOn').onclick=()=>{if(!BRICK.on)bStart(2,true)};
+  if($('bkHere'))$('bkHere').onclick=()=>bRun('Brick Sync');
+  document.querySelectorAll('#t-brick [data-cp]').forEach(b=>b.onclick=()=>{const k=b.dataset.cp;
+    if(k==='see'){window.open(bLockURL(),'_blank');return}bCopy(k==='sql'?BRICK_SQL:k==='sync'?bSyncURL():bLockURL(),b)});
   document.querySelectorAll('#t-brick [data-age]').forEach(b=>b.onclick=()=>{BRICK.ageTmp=Math.max(10,Math.min(90,(BRICK.ageTmp||21)+ +b.dataset.age));renderBrick()});
   if($('bkAgeOk'))$('bkAgeOk').onclick=()=>{BRICK.age=BRICK.ageTmp||21;delete BRICK.ageTmp;bSave();renderBrick()};
   document.querySelectorAll('#t-brick [data-gh]').forEach(b=>b.onclick=()=>{BRICK.goalH=Math.max(0,Math.min(12,(BRICK.goalH==null?2:+BRICK.goalH)+ +b.dataset.gh));bSave();renderBrick()});}
