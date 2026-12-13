@@ -126,7 +126,7 @@ async function jRecap(d){
   }catch(e){}
   try{
     const bk=d===DAYK&&typeof BRICK!=='undefined'&&brickLoaded?BRICK:await load('tools/brick');const bs=((bk&&bk.sessions)||[]).filter(x=>x.d===d);
-    if(bs.length){const br=bs.filter(x=>x.broke).length;P('brick',hm(bs.reduce((a,x)=>a+(+x.min||0),0))+' phone-free '+bs.length+' session'+(bs.length>1?'s':'')+(br?' '+br+' ended early':''))}
+    if(bs.length){const br=bs.filter(x=>x.broke).length;P('brick',hm(bs.reduce((a,x)=>a+(+x.min||0),0))+' bricked '+bs.length+' session'+(bs.length>1?'s':'')+(br?' '+br+' ended early':''))}
   }catch(e){}
   try{
     const h=await load('health/d-'+d)||{};

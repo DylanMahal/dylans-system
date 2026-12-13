@@ -11,7 +11,7 @@ function renderTools(){
 function toolCardSubs(){const dw=DAY.dw||0;$('tcFocus').textContent=`${Math.floor(dw/60)}h ${pad(dw%60)}m today`;
   if(typeof protoDueCount==='function'&&$('tcProto')){const n=protoDueCount();$('tcProto').textContent=n?`${n} due today`:'nothing due'}
   if(typeof leetWeek==='function'&&$('tcLeet'))$('tcLeet').textContent=`${leetWeek()} solved this week`;
-  if(typeof bToday==='function'&&$('tcBrick')){const m=bToday();$('tcBrick').textContent=BRICK.on?'bricked now':(m?Math.floor(m/60)+'h '+pad(m%60)+'m today':'lock the phone')}}
+  if(typeof bToday==='function'&&$('tcBrick')){const m=bToday();$('tcBrick').textContent=BRICK.on?'bricked now':(m?Math.floor(m/60)+'h '+pad(m%60)+'m today':'lock both devices')}}
 $('toolSeg').onclick=e=>{const g=e.target.closest('[data-tgo]');if(g){go(g.dataset.tgo);return}const b=e.target.closest('[data-t]');if(!b)return;TOOLV=b.dataset.t;LS.set('toolv',TOOLV);renderTools();staggerIn($('t-'+TOOLV))};
 
 /* ---------------- FOCUS ---------------- */
