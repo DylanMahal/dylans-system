@@ -111,14 +111,15 @@ function bindBrick(){
   document.querySelectorAll('#t-brick [data-age]').forEach(b=>b.onclick=()=>{BRICK.ageTmp=Math.max(10,Math.min(90,(BRICK.ageTmp||21)+ +b.dataset.age));renderBrick()});
   if($('bkAgeOk'))$('bkAgeOk').onclick=()=>{BRICK.age=BRICK.ageTmp||21;delete BRICK.ageTmp;bSave();renderBrick()};
   document.querySelectorAll('#t-brick [data-gh]').forEach(b=>b.onclick=()=>{BRICK.goalH=Math.max(0,Math.min(12,(BRICK.goalH==null?2:+BRICK.goalH)+ +b.dataset.gh));bSave();renderBrick()});}
-/* the one-line brick row on the focus page */
-const bPreLab=m=>m>=60?(m/60+'h').replace('.5h','½h'):m+'m';
+/* the one-line brick row on the focus page: it bricks for the focus timer's length (what's left, if it's running) */
+const bFocusMin=()=>Math.max(1,Math.ceil((TM.phase==='focus'?tmLeft():TM.len*60)/60));
+const bPreLab=m=>m>=60?Math.floor(m/60)+'h'+(m%60?' '+m%60+'m':''):m+'m';
 function bRowSync(){const s=$('fBrickS'),b=$('fBrickGo');if(!s||!b)return;
   if(!brickLoaded){s.textContent='Locks iPhone + iPad';b.hidden=true;return}
   if(BRICK.on){const l=bLeft();s.textContent=l!=null?'Locked · '+bHMS(l)+' left':'Locked';b.hidden=true}
-  else{s.textContent='Locks iPhone + iPad';b.hidden=false;b.textContent='Brick '+bPreLab(BRICK.pre==null?25:BRICK.pre)}}
+  else{s.textContent='Locks iPhone + iPad';b.hidden=false;b.textContent='Brick '+bPreLab(bFocusMin())}}
 function bRowBind(){const b=$('fBrickGo');if(!b)return;if(!brickLoaded)loadBrick();bRowSync();
-  b.onclick=()=>{if(!BRICK.on)bStart(BRICK.pre==null?25:BRICK.pre)}}
+  b.onclick=()=>{if(!BRICK.on)bStart(bFocusMin())}}
 /* called by the focus timer */
 function brickAuto(on,mins){if(!BRICK.auto||!BRICK.sOn)return;
   if(on){if(!BRICK.on&&mins>0)bStart(mins)}else if(BRICK.on)bEnd(true)}

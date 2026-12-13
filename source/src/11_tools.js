@@ -117,7 +117,7 @@ function bindFocus(keepDeck){
 }
 /* sliders paint their own filled track */
 document.addEventListener('input',e=>{const t=e.target;if(t&&t.classList&&t.classList.contains('fz-range'))t.style.setProperty('--v',t.value+'%')});
-function drawTimer(){const l=tmLeft();const tot=tmTotal();const hh=Math.floor(l/3600);const txt=(hh?hh+':'+pad(Math.floor(l%3600/60)):pad(Math.floor(l/60)))+':'+pad(l%60);
+function drawTimer(){if(typeof bRowSync==='function')bRowSync();const l=tmLeft();const tot=tmTotal();const hh=Math.floor(l/3600);const txt=(hh?hh+':'+pad(Math.floor(l%3600/60)):pad(Math.floor(l/60)))+':'+pad(l%60);
   const brk=TM.phase==='break',fresh=!TM.end&&l>=tot;
   ['timer','fmTime'].forEach(id=>{const t=$(id);if(t){t.textContent=txt;t.classList.toggle('run',!!TM.end);t.classList.toggle('long',txt.length>5)}});
   const f=tot?l/tot:0;['fRing','fmRing'].forEach(id=>{const r=$(id);if(r){const C=628.3;r.style.strokeDasharray=C;r.style.strokeDashoffset=(C*(1-f)).toFixed(1);r.classList.toggle('brk',brk)}});
