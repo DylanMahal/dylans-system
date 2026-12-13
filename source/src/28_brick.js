@@ -28,17 +28,17 @@ watch('tools/brick',d=>{if(!d||!brickLoaded)return;BRICK={...BRICK,...d};if(cur=
 const bSyncURL=()=>{const c=window.APP_CONFIG||{};return (c.supabaseUrl||'').replace(/\/$/,'')+'/rest/v1/rpc/brick_state?tok='+BRICK.tok+'&apikey='+c.supabaseKey};
 const bLockURL=()=>new URL('lock.html',location.href).href+'#'+BRICK.tok;
 let bSrv='';/* '', 'ok', 'missing', 'off' (offline or other error) */
-async function bCheck(){try{const r=await fetch(bSyncURL(),{cache:'no-store'});const j=r.ok?await r.json():null;bSrv=j&&j.state?'ok':(r.status===404||r.status===400?'missing':'off')}catch(e){bSrv='off'}
+async function bCheck(){try{const r=await fetch(bSyncURL(),{cache:'no-store'});const j=r.ok?await r.json():null;bSrv=j&&j.state?(j.v>=2?'ok':'old'):(r.status===404||r.status===400?'missing':'off')}catch(e){bSrv='off'}
   if(cur==='tools'&&TOOLV==='brick')renderBrick()}
 const BRICK_SQL=`create or replace function public.brick_state(tok text) returns json
 language sql stable security definer set search_path = public as $$
   select coalesce((
     select json_build_object(
-      'state', case when (data->>'on') = 'true' and coalesce((data->>'until')::bigint, 0) > (extract(epoch from now()) * 1000)::bigint then 'on' else 'off' end,
+      'state', case when (data->>'on') = 'true' and coalesce((data->>'until')::bigint, 0) > (extract(epoch from now()) * 1000)::bigint then 'On' else 'Off' end, 'v', 2,
       'until', coalesce(data->>'ut', ''), 'ms', coalesce((data->>'until')::bigint, 0), 'since', coalesce((data->>'since')::bigint, 0),
       'streak', coalesce((data->>'stk')::int, 0), 'hours', coalesce((data->>'tot')::int, 0) / 60)
     from kv where path = 'tools/brick' and length(tok) >= 16 and data->>'tok' = tok limit 1),
-    json_build_object('state', 'off', 'until', '', 'ms', 0))
+    json_build_object('state', 'Off', 'until', '', 'ms', 0, 'v', 2))
 $$;
 revoke all on function public.brick_state(text) from public;
 grant execute on function public.brick_state(text) to anon, authenticated;`;
@@ -96,7 +96,7 @@ function bSetup(ready){const c=window.APP_CONFIG||{},ref=((c.supabaseUrl||'').ma
     {id:'srv',once:1,t:'Switch on sync',w:'once, 20 seconds',auto:bSrv==='ok',
       b:`<p>Copies the code and opens Supabase on a new query. Paste it, tap <b>Run</b>, come back.</p>
         <div class="bkw-btns"><a class="btn p sm" href="https://supabase.com/dashboard/project/${ref}/sql/new" target="_blank" rel="noopener" data-cp="sql">Copy &amp; open Supabase</a></div>
-        <div class="bkw-st">${bSrv==='ok'?'Ready':bSrv==='missing'?'Not run yet':bSrv==='off'?'Can\'t check right now':'Checking…'} · <button type="button" class="bk-link" data-recheck>check again</button></div>`},
+        <div class="bkw-st">${bSrv==='ok'?'Ready':bSrv==='old'?'Updated: copy and run it once more':bSrv==='missing'?'Not run yet':bSrv==='off'?'Can\'t check right now':'Checking…'} · <button type="button" class="bk-link" data-recheck>check again</button></div>`},
     {id:'focus',once:1,t:'Make the Brick Focus',w:'once, on either device',
       b:`<ol class="bkw-ol"><li>Settings → <b>Focus</b> → <b>+</b> → <b>Custom</b></li><li>Name it ${cp('Brick')}, pick any icon, tap through to the end</li><li>Back on the Focus list, switch on <b>Share Across Devices</b></li></ol>`},
     {id:'jomo',t:'Make the Jomo rule on this '+dev,w:'do this on the '+other+' too',
@@ -112,7 +112,7 @@ function bSetup(ready){const c=window.APP_CONFIG||{},ref=((c.supabaseUrl||'').ma
       b:`<ol class="bkw-ol"><li>Shortcuts → <b>Automation</b> tab → <b>+</b></li><li>In <b>Describe a shortcut</b> type ${cp('When the Brick Focus turns on, run my Brick Sync shortcut')} and tap return</li><li>Check it reads <i>When Brick Is Turned On</i> → <i>Run Brick Sync</i>. Tap the <b>›</b> by <i>On</i> and turn off anything like <i>Ask Before Running</i></li><li>Tap <b>‹</b> to save</li></ol><div class="bkw-btns">${OPEN}</div>`},
     {id:'scr',once:1,t:'Shortcut 3: Brick Screen',w:'once, recommended',
       b:`<p>Shows this app's lock screen instead of Jomo's, and clears a block that sticks after time's up. New shortcut called ${cp('Brick Screen')}:</p>
-        <div class="bkw-sc">${act('Get Contents of URL','paste the sync link')}${act('Get Dictionary Value','reads <i>Get Value for state in Contents of URL</i>')}${act('If','search <i>If</i>; tap Condition → <i>is</i>, type <i>on</i>. It adds Otherwise and End If itself')}
+        <div class="bkw-sc">${act('Get Contents of URL','paste the sync link')}${act('Get Dictionary Value','reads <i>Get Value for state in Contents of URL</i>')}${act('If','search <i>If</i>; tap Condition → <i>is</i>, type <i>On</i>. It adds Otherwise and End If itself')}
           ${act('Open URLs','search <i>Open URLs</i>, drag it under If, paste the lock link','in')}${act('Otherwise','')}${act('Stop Session','Jomo (its end or stop action)','in')}${act('End If','')}</div>
         <div class="bkw-btns"><button class="btn p sm" type="button" data-cp="sync">Copy sync link</button><button class="btn sm" type="button" data-cp="lock">Copy lock link</button>${NEW}</div>`},
     {id:'scra',t:'App automation on this '+dev,w:'do this on the '+other+' too',

@@ -95,7 +95,7 @@ button:active{transform:scale(.98);background:rgba(255,255,255,.12)}
     $('h').textContent='You did it.';$('sub').innerHTML='Locked for <b>'+Math.round((until-since)/60000)+' minutes</b>. Everything is open again.';
     $('shk').setAttribute('d','M8 10.5V8a4 4 0 0 1 7.6-1.7');$('hint').textContent='Use it on purpose.'}
   function show(j){
-    S=j;since=+j.since||0;until=+j.ms||0;
+    S=j;j.state=String(j.state||'').toLowerCase();since=+j.since||0;until=+j.ms||0;
     if(j.state!=='on'&&!(until&&until<=Date.now()&&until>Date.now()-6e5)){
       set('off');$('t').textContent='—';$('u').textContent='';$('h').textContent='Not bricked.';
       $('sub').textContent='Nothing is locked right now. You can close this.';$('ring').setAttribute('stroke-dasharray','0 100');$('stats').hidden=true;return}
