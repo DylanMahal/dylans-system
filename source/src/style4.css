@@ -563,3 +563,6 @@ html body .meta .iconbtn{width:36px!important;height:36px!important;min-width:36
 /* focus timer column: presets, the session list and the settings card share one width */
 #main .fz .fz-dur,#main .fz .fz-cl,#main .fz .fz-list{width:100%!important;max-width:440px!important;margin-left:auto!important;margin-right:auto!important;box-sizing:border-box}
 #main .statcards>div:last-child:nth-child(odd){grid-column:1/-1;border-right:0!important}
+
+/* small buttons: keep the .sm layout grid off them */
+.btn.sm{display:inline-flex;align-items:center;justify-content:center;gap:6px;line-height:1;grid-template-columns:none}
