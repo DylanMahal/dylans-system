@@ -3016,3 +3016,4 @@ body.mdragging,body.mdragging *{cursor:grabbing!important}
 .mdrop div.cur{opacity:.35}
 .mdrop div.mover{background:var(--c);color:#000;transform:scale(1.06)}
 @keyframes mdropIn{from{transform:translateY(24px);opacity:0}}
+@media (max-width:900px){body.resting{padding-bottom:calc(150px + env(safe-area-inset-bottom))}}
