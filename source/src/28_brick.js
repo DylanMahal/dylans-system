@@ -109,14 +109,14 @@ function bSetup(ready){const c=window.APP_CONFIG||{},ref=((c.supabaseUrl||'').ma
 
         <div class="bkw-btns"><button class="btn p sm" type="button" data-cp="sync">Copy sync link</button>${NEW}</div>`},
     {id:'auto',t:'Automation on this '+dev,w:'do this on the '+other+' too',
-      b:`<ol class="bkw-ol"><li>Shortcuts → <b>Automation</b> → <b>+</b></li><li><b>Focus</b> → <b>Brick</b> → <b>When Turning On</b></li><li><b>Run Immediately</b> → Next</li><li>Pick <b>Brick Sync</b></li></ol><div class="bkw-btns">${OPEN}</div>`},
+      b:`<ol class="bkw-ol"><li>Close any open shortcut. In the Shortcuts sidebar (on iPhone, the bottom bar) tap <b>Automation</b>. Not the blue Automation button inside the shortcut editor</li><li>Tap <b>+</b> at the top right</li><li>Scroll the list and tap <b>Focus</b></li><li>Tap <b>Brick</b>, tick <b>When Turning On</b>, choose <b>Run Immediately</b>, tap <b>Next</b></li><li>Under My Shortcuts tap <b>Brick Sync</b>. Automations don't get a name, so that's it</li></ol><div class="bkw-btns">${OPEN}</div>`},
     {id:'scr',once:1,t:'Shortcut 3: Brick Screen',w:'once, recommended',
       b:`<p>Shows this app's lock screen instead of Jomo's, and clears a block that sticks after time's up. New shortcut called ${cp('Brick Screen')}:</p>
         <div class="bkw-sc">${act('Get Contents of URL','paste the sync link')}${act('Get Dictionary Value','Value for <i>state</i>')}${act('If','<i>Dictionary Value</i> is <i>on</i>')}
           ${act('Open URLs','paste the lock link','in')}${act('Otherwise','')}${act('Stop Session','Jomo (its end or stop action)','in')}${act('End If','')}</div>
         <div class="bkw-btns"><button class="btn p sm" type="button" data-cp="sync">Copy sync link</button><button class="btn sm" type="button" data-cp="lock">Copy lock link</button>${NEW}</div>`},
     {id:'scra',t:'App automation on this '+dev,w:'do this on the '+other+' too',
-      b:`<ol class="bkw-ol"><li>Shortcuts → <b>Automation</b> → <b>+</b> → <b>App</b></li><li>Choose the same apps you block in Jomo</li><li><b>Is Opened</b> → <b>Run Immediately</b> → Next</li><li>Pick <b>Brick Screen</b></li></ol><div class="bkw-btns">${OPEN}</div>`}];
+      b:`<ol class="bkw-ol"><li>Shortcuts sidebar → <b>Automation</b> → <b>+</b> → <b>App</b></li><li>Choose the same apps you block in Jomo</li><li><b>Is Opened</b> → <b>Run Immediately</b> → Next</li><li>Pick <b>Brick Screen</b></li></ol><div class="bkw-btns">${OPEN}</div>`}];
   const D={...(BRICK.done||{})},H=bHereDone();S.forEach(x=>x.ok=x.auto||(x.once?D[x.id]:H[x.id]));
   const n=S.filter(x=>x.ok).length;bSetup.left=S.length-n;const curI=S.findIndex(x=>!x.ok),openId=bSetup.open||(curI>=0?S[curI].id:'');
   return `<div class="bk-card bkw"><div class="bk-h"><span>Setup</span><em>${n} of ${S.length} done${n<S.length?' · about 10 min':''}</em></div>
