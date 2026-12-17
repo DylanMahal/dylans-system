@@ -3,7 +3,7 @@
      ev:  repeating  [title, cal, days '1234567' (Mon=1), 'HH:MM', 'HH:MM', description, id, meta?]
      one: one-off    [title, cal, 'YYYY-MM-DD',       'HH:MM', 'HH:MM', description, id, meta?]
      ex:  {seriesId:[dates skipped]}
-   meta (optional): {ad:1 all-day, from/until 'YYYY-MM-DD' series bounds, rm minutes-before reminder (-1 none, default 10)}
+   meta (optional): {nth:N only the Nth such weekday of the month (1 = first), pop:1 show it in a pop-up when the app opens that day, ad:1 all-day, from/until 'YYYY-MM-DD' series bounds, rm minutes-before reminder (-1 none, default 10)}
    Today's events also show on the Today view, and each event queues a push notification (kind "cal"). */
 let CAL=null,calP=null,calFS=false,calView=LS.get('calView')||(innerWidth<700?'3':'7'),calAt=null,calTick=null,calScrolled=false;
 const CAL_COL={job:'#3d4a5c',study:'#52637a',gym:'#6b7d96',fun:'#8392a8',other:'#666a71'};
@@ -30,8 +30,8 @@ function calEnsure(){if(CAL)return Promise.resolve(CAL);
 function calSave(){calNorm();CAL.local=true;save('cal/week',CAL,true);if(typeof pushSync==='function')pushSync();renderTodayCal()}
 function calEvents(d){const k=ymd(d),dow=String((d.getDay()+6)%7+1),out=[];
   if(CAL){const ex=CAL.ex||{};
-    const mk=(x,one)=>{const m=calM(x);return {t:x[0],c:x[1],s:m.ad?0:calMin(x[3]),e:m.ad?1440:(calMin(x[4])||1440),d:x[5]||'',one:!!one,id:x[6],kind:one?'one':'ev',days:one?'':String(x[2]),date:k,ad:!!m.ad,from:m.from||'',until:m.until||'',rm:m.rm}};
-    (CAL.ev||[]).forEach(x=>{const m=calM(x);if(String(x[2]).includes(dow)&&(!m.from||k>=m.from)&&(!m.until||k<=m.until)&&!(ex[x[6]]||[]).includes(k))out.push(mk(x))});
+    const mk=(x,one)=>{const m=calM(x);return {t:x[0],c:x[1],s:m.ad?0:calMin(x[3]),e:m.ad?1440:(calMin(x[4])||1440),d:x[5]||'',one:!!one,id:x[6],kind:one?'one':'ev',days:one?'':String(x[2]),date:k,ad:!!m.ad,from:m.from||'',until:m.until||'',rm:m.rm,nth:m.nth||0,pop:!!m.pop}};
+    (CAL.ev||[]).forEach(x=>{const m=calM(x);if(String(x[2]).includes(dow)&&(!m.nth||Math.ceil(+k.slice(8)/7)===+m.nth)&&(!m.from||k>=m.from)&&(!m.until||k<=m.until)&&!(ex[x[6]]||[]).includes(k))out.push(mk(x))});
     (CAL.one||[]).forEach(x=>{if(x[2]===k)out.push(mk(x,1))})}
   if(dow==='7')out.push({t:'Gym review',c:'gym',s:18*60+30,e:19*60,d:"This week's lifting recap",one:true,id:'gymrev',kind:'virt',virt:true,days:'',date:k,ad:false,from:'',until:'',rm:-1});
   if(dow==='7')out.push({t:'Week review',c:'other',s:19*60,e:19*60+30,d:"What worked, what didn't, next week",one:true,id:'wkrev',kind:'virt',virt:true,days:'',date:k,ad:false,from:'',until:'',rm:-1});
@@ -93,10 +93,10 @@ function calRender(){const el=$('gcal');if(!el)return;
 
 /* ---------- editing (create / edit / move / delete — "this", "this and following", "all") ---------- */
 let calDrag=null,calSupp=0,calPT='mouse',calLP=null,calSw=null;
-function calRow(n,k,id,from){const m={};if(n.ad)m.ad=1;if(n.rm!=null&&n.rm!==10)m.rm=n.rm;if(from)m.from=from;if(n.until)m.until=n.until;
+function calRow(n,k,id,from){const m={};if(n.ad)m.ad=1;if(n.rm!=null&&n.rm!==10)m.rm=n.rm;if(from)m.from=from;if(n.until)m.until=n.until;if(n.nth)m.nth=n.nth;if(n.pop)m.pop=1;
   return [n.t.trim()||'(No title)',n.c,k,n.ad?'00:00':calHM(n.s),n.ad?'24:00':calHM(n.e),n.d||'',id||''].concat(Object.keys(m).length?[m]:[])}
 /* orig = existing event (or null), n = new values (or null to delete), scope = 'one' | 'following' | 'all' */
-function calCommit(orig,n,scope){let keepId='',from='';
+function calCommit(orig,n,scope){let keepId='',from='';if(n&&orig){if(n.nth==null)n.nth=orig.nth;if(n.pop==null)n.pop=orig.pop}
   if(orig){const ser=orig.kind==='ev'?CAL.ev.find(x=>x[6]===orig.id):null;
     if(orig.kind==='one')CAL.one=CAL.one.filter(x=>x[6]!==orig.id);
     else if(scope==='one')(CAL.ex[orig.id]=CAL.ex[orig.id]||[]).push(orig.date);
@@ -143,7 +143,7 @@ function calEdit(o,orig){let c=o.c||'other';const rk=calRepKind(o.rep,o.date),wd
 function calDelete(ev){if(ev.kind==='ev')calAsk('Delete',sc=>calCommit(ev,null,sc));else calCommit(ev,null,'all')}
 function calDetail(ev){if(ev&&ev.id==='gymrev'){GYMV='stats';go('gym');return}if(ev&&ev.virt){go('week');setTimeout(()=>{const r=$('wkReview');if(r)r.scrollIntoView({behavior:'smooth',block:'start'})},400);return}const d=calD(ev.date);
   openSheet(ev.t,`<div class="gc-det"><div><i style="background:${calCol(ev)}"></i><b>${esc(ev.t)}</b></div><div class="dim">${esc(d.toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'}))} ${ev.ad?'All day':calFmt(ev.s,ev.e)}</div>
-    <div class="dim">${esc(ev.c)} calendar${ev.one?'':' '+calRepLabel(ev.days)+(ev.until?' until '+esc(nice(ev.until)):'')}</div>${ev.ad?'':`<div class="dim">🔔 ${calRmTxt(ev.rm)}</div>`}${ev.d?`<p>${esc(ev.d)}</p>`:''}
+    <div class="dim">${esc(ev.c)} calendar${ev.one?'':' '+(ev.nth?['','First','Second','Third','Fourth','Fifth'][ev.nth]+' '+[...ev.days].map(x=>CAL_DN[+x-1]).join(', ')+' of the month':calRepLabel(ev.days))+(ev.until?' until '+esc(nice(ev.until)):'')}</div>${ev.ad?'':`<div class="dim">🔔 ${calRmTxt(ev.rm)}</div>`}${ev.d?`<p>${esc(ev.d)}</p>`:''}
     <div class="bigbtns" style="margin-top:10px"><button class="btn p" type="button" id="cdE">Edit</button><button class="btn" type="button" id="cdC">Duplicate</button><button class="btn" type="button" id="cdD">Delete</button></div></div>`);
   $('sheetBody').onclick=e=>{if(e.target.id==='cdE')calEdit({...ev,rep:ev.days},ev);if(e.target.id==='cdC')calEdit({...ev,rep:''},null);if(e.target.id==='cdD')calDelete(ev)}}
 function calEvOf(x){const [k,key]=x.dataset.gce.split("|");return calEvents(calD(k)).find(e=>calKey(e)===key)}
@@ -207,7 +207,11 @@ document.addEventListener('click',e=>{const el=$('gcal');if(!el||!el.contains(e.
 watch('cal/week',d=>{if(!d)return;CAL=d;calNorm();if(!calDrag&&!sheetOn())calRender();renderTodayCal();if(typeof pushSync==='function')pushSync()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden||!R||!CAL||pend['cal/week']!=null||busy['cal/week'])return;
   load('cal/week').then(d=>{if(!d||JSON.stringify(d)===JSON.stringify(CAL)||calDrag||sheetOn())return;CAL=d;calNorm();calRender();renderTodayCal()}).catch(()=>{})});
-function renderTodayCal(){const el=$('todayCal');if(!el)return;if(!CAL){calEnsure().then(c=>{if(c)renderTodayCal()});return}
+/* events marked pop show once per day per device in a sheet when the app opens */
+function calPop(){if(!CAL||sheetOn())return;const d=new Date(),k=ymd(d);const evs=calEvents(d).filter(e=>e.pop&&!LS.get('calpop:'+e.id+':'+k));if(!evs.length)return;evs.forEach(e=>LS.set('calpop:'+e.id+':'+k,1));
+  openSheet('today',evs.map(e=>`<div style="margin:0 0 12px"><b style="font-size:20px;display:block">${esc(e.t)}</b><span class="dim">${e.ad?'All day':calFmt(e.s,e.e)}</span>${e.d?`<p>${esc(e.d)}</p>`:''}</div>`).join('')+'<button type="button" class="btn p" id="cpopOk" style="width:100%;margin-top:6px">Got it</button>');$('sheetBody').onclick=ev=>{if(ev.target.closest('#cpopOk'))closeSheet()}}
+let calPopT=0;
+function renderTodayCal(){const el=$('todayCal');if(!el)return;if(!CAL){calEnsure().then(c=>{if(c)renderTodayCal()});return}if(!calPopT)calPopT=setTimeout(calPop,2500);
   const now=new Date(),m=now.getHours()*60+now.getMinutes();const evs=calEvents(now).sort((a,b)=>(b.ad-a.ad)||a.s-b.s);
   if(!evs.length){el.innerHTML='';return}
   const nowEv=evs.filter(ev=>!ev.ad&&ev.s<=m&&ev.e>m).sort((a,b)=>(b.s-a.s)||((a.e-a.s)-(b.e-b.s)))[0];

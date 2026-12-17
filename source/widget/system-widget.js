@@ -409,7 +409,7 @@ async function dWeek() {
   const days = [...Array(span)].map((_, i) => addD(mon, i)).map(key => {
     const dow = String((new Date(key + 'T12:00').getDay() + 6) % 7 + 1), out = [];
     const mk = x => { const m = x[7] && typeof x[7] === 'object' ? x[7] : {}; return { t: x[0], c: x[1], ad: !!m.ad, s: m.ad ? 0 : mn(x[3]), e: m.ad ? 1440 : (mn(x[4]) || 1440) } };
-    (C.ev || []).forEach(x => { const m = x[7] && typeof x[7] === 'object' ? x[7] : {}; if (String(x[2]).includes(dow) && (!m.from || key >= m.from) && (!m.until || key <= m.until) && !(ex[x[6]] || []).includes(key)) out.push(mk(x)) });
+    (C.ev || []).forEach(x => { const m = x[7] && typeof x[7] === 'object' ? x[7] : {}; if (String(x[2]).includes(dow) && (!m.nth || Math.ceil(+key.slice(8) / 7) === +m.nth) && (!m.from || key >= m.from) && (!m.until || key <= m.until) && !(ex[x[6]] || []).includes(key)) out.push(mk(x)) });
     (C.one || []).forEach(x => { if (x[2] === key) out.push(mk(x)) });
     return { k: key, ev: out.sort((a, b) => a.s - b.s) };
   });
