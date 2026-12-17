@@ -5,8 +5,10 @@ let GOALS={goals:[]},GOALV=LS.get('goalv')||'goals',GSEL=null,goalsLoaded=false,
 const G_AREAS=['Body','Strength','Career','Money','Mind','Sleep','Other'];
 const G_COLS={Body:'#ff2a6d',Strength:'#05d9e8',Career:'#bf5af2',Money:'#ffd60a',Mind:'#30d158',Sleep:'#7d7aff',Other:'#ff9f0a'};
 const G_SRC=[['weight','Weight trend Body'],['waist','Waist Body'],['e1rm','Lift e1RM Gym'],['leet','LeetCode solved'],['apps','Applications sent Career'],['sleep','Sleep score, 14-day average'],['mood','Mood, 14-day average'],['ms','Milestones I tick off'],['man','A number I update']];
-async function goalsLoad(){if(goalsLoaded)return;GOALS={goals:[],...((await load('goals/list'))||{})};goalsLoaded=true}
-watch('goals/list',d=>{if(d){GOALS={goals:[],...d};if(cur==='goals')renderGoals();if(cur==='week'&&typeof renderTargets==='function')renderTargets(true)}});
+/* a goal id appears once: drop repeats (a stale device or a double import can write the same goals twice) and save the clean list */
+function gDedupe(){const seen=new Set(),n=GOALS.goals.length;GOALS.goals=GOALS.goals.filter(g=>g&&(!g.id||!seen.has(g.id)&&seen.add(g.id)));if(GOALS.goals.length!==n)goalsSave()}
+async function goalsLoad(){if(goalsLoaded)return;GOALS={goals:[],...((await load('goals/list'))||{})};goalsLoaded=true;gDedupe()}
+watch('goals/list',d=>{if(d){GOALS={goals:[],...d};gDedupe();if(cur==='goals')renderGoals();if(cur==='week'&&typeof renderTargets==='function')renderTargets(true)}});
 function goalsSave(){save('goals/list',GOALS);if(typeof schedWidget==='function')schedWidget()}
 const gActive=()=>GOALS.goals.filter(g=>g.status!=='done'&&g.status!=='paused');
 
