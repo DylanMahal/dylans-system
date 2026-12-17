@@ -60,15 +60,15 @@ function setGoalV(v){if(!['goals','trends','review'].includes(v))v='goals';GOALV
 NX_SUB.goals=setGoalV;
 document.addEventListener('click',e=>{const b=e.target.closest('#goalSeg [data-gv]');if(b){setGoalV(b.dataset.gv).then(()=>{if(typeof staggerIn==='function')staggerIn($('goalPane'))})}});
 /* ---------- the Goals page ----------
-   Built on the goal-setting research: few goals at once (max 3: competing goals dilute effort), each specific and
-   measured (Locke & Latham), a near deadline (12 weeks by default: proximal goals keep urgency), progress visible
+   Built on the goal-setting research: no cap on how many: a year list of goals, each specific and
+   measured (Locke & Latham), a deadline (end of the year by default), progress visible
    against pace with a one-tap update (monitoring progress raises attainment, Harkin et al. 2016), and an optional
    if-then plan for the main obstacle (implementation intentions / WOOP, Gollwitzer & Sheeran, Oettingen).
    Setup is one short sheet: what, how it's measured, by when. */
-const G_MAX=3;
+/* default deadline: 31 Dec this year, or next year once fewer than 60 days are left */
+const gYearEnd=()=>{let y=+DAYK.slice(0,4);if(nxDays(DAYK,y+'-12-31')<60)y++;return y+'-12-31'};
 const G_TRACK=[['man','I’ll update it'],['weight','Bodyweight'],['waist','Waist'],['e1rm','A lift (e1RM)'],['sleep','Sleep score'],['mood','Mood'],['leet','LeetCode solved'],['apps','Applications sent']];
 const G_AREA_OF={weight:'Body',waist:'Body',e1rm:'Strength',sleep:'Sleep',mood:'Mind',leet:'Career',apps:'Career'};
-const G_FULL='Three goals at once is the limit. Finish or pause one first.';
 function gLeft(g){const d=nxDays(DAYK,g.due);return d<0?'Overdue':d<=13?d+(d===1?' day':' days')+' left':Math.round(d/7)+' wks left'}
 function gCard(g){const s=gState(g),st=g.src==='bin'?(nxDays(DAYK,g.due)<0?'Behind':'On pace'):s.status;
   const pill={'Ahead':'ah','On pace':'ok','Behind':'bh','Done':'ok'}[st]||'';const w=g.woop||{};
@@ -93,7 +93,7 @@ async function renderGoals(){const el=$('goalPane');if(!el)return;document.query
   const done=GOALS.goals.filter(g=>g.status==='done'||g.status==='paused');
   let h='<div class="g2">';
   h+=act.length?act.map(gCard).join(''):`<div class="g2-empty"><b>No goals yet</b><button type="button" class="btn p" id="gNew">Set a goal</button></div>`;
-  if(act.length&&act.length<G_MAX)h+=`<button type="button" class="g2-add" id="gNew"><span>+ New goal</span><em>${act.length} of ${G_MAX}</em></button>`;
+  if(act.length)h+=`<button type="button" class="g2-add" id="gNew"><span>+ New goal</span><em>${act.length} active</em></button>`;
   if(done.length)h+=`<details class="g2-done"><summary>Completed and paused<em>${done.length}</em></summary>${done.map(g=>`<button type="button" class="g2-old" data-gedit="${g.id}"><span>${esc(g.name)}</span><em>${g.status==='done'?'Done':'Paused'}</em></button>`).join('')}</details>`;
   el.innerHTML=h+'</div>';el.onclick=goalClick;el.onsubmit=goalLog}
 function goalClick(e){if(e.target.closest('#gNew'))return goalEdit(null);
@@ -106,10 +106,10 @@ function goalLog(e){const f=e.target.closest('[data-glog]');if(!f)return;e.preve
   if(!g||inp.value==='')return;g.man=(g.man||[]).filter(x=>x.d!==DAYK).concat({d:DAYK,v:+inp.value});goalsSave();renderGoals()}
 
 /* ---------- new / edit goal: one short sheet ---------- */
-function goalEdit(id){const ex=id&&GOALS.goals.find(x=>x.id===id);if(!ex&&gActive().length>=G_MAX){nxErr(G_FULL,'goals');return}
-  const g=ex?JSON.parse(JSON.stringify(ex)):{id:rid(),name:'',src:'man',key:'',start:'',target:'',unit:'',from:DAYK,due:addDays(DAYK,84),woop:{},targets:[],ms:[],man:[],status:'active'};
+function goalEdit(id){const ex=id&&GOALS.goals.find(x=>x.id===id);
+  const g=ex?JSON.parse(JSON.stringify(ex)):{id:rid(),name:'',src:'man',key:'',start:'',target:'',unit:'',from:DAYK,due:gYearEnd(),woop:{},targets:[],ms:[],man:[],status:'active'};
   const ty=g.src==='ms'?'ms':g.src==='bin'?'bin':'num';const lifts=gLifts();const w=g.woop||{};
-  const BY=[['4 weeks',28],['12 weeks',84],['6 months',182],['1 year',365]];const curDays=nxDays(g.from,g.due);
+  const BY=[['4 weeks',28],['12 weeks',84],['6 months',182],['End of year','ye']];const curDays=nxDays(g.from,g.due);
   openSheet(ex?'edit goal':'new goal',`<div class="g2-ed">
     <textarea class="g2-name" id="gN" rows="2" placeholder="I will…" autocomplete="off">${esc(g.name)}</textarea>
     <div class="g2-lab">Measured by</div>
@@ -121,7 +121,7 @@ function goalEdit(id){const ex=id&&GOALS.goals.find(x=>x.id===id);if(!ex&&gActiv
     </div>
     <textarea class="inp" id="gMs" rows="4" placeholder="One step per line" ${ty==='ms'?'':'hidden'}>${esc((g.ms||[]).map(m=>m.t).join('\n'))}</textarea>
     <div class="g2-lab">By</div>
-    <div class="g2-ty g2-by" id="gBy">${BY.map(([l,d])=>`<button type="button" data-by="${d}" aria-pressed="${Math.abs(curDays-d)<4}">${l}</button>`).join('')}<input class="inp" type="date" id="gD" value="${esc(g.due)}"></div>
+    <div class="g2-ty g2-by" id="gBy">${BY.map(([l,d])=>`<button type="button" data-by="${d}" aria-pressed="${d==='ye'?g.due===gYearEnd():Math.abs(curDays-d)<4}">${l}</button>`).join('')}<input class="inp" type="date" id="gD" value="${esc(g.due)}"></div>
     <details class="g2-more" ${w.ob||w.p?'open':''}><summary>If–then plan</summary>
       <input class="inp" id="gIf" value="${esc(w.ob||'')}" placeholder="If… (what’s most likely to stop you)"><input class="inp" id="gThen" value="${esc(w.p||'')}" placeholder="Then I will…"></details>
     <button type="button" class="btn p g2-save" id="gSave">${ex?'Save':'Set goal'}</button>
@@ -132,13 +132,13 @@ function goalEdit(id){const ex=id&&GOALS.goals.find(x=>x.id===id);if(!ex&&gActiv
   sb.onchange=e=>{if(e.target.id==='gS'||e.target.id==='gK')fill();if(e.target.id==='gD')sb.querySelectorAll('#gBy [data-by]').forEach(b=>b.setAttribute('aria-pressed','false'))};
   if(!ex)fill();
   sb.onclick=e=>{const t=e.target.closest('[data-ty]');if(t){T=t.dataset.ty;sb.querySelectorAll('#gTy [data-ty]').forEach(b=>b.setAttribute('aria-pressed',b===t));$('gNum').hidden=T!=='num';$('gMs').hidden=T!=='ms';return}
-    const b=e.target.closest('[data-by]');if(b){sb.querySelectorAll('#gBy [data-by]').forEach(x=>x.setAttribute('aria-pressed',x===b));$('gD').value=addDays(ex?g.from:DAYK,+b.dataset.by);return}
-    const st=e.target.closest('[data-gst]');if(st){if(st.dataset.gst==='active'&&gActive().length>=G_MAX){nxErr(G_FULL,'goals');return}
+    const b=e.target.closest('[data-by]');if(b){sb.querySelectorAll('#gBy [data-by]').forEach(x=>x.setAttribute('aria-pressed',x===b));$('gD').value=b.dataset.by==='ye'?gYearEnd():addDays(ex?g.from:DAYK,+b.dataset.by);return}
+    const st=e.target.closest('[data-gst]');if(st){
       const o=GOALS.goals.find(x=>x.id===g.id);o.status=st.dataset.gst;if(o.status==='done')o.doneAt=DAYK;goalsSave();closeSheet();renderGoals();return}
     const del=e.target.closest('#gDel');if(del){if(!del.dataset.arm){del.dataset.arm=1;del.textContent='Tap again to delete';return}GOALS.goals=GOALS.goals.filter(x=>x.id!==g.id);goalsSave();closeSheet();renderGoals();return}
     if(!e.target.closest('#gSave'))return;
     const name=$('gN').value.trim();if(!name){$('gN').focus();return}
-    const due=$('gD').value||addDays(DAYK,84);
+    const due=$('gD').value||gYearEnd();
     g.name=name;g.due=due<=g.from?addDays(g.from,7):due;g.woop={...(g.woop||{}),ob:$('gIf').value.trim(),p:$('gThen').value.trim()};
     if(T==='ms'){const old=g.ms||[];const ms=$('gMs').value.split('\n').map(x=>x.trim()).filter(Boolean).map(t=>old.find(m=>m.t===t)||{t,done:false});if(!ms.length){$('gMs').focus();return}g.src='ms';g.ms=ms;g.start=0;g.target=ms.length}
     else if(T==='bin'){g.src='bin';g.start=0;g.target=1}
