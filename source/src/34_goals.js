@@ -136,7 +136,10 @@ function goalEdit(id){const ex=id&&GOALS.goals.find(x=>x.id===id);
   sb.onclick=e=>{const t=e.target.closest('[data-ty]');if(t){T=t.dataset.ty;sb.querySelectorAll('#gTy [data-ty]').forEach(b=>b.setAttribute('aria-pressed',b===t));$('gNum').hidden=T!=='num';$('gMs').hidden=T!=='ms';return}
     const b=e.target.closest('[data-by]');if(b){sb.querySelectorAll('#gBy [data-by]').forEach(x=>x.setAttribute('aria-pressed',x===b));$('gD').value=b.dataset.by==='ye'?gYearEnd():addDays(ex?g.from:DAYK,+b.dataset.by);return}
     const st=e.target.closest('[data-gst]');if(st){
-      const o=GOALS.goals.find(x=>x.id===g.id);o.status=st.dataset.gst;if(o.status==='done')o.doneAt=DAYK;goalsSave();closeSheet();renderGoals();return}
+      const o=GOALS.goals.find(x=>x.id===g.id);
+      /* resuming a paused goal restarts its pace line from today (and, for a number, from where it stands now) so the pause doesn't count as falling behind */
+      if(o.status==='paused'&&st.dataset.gst==='active'){if(o.src!=='ms'&&o.src!=='bin'){const n=gState(o).now;if(isFinite(n))o.start=n}o.from=DAYK}
+      o.status=st.dataset.gst;if(o.status==='done')o.doneAt=DAYK;goalsSave();closeSheet();renderGoals();return}
     const del=e.target.closest('#gDel');if(del){if(!del.dataset.arm){del.dataset.arm=1;del.textContent='Tap again to delete';return}GOALS.goals=GOALS.goals.filter(x=>x.id!==g.id);goalsSave();closeSheet();renderGoals();return}
     if(!e.target.closest('#gSave'))return;
     const name=$('gN').value.trim();if(!name){$('gN').focus();return}
