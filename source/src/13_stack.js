@@ -28,7 +28,7 @@ function renderStack(){
     .map(([k,v,s],i)=>`<div class="panel"><div class="ph"><span class="tag">${k}</span></div><div class="pb"><span class="v num ${i===1?'pink':''}" data-scr="${esc(v)}">${v}</span></div></div>`).join('');
   $('stackWarn').innerHTML='';
   const sts=[['all','all'],['active','in plan'],['paused','paused'],['notinplan','not in plan'],['inb','live budget'],['pf','perfect'],['fx',LW('fx','Focus')],['sl',LW('sl','sleep')]];
-  $('stChips').innerHTML=sts.map(([k,l])=>`<button class="chip" type="button" data-s="${k}" aria-pressed="${stF===k}">${l}<span class="c">${k==='pf'?pfList().length:st.filter(stFilter(k)).length}</span></button>`).join('')+(stF==='fx'||stF==='sl'?`<button class="chip" type="button" data-stg="${stF}">✎ Edit group</button>`:'');
+  $('stChips').innerHTML=sts.map(([k,l])=>`<button class="chip" type="button" data-s="${k}" aria-pressed="${stF===k}">${l}<span class="c">${k==='pf'?pfList().length:st.filter(stFilter(k)).length}</span></button>`).join('')+(stF==='fx'||stF==='sl'?`<button class="chip" type="button" data-stg="${stF}">✎ Edit group</button>`:'')+(stF==='pf'&&PFS?`<button class="chip" type="button" id="pfNhsB">✎ NHS items</button>`:'');
   $('catChips').innerHTML=STACK_CATS.map(cc=>`<button class="chip" type="button" data-c="${esc(cc)}" aria-pressed="${catF===cc}"><i style="background:${STC[cc]}"></i>${esc(cc.split(' / ')[0].toLowerCase())}<span class="c">${st.filter(s=>s.cat===cc).length}</span></button>`).join('');
   renderStackTbl();
 }
@@ -43,12 +43,13 @@ function renderStackTbl(){
   $('stackTbl').innerHTML=`<div class="tr hd"><button type="button" data-sort="name">name${ar('name')}</button><span class="dd2">Dose route</span><span class="dd2">Schedule</span><button type="button" data-sort="monthly" style="text-align:right">£/month${ar('monthly')}</button><span style="text-align:right">Status</span></div>`+
   (rows.length?rows.map(s=>`<div class="tr ${s.status}${s.monthly&&!s.inb?' nolive':''}" role="button" tabindex="0" data-k="${esc(s.key)}"><span class="nm"><i style="background:${STC[s.cat]||'#7a7a7a'}"></i><span>${esc(s.name)}</span>${s.edited?'<span class="delta">Δ</span>':''}${s.cau.length?'<span class="warn" title="Has cautions">⚠︎</span>':''}</span><span class="ds dd2">${esc([s.dose,s.route].filter(x=>x&&x!=='—').join(' '))}</span><span class="ds dd2">${esc(s.sched&&s.sched!=='—'?s.sched:'')}</span><span class="co num">${s.monthly?gbp(s.monthly,2):(s.price==='owned'?'<span class="dim">Owned</span>':'<span class="dim">—</span>')}</span><span class="row" style="justify-content:flex-end;gap:6px"><button class="ed" type="button" data-sed="${esc(s.key)}">✎</button><span class="st ${s.status}">${STATUSL[s.status]}</span></span></div>`).join(''):`<div class="tr hd" style="color:var(--dim)">no match for "${esc(q)}"</div>`);
 }
-$('stChips').onclick=e=>{const b=e.target.closest('.chip');if(!b)return;stF=b.dataset.s;renderStack();glitchAll()};
+$('stChips').onclick=e=>{const b=e.target.closest('.chip');if(!b||!b.dataset.s)return;stF=b.dataset.s;renderStack();glitchAll()};
 $('catChips').onclick=e=>{const b=e.target.closest('.chip');if(!b)return;catF=catF===b.dataset.c?null:b.dataset.c;renderStack();glitchAll()};
 $('q').oninput=renderStackTbl;$('addCmp').onclick=()=>stF==='pf'?pfAdd():addStack();
 $('stackTbl').onclick=e=>{const h=e.target.closest('[data-sort]');if(h){const k=h.dataset.sort;if(sortK===k)sortD*=-1;else{sortK=k;sortD=k==='name'?1:-1}renderStackTbl();return}
   const ed=e.target.closest('[data-sed]');if(ed){e.stopPropagation();editStack(M.stack.find(x=>x.key===ed.dataset.sed));return}
   const pr=e.target.closest('[data-pf]');if(pr){pfEdit(pr.dataset.pf);return}
+  if(e.target.closest('[data-pfppc]')){pfPpcEdit();return}
   const r=e.target.closest('.tr[data-k]');if(r)openDrawer(r.dataset.k)};
 $('stackTbl').onkeydown=e=>{if(e.key==='Enter'&&e.target.dataset.k)openDrawer(e.target.dataset.k)};
 function openDrawer(key){
@@ -145,9 +146,12 @@ document.addEventListener('click',e=>{const t=e.target.closest('#todayNudges [da
 let PFS=null,PFL=false;
 watch('stack/perfect',d=>{if(d&&d.items){PFS=d;if(cur==='stack'&&stF==='pf')renderStack()}});
 const PF_F=['name','cat','dose','route','sched','notes','price','units','perweek','src'];
-const F_PF=F_STACK.map(f=>f.k==='inb'?{...f,label:'count in budget'}:f);
+const F_PF=F_STACK.map(f=>f.k==='inb'?{...f,label:'count in budget'}:f).concat([{k:'nhs',label:'on NHS prescription (covered by the yearly certificate)',type:'bool'}]);
+/* NHS items cost nothing each; one yearly prescription prepayment certificate covers them all. price editable, kept in PFS.ppc */
+const PPC_DEF=114.5;const pfCost=s=>s.nhs?0:stackMonthly(s);
+const pfPpcM=()=>PFS&&PFS.items.some(s=>s.nhs)?(+PFS.ppc>=0&&PFS.ppc!=null&&PFS.ppc!==''?+PFS.ppc:PPC_DEF)/12:0;
 const pfOn=s=>s.inb!==false;
-function pfKv(){const it=PFS.items,on=it.filter(pfOn),off=it.filter(s=>!pfOn(s)),sum=a=>a.reduce((t,s)=>t+stackMonthly(s),0);
+function pfKv(){const it=PFS.items,on=it.filter(pfOn),off=it.filter(s=>!pfOn(s)),sum=a=>a.reduce((t,s)=>t+pfCost(s),0)+pfPpcM();
   return [['if all used',gbp(sum(it),2),''],['perfect budget',gbp(sum(on),2),''],['counted',String(on.length),''],['not counted',String(off.length),'']]}
 function pfSeed(){return {items:((typeof M!=='undefined'&&M&&M.stack)||[]).map(s=>{const o={id:rid()};PF_F.forEach(k=>{if(s[k]!=null&&s[k]!=='')o[k]=s[k]});return o})}}
 function pfList(){return PFS?PFS.items:((typeof M!=='undefined'&&M&&M.stack)||[])}
@@ -157,13 +161,19 @@ function renderPerfect(){const had=!!PFS;if(!pfEnsure()){$('stackTbl').innerHTML
   if(!had){renderStack();return}
   const q=norm($('q').value);
   let rows=PFS.items.filter(s=>!catF||s.cat===catF).filter(s=>!q||[s.name,s.dose,s.route,s.sched,s.notes,s.src,s.cat].some(x=>norm(x).includes(q)));
-  rows=rows.map(s=>({...s,monthly:stackMonthly(s)}));
+  rows=rows.map(s=>({...s,monthly:pfCost(s)}));
   rows.sort((a,b)=>sortK==='name'?a.name.localeCompare(b.name)*sortD:((a.monthly||0)-(b.monthly||0))*sortD||String(a.name).localeCompare(b.name));
-  const tot=rows.reduce((t,s)=>t+(pfOn(s)?s.monthly||0:0),0);
+  const ppm=pfPpcM(),tot=rows.reduce((t,s)=>t+(pfOn(s)?s.monthly||0:0),0)+ppm;
   const ar=k=>sortK===k?(sortD<0?' ↓':' ↑'):'';
   $('stackTbl').innerHTML=`<div class="tr hd"><button type="button" data-sort="name">name${ar('name')}</button><span class="dd2">Dose route</span><span class="dd2">Schedule</span><button type="button" data-sort="monthly" style="text-align:right">£/month${ar('monthly')}</button><span style="text-align:right">${gbp(tot,2)}</span></div>`+
-  (rows.length?rows.map(s=>`<div class="tr active${s.monthly&&!pfOn(s)?' nolive':''}" role="button" tabindex="0" data-pf="${esc(s.id)}"><span class="nm"><i style="background:${STC[s.cat]||'#7a7a7a'}"></i><span>${esc(s.name)}</span></span><span class="ds dd2">${esc([s.dose,s.route].filter(x=>x&&x!=='—').join(' '))}</span><span class="ds dd2">${esc(s.sched&&s.sched!=='—'?s.sched:'')}</span><span class="co num">${s.monthly?gbp(s.monthly,2):(s.price==='owned'?'<span class="dim">Owned</span>':'<span class="dim">—</span>')}</span><span class="row" style="justify-content:flex-end;gap:6px"><button class="ed" type="button" data-pf="${esc(s.id)}">✎</button></span></div>`).join(''):`<div class="tr hd" style="display:block"><span class="dim">Nothing here yet</span></div>`)}
-function pfEdit(id){if(!pfEnsure())return;const s=PFS.items.find(x=>x.id===id);if(!s)return;const v={};F_PF.forEach(f=>v[f.k]=s[f.k]);v.inb=pfOn(s);
+  (ppm?`<div class="tr active" role="button" tabindex="0" data-pfppc="1"><span class="nm"><i style="background:#05d9e8"></i><span>NHS prescription certificate</span></span><span class="ds dd2">${gbp(ppm*12,2)} a year</span><span class="ds dd2">${PFS.items.filter(s=>s.nhs).length} items covered</span><span class="co num">${gbp(ppm,2)}</span><span class="row" style="justify-content:flex-end;gap:6px"><button class="ed" type="button" data-pfppc="1">✎</button></span></div>`:'')+
+  (rows.length?rows.map(s=>`<div class="tr active${s.monthly&&!pfOn(s)?' nolive':''}" role="button" tabindex="0" data-pf="${esc(s.id)}"><span class="nm"><i style="background:${STC[s.cat]||'#7a7a7a'}"></i><span>${esc(s.name)}</span></span><span class="ds dd2">${esc([s.dose,s.route].filter(x=>x&&x!=='—').join(' '))}</span><span class="ds dd2">${esc(s.sched&&s.sched!=='—'?s.sched:'')}</span><span class="co num">${s.monthly?gbp(s.monthly,2):(s.nhs?'<span class="dim">NHS</span>':s.price==='owned'?'<span class="dim">Owned</span>':'<span class="dim">—</span>')}</span><span class="row" style="justify-content:flex-end;gap:6px"><button class="ed" type="button" data-pf="${esc(s.id)}">✎</button></span></div>`).join(''):`<div class="tr hd" style="display:block"><span class="dim">Nothing here yet</span></div>`)}
+function pfEdit(id){if(!pfEnsure())return;const s=PFS.items.find(x=>x.id===id);if(!s)return;const v={};F_PF.forEach(f=>v[f.k]=s[f.k]);v.inb=pfOn(s);v.nhs=!!s.nhs;
   openEditor({title:'edit perfect',fields:F_PF,values:v,onSave:val=>{Object.assign(s,val);pfSave()},onDelete:()=>{PFS.items=PFS.items.filter(x=>x.id!==id);pfSave()}})}
 function pfAdd(){if(!pfEnsure())return;openEditor({title:'add perfect',fields:F_PF,values:{cat:STACK_CATS[0],inb:true},isNew:true,onSave:v=>{PFS.items.push({id:rid(),...v});pfSave()}})}
 $('stackTbl').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset&&e.target.dataset.pf)pfEdit(e.target.dataset.pf)});
+function pfPpcEdit(){if(!PFS)return;openEditor({title:'NHS certificate',fields:[{k:'ppc',label:'yearly certificate price £',type:'num'}],values:{ppc:PFS.ppc!=null&&PFS.ppc!==''?PFS.ppc:PPC_DEF},onSave:v=>{PFS.ppc=v.ppc;pfSave()}})}
+function pfNhsPick(){if(!PFS)return;const all=PFS.items.slice().sort((a,b)=>String(a.name).localeCompare(b.name));
+  openSheet('NHS prescription items',`<div class="stg-l">${all.map((s,i)=>`<label class="stg-i"><input type="checkbox" data-ni="${i}"${s.nhs?' checked':''}><span>${esc(s.name)}</span></label>`).join('')}</div><div class="bigbtns" style="margin-top:12px"><span style="flex:1"></span><button class="btn p" type="button" id="pfNhsOk">Save</button></div>`);
+  $('pfNhsOk').onclick=()=>{document.querySelectorAll('#sheetBody [data-ni]').forEach(c=>{const s=all[+c.dataset.ni];if(c.checked)s.nhs=true;else delete s.nhs});pfSave();closeSheet()}}
+document.addEventListener('click',e=>{if(e.target.closest('#pfNhsB'))pfNhsPick()});
