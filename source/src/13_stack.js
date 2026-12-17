@@ -27,14 +27,15 @@ function renderStack(){
   $('stackKv').innerHTML=[['max budget',gbp(M.stackBudget,2),''],['live budget',gbp(M.liveBudget,2),''],['in plan',String(c('active')),''],['paused',String(c('paused')),'']]
     .map(([k,v,s],i)=>`<div class="panel"><div class="ph"><span class="tag">${k}</span></div><div class="pb"><span class="v num ${i===1?'pink':''}" data-scr="${esc(v)}">${v}</span></div></div>`).join('');
   $('stackWarn').innerHTML='';
-  const sts=[['all','all'],['active','in plan'],['paused','paused'],['notinplan','not in plan'],['inb','live budget'],['fx',LW('fx','Focus')],['sl',LW('sl','sleep')]];
-  $('stChips').innerHTML=sts.map(([k,l])=>`<button class="chip" type="button" data-s="${k}" aria-pressed="${stF===k}">${l}<span class="c">${st.filter(stFilter(k)).length}</span></button>`).join('')+(stF==='fx'||stF==='sl'?`<button class="chip" type="button" data-stg="${stF}">✎ Edit group</button>`:'');
+  const sts=[['all','all'],['active','in plan'],['paused','paused'],['notinplan','not in plan'],['inb','live budget'],['pf','perfect'],['fx',LW('fx','Focus')],['sl',LW('sl','sleep')]];
+  $('stChips').innerHTML=sts.map(([k,l])=>`<button class="chip" type="button" data-s="${k}" aria-pressed="${stF===k}">${l}<span class="c">${k==='pf'?pfList().length:st.filter(stFilter(k)).length}</span></button>`).join('')+(stF==='fx'||stF==='sl'?`<button class="chip" type="button" data-stg="${stF}">✎ Edit group</button>`:'');
   $('catChips').innerHTML=STACK_CATS.map(cc=>`<button class="chip" type="button" data-c="${esc(cc)}" aria-pressed="${catF===cc}"><i style="background:${STC[cc]}"></i>${esc(cc.split(' / ')[0].toLowerCase())}<span class="c">${st.filter(s=>s.cat===cc).length}</span></button>`).join('');
   renderStackTbl();
 }
 /* £/month sort: costed items, then costed but left out of live budget, then no cost */
 const stTier=s=>!s.monthly?2:s.inb?0:1;
 function renderStackTbl(){
+  if(stF==='pf')return renderPerfect();
   const q=norm($('q').value);
   let rows=M.stack.filter(stFilter(stF)).filter(s=>!catF||s.cat===catF).filter(s=>!q||[s.name,s.dose,s.route,s.sched,s.notes,s.src,s.cat].some(x=>norm(x).includes(q)));
   rows.sort((a,b)=>sortK==='monthly'&&stTier(a)-stTier(b)||(sortK==='name'?a.name.localeCompare(b.name)*sortD:((a[sortK]||0)-(b[sortK]||0))*sortD||a.name.localeCompare(b.name)));
@@ -44,9 +45,10 @@ function renderStackTbl(){
 }
 $('stChips').onclick=e=>{const b=e.target.closest('.chip');if(!b)return;stF=b.dataset.s;renderStack();glitchAll()};
 $('catChips').onclick=e=>{const b=e.target.closest('.chip');if(!b)return;catF=catF===b.dataset.c?null:b.dataset.c;renderStack();glitchAll()};
-$('q').oninput=renderStackTbl;$('addCmp').onclick=addStack;
+$('q').oninput=renderStackTbl;$('addCmp').onclick=()=>stF==='pf'?pfAdd():addStack();
 $('stackTbl').onclick=e=>{const h=e.target.closest('[data-sort]');if(h){const k=h.dataset.sort;if(sortK===k)sortD*=-1;else{sortK=k;sortD=k==='name'?1:-1}renderStackTbl();return}
   const ed=e.target.closest('[data-sed]');if(ed){e.stopPropagation();editStack(M.stack.find(x=>x.key===ed.dataset.sed));return}
+  const pr=e.target.closest('[data-pf]');if(pr){pfEdit(pr.dataset.pf);return}
   const r=e.target.closest('.tr[data-k]');if(r)openDrawer(r.dataset.k)};
 $('stackTbl').onkeydown=e=>{if(e.key==='Enter'&&e.target.dataset.k)openDrawer(e.target.dataset.k)};
 function openDrawer(key){
@@ -91,7 +93,7 @@ function findName(k){const [a,b]=k.split(':');const row=+b;if(a==='wd'||a==='we'
 
 /* status lives in the app now (not the Excel plan): tap a status in an item's panel to change it */
 let STOVR={map:{}};
-async function loadStackStatus(){const d=await load('stack/status');STOVR={map:{},...(d||{})};
+async function loadStackStatus(){const [d,pf]=await Promise.all([load('stack/status'),load('stack/perfect')]);if(R&&ONLINE){PFL=true;if(pf&&pf.items)PFS=pf}STOVR={map:{},...(d||{})};
   if(!STOVR.v&&(M.stack||[]).length){/* first run: anything sitting "paused" but still counted in budget becomes "not in plan" */
     (M.stack||[]).filter(s=>s.status==='paused'&&s.inb).forEach(s=>STOVR.map[norm(s.name)]='notinplan');STOVR.v=1;save('stack/status',STOVR)}
   rebuild()}
@@ -137,3 +139,27 @@ function extraNudges(){let h='';
   return h}
 document.addEventListener('click',e=>{const t=e.target.closest('#todayNudges [data-trgo]'),l=e.target.closest('#todayNudges [data-lowgo]');
   if(t){const k=t.dataset.trgo;go('stack');setTimeout(()=>openDrawer(k),350)}if(l)go('stack/protocols')});
+
+/* "perfect": a standalone plan of the future stack in stack/perfect = {items:[{id,name,cat,dose,…}]}.
+   seeded once as a copy of everything; edits here never touch the live stack, Excel or protocols. */
+let PFS=null,PFL=false;
+watch('stack/perfect',d=>{if(d&&d.items){PFS=d;if(cur==='stack'&&stF==='pf')renderStack()}});
+const PF_F=['name','cat','dose','route','sched','notes','price','units','perweek','src'];
+const F_PF=F_STACK.filter(f=>f.k!=='inb');
+function pfSeed(){return {items:((typeof M!=='undefined'&&M&&M.stack)||[]).map(s=>{const o={id:rid()};PF_F.forEach(k=>{if(s[k]!=null&&s[k]!=='')o[k]=s[k]});return o})}}
+function pfList(){return PFS?PFS.items:((typeof M!=='undefined'&&M&&M.stack)||[])}
+function pfSave(){save('stack/perfect',PFS);renderStack()}
+function pfEnsure(){if(!PFS&&PFL&&M&&M.stack&&M.stack.length){PFS=pfSeed();save('stack/perfect',PFS)}return !!PFS}
+function renderPerfect(){if(!pfEnsure()){$('stackTbl').innerHTML='<div class="tr hd" style="display:block"><span class="dim">Loading…</span></div>';return}
+  const q=norm($('q').value);
+  let rows=PFS.items.filter(s=>!catF||s.cat===catF).filter(s=>!q||[s.name,s.dose,s.route,s.sched,s.notes,s.src,s.cat].some(x=>norm(x).includes(q)));
+  rows=rows.map(s=>({...s,monthly:stackMonthly(s)}));
+  rows.sort((a,b)=>sortK==='name'?a.name.localeCompare(b.name)*sortD:((a.monthly||0)-(b.monthly||0))*sortD||String(a.name).localeCompare(b.name));
+  const tot=rows.reduce((t,s)=>t+(s.monthly||0),0);
+  const ar=k=>sortK===k?(sortD<0?' ↓':' ↑'):'';
+  $('stackTbl').innerHTML=`<div class="tr hd"><button type="button" data-sort="name">name${ar('name')}</button><span class="dd2">Dose route</span><span class="dd2">Schedule</span><button type="button" data-sort="monthly" style="text-align:right">£/month${ar('monthly')}</button><span style="text-align:right">${gbp(tot,2)}</span></div>`+
+  (rows.length?rows.map(s=>`<div class="tr active" role="button" tabindex="0" data-pf="${esc(s.id)}"><span class="nm"><i style="background:${STC[s.cat]||'#7a7a7a'}"></i><span>${esc(s.name)}</span></span><span class="ds dd2">${esc([s.dose,s.route].filter(x=>x&&x!=='—').join(' '))}</span><span class="ds dd2">${esc(s.sched&&s.sched!=='—'?s.sched:'')}</span><span class="co num">${s.monthly?gbp(s.monthly,2):(s.price==='owned'?'<span class="dim">Owned</span>':'<span class="dim">—</span>')}</span><span class="row" style="justify-content:flex-end;gap:6px"><button class="ed" type="button" data-pf="${esc(s.id)}">✎</button></span></div>`).join(''):`<div class="tr hd" style="display:block"><span class="dim">Nothing here yet</span></div>`)}
+function pfEdit(id){if(!pfEnsure())return;const s=PFS.items.find(x=>x.id===id);if(!s)return;const v={};F_PF.forEach(f=>v[f.k]=s[f.k]);
+  openEditor({title:'edit perfect',fields:F_PF,values:v,onSave:val=>{Object.assign(s,val);pfSave()},onDelete:()=>{PFS.items=PFS.items.filter(x=>x.id!==id);pfSave()}})}
+function pfAdd(){if(!pfEnsure())return;openEditor({title:'add perfect',fields:F_PF,values:{cat:STACK_CATS[0]},isNew:true,onSave:v=>{PFS.items.push({id:rid(),...v});pfSave()}})}
+$('stackTbl').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.dataset&&e.target.dataset.pf)pfEdit(e.target.dataset.pf)});
