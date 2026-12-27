@@ -44,8 +44,10 @@ let HMED={};function hMedIdx(ml,rows){HMED={};const nm={};((ml&&ml.meds)||[]).fo
 const hMedHit=(h,d)=>{const S=HMED[d];if(!S||!h.names)return false;return h.names.some(n=>{const a=norm(n).replace(/[^a-z0-9]/g,'');return a.length>=3&&[...S].some(b=>a===b||a.includes(b)||b.includes(a))})};
 const hIsSleep=h=>!h.names&&/^sleep$/i.test(String(h.n).trim());
 const hMan=(h,d)=>(((HLOG.d[d]||{})[h.id])||0)+(hIsSleep(h)&&HSLP[d]>=420?1:0);
-const hCnt=(h,d)=>{if(h.names){let c=hMan(h,d)+hWoN(h,d);if(d===DAYK&&M.plans)c+=visibleItems().filter(i=>h.names.includes(i.item.trim())&&DAY.ticks[i.tk]).length;else{c+=(DNAMES[d]||[]).filter(x=>hNm(h.names,x)).length;if(!c&&hMedHit(h,d))c=1}return c}return hMan(h,d)};
-const hTarget=(h,d)=>h.names?(h.once?1:Math.max(1,hItemsFor(d||DAYK,h).length)):Math.max(1,+h.q||1);
+const hCnt=(h,d)=>{if(h.names){let c=hMan(h,d)+hWoN(h,d);if(d===DAYK&&M.plans)c+=hSlots(visibleItems().filter(i=>h.names.includes(i.item.trim())&&DAY.ticks[i.tk]));else{c+=hSlots((DNAMES[d]||[]).filter(x=>hNm(h.names,x)).map(x=>({item:x})));if(!c&&hMedHit(h,d))c=1}return c}return hMan(h,d)};
+/* paired items (same thing at two times) count once, not once per slot */
+const hSlots=its=>{const seen=new Set();return its.filter(i=>{if(!isLinked(i))return true;const k=lnId(i);return !seen.has(k)&&!!seen.add(k)}).length};
+const hTarget=(h,d)=>h.names?(h.once?1:Math.max(1,hSlots(hItemsFor(d||DAYK,h)))):Math.max(1,+h.q||1);
 const hDone=(h,d)=>h.type==='neg'?hCnt(h,d)===0:hCnt(h,d)>=hTarget(h,d);
 /* a day counts when the habit was planned, or when it was done anyway (ticked on a rest day, a session logged off-plan) */
 const hDue=(h,d)=>{if(h.names)return !!h.every||hItemsFor(d,h).length>0||hCnt(h,d)>0;const dow=new Date(d+'T12:00').getDay();return h.type==='days'?(h.days||[]).includes(dow)||hMan(h,d)>0:true};
