@@ -59,7 +59,7 @@ async function moodData(){
   const logged=new Set(drows.map(r=>r.path.slice(7)));Object.entries(tick).forEach(([n,set2])=>{const key='tk:'+n;MOOD_DL[key]='Did '+short(n);ks.forEach(k=>{if(logged.has(k))set(k,key,set2.has(k))})});
   const stg={};srows.forEach(r=>{const k=r.path.slice(8);if(!day[k]||!r.data)return;(r.data.tags||[]).forEach(t=>{(stg[t]=stg[t]||new Set()).add(k)})});
   const nights=new Set(srows.map(r=>r.path.slice(8)));Object.entries(stg).forEach(([t,set2])=>{const key='sl:'+t;MOOD_DL[key]='Night before: '+short(t);ks.forEach(k=>{if(nights.has(k))set(k,key,set2.has(k))})});
-  srows.forEach(r=>{const k=r.path.slice(8);if(day[k]&&r.data&&r.data.asleep){set(k,'sleep8',r.data.asleep>=450);if(r.data.mood!=null)set(k,'wokegood',+r.data.mood>=4)}});
+  srows.forEach(r=>{const k=r.path.slice(8);if(day[k]&&r.data&&r.data.asleep){set(k,'sleep8',r.data.asleep>=450);if(r.data.mood!=null)set(k,'wokegood',(r.data.ms===10?+r.data.mood:r.data.mood*2)>=8)}});
   MOOD_DL.sleep8='Slept 7.5 h+';MOOD_DL.wokegood='Woke up feeling good';
   const hn={};((hlist&&hlist.list)||(Array.isArray(hlist)?hlist:[])).forEach(h=>{hn[h.id]=h.n||h.name});const hd=(hlog&&hlog.d)||{};
   const hset={};Object.entries(hd).forEach(([k,v])=>{if(!day[k]||!v)return;Object.keys(v).forEach(id=>{if(v[id])(hset[id]=hset[id]||new Set()).add(k)})});
@@ -81,7 +81,7 @@ function moodTwoLine(a,b,w=330,h=110){const pl=2,pr=22,pt=6,pb=16,W=w-pl-pr,H=h-
   let s=`<svg viewBox="0 0 ${w} ${h}" width="100%" style="display:block" role="img" aria-label="mood and energy">`;
   [0,2.5,5,7.5,10].forEach(v=>{s+=`<line x1="${pl}" x2="${pl+W}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" stroke="rgba(255,255,255,.06)"/><text x="${pl+W+6}" y="${(Y(v)+3.5).toFixed(1)}" font-size="9.5" fill="#6e6e73">${v}</text>`});
   const ln=(arr,col,sw,op)=>{let d='',pen=false;arr.forEach((v,i)=>{if(v==null){pen=false;return}d+=(pen?' L':' M')+X(i).toFixed(1)+','+Y(v).toFixed(1);pen=true});return d?`<path d="${d}" fill="none" stroke="${col}" stroke-width="${sw}" stroke-linejoin="round" stroke-linecap="round" opacity="${op}"/>`:''};
-  s+=ln(b.map(v=>v==null?null:v*2),NXC.yellow,1.6,.8)+ln(a,NXC.green,2.4,1);
+  s+=ln(b,NXC.yellow,1.6,.8)+ln(a,NXC.green,2.4,1);
   s+=`<text x="${pl}" y="${h-2}" font-size="9.5" fill="#6e6e73">${nxDate(addDays(DAYK,-(a.length-1)))}</text><text x="${pl+W}" y="${h-2}" font-size="9.5" fill="#6e6e73" text-anchor="end">today</text>`;
   return s+'</svg>'}
 async function renderMood(){const el=$('jPaneM');if(!el)return;
@@ -103,7 +103,7 @@ async function renderMood(){const el=$('jPaneM');if(!el)return;
     ${eff.length?`<div style="display:grid;gap:10px">${eff.map(x=>{const pc=Math.min(Math.abs(x.d)/mx,1)*50,col=x.d>0?NXC.green:NXC.red;return `<div class="nx-hb"><span style="color:#d1d1d6;line-height:1.2">${esc(x.l)}<br><small style="color:#6e6e73;font-size:10.5px">${x.n} days ${x.a.toFixed(1)} vs ${x.b.toFixed(1)}</small></span><div><div style="position:absolute;left:50%;top:-4px;bottom:-4px;width:1px;background:rgba(255,255,255,.16)"></div><div style="position:absolute;left:${x.d>0?50:50-pc}%;width:${pc}%;top:0;bottom:0;border-radius:5px;background:${col}"></div></div><b style="text-align:right;color:${col}">${nxSign(x.d)}</b></div>`}).join('')}</div>`
       :'<div class="nx-s">Not enough check-ins yet.</div>'}
     <div class="nx-xs" style="margin-top:14px"></div></div>
-  <div class="nx-card"><div class="nx-h"><span>Year in pixels</span><em></em></div>
+  <div class="nx-card"><div class="nx-h"><span>Last 3 months</span><em></em></div>
     <div class="nx-px">${months.map(m0=>{const y=m0.getFullYear(),mo=m0.getMonth(),nd=new Date(y,mo+1,0).getDate();return `<div><span class="nx-xs">${m0.toLocaleDateString('en-GB',{month:'short'})}</span>${[...Array(31)].map((_,i)=>{if(i>=nd)return '<i style="background:none"></i>';const k=y+'-'+pad(mo+1)+'-'+pad(i+1),v=day[k]&&day[k].m;return v!=null?`<i data-jday="${k}" style="background:${NX_MOODC[mood5(v)]};opacity:.9;cursor:pointer" title="${k} ${v.toFixed(1)}"></i>`:'<i></i>'}).join('')}</div>`}).join('')}</div>
     <div class="nx-chips nx-xs" style="justify-content:center;margin-top:12px;gap:10px">${[1,2,3,4,5].map(n=>`<span style="display:flex;align-items:center;gap:4px"><i style="width:9px;height:9px;border-radius:2px;background:${NX_MOODC[n]};display:inline-block"></i>${['0–3','3–5','5–7','7–9','9–10'][n-1]}</span>`).join('')}</div></div>
   </div>`;

@@ -22,6 +22,8 @@ function tgCount(r,n){const w=WEEK||{};if(w.tc&&w.tc[r.key]!=null)return Math.ma
 const TGK=r=>{const t=String(r.item||'').toLowerCase();return /wake/.test(t)?'hide':/sleep/.test(t)?'sleep':/deep|focus/.test(t)?'dw':/leet/.test(t)?'leet':/adher/.test(t)?'adh':/gym|train|workout|lift/.test(t)?'gym':null};
 let TGA={},tgBusy=false;
 function tgWeekDays(){const L0=logical(),dn=L0.getDay()||7,m=new Date(L0);m.setDate(m.getDate()-(dn-1));const out=[];for(let i=0;i<7;i++){const d=new Date(m);d.setDate(m.getDate()+i);const k=ymd(d);if(k<=DAYK)out.push(k)}return out}
+/* every target the Week page shows: the plan's rows, plus a built-in gym one if the plan has none */
+function tgRows(){const rows=(M.targets||[]).filter(r=>TGK(r)!=='hide');return rows.some(r=>TGK(r)==='gym')?rows:rows.concat({key:'auto:gym',item:'train 4x a week',builtin:true})}
 async function tgAuto(){if(tgBusy)return;tgBusy=true;const days=tgWeekDays(),A={};
   try{const docs=await Promise.all(days.map(d=>d===DAYK?Promise.resolve(DAY):load('days/d-'+d)));const ps=docs.map(v=>v&&v.total?v.done/v.total*100:null);
     A.adh={v:ps.filter(p=>p!=null&&p>=80).length,sub:''}}catch(e){nxErr(e,'week targets')}
@@ -30,14 +32,14 @@ async function tgAuto(){if(tgBusy)return;tgBusy=true;const days=tgWeekDays(),A={
   try{const fs=((FOCUS&&FOCUS.sessions&&FOCUS.sessions.length?FOCUS:await load('tools/focus'))||{}).sessions||[];const m=fs.filter(x=>days.includes(x.d)).reduce((a,x)=>a+(+x.min||0),0);const goal=Math.round(DW_TARGET*5/60);
     A.dw={v:Math.round(m/6)/10,n:goal,unit:'h',sub:''}}catch(e){nxErr(e,'week targets')}
   try{if(typeof loadLeet==='function'&&!Object.keys(LEET.items||{}).length)await loadLeet();A.leet={v:leetWeek(),n:LEET.target||8,sub:''}}catch(e){nxErr(e,'week targets')}
-  try{const ws=(typeof gymLoaded!=='undefined'&&gymLoaded)?WORKOUTS:(await listDocs('gym/w-')).map(r=>r.data).filter(Boolean);
+  try{await loadExDb();const ws=(typeof gymLoaded!=='undefined'&&gymLoaded)?WORKOUTS:(await listDocs('gym/w-')).map(r=>r.data).filter(Boolean);
     A.gym={v:ws.filter(w=>w&&days.includes(w.date)&&w.endedAt!==null&&isLiftW(w)).length,sub:''}}catch(e){nxErr(e,'week targets')}
-  TGA=A;tgBusy=false;renderTargets(true)}
+  const all=tgRows();Object.keys(A).forEach(k=>{const r=all.find(x=>TGK(x)===k);if(!r)delete A[k];else if(!A[k].n)A[k].n=tgGoal(r)});
+  TGA=A;tgBusy=false;renderTargets(true);if(typeof dashSoon==='function')dashSoon()}
 function renderTargets(fromAuto){
-  const rows=(M.targets||[]).filter(r=>TGK(r)!=='hide');const kinds=new Set(rows.map(TGK));
-  const all=rows.concat(kinds.has('gym')?[]:[{key:'auto:gym',item:'train 4x a week',builtin:true}]);
+  const all=tgRows();
   $('targets').innerHTML=all.map(r=>{const k=TGK(r),A=k&&TGA[k];
-    if(k&&k!=='hide'){const n=(A&&A.n)||tgGoal(r)||7,v=A?A.v:0,full=v>=n,pc=Math.min(100,v/n*100);
+    if(k&&k!=='hide'){const n=(k!=='adh'&&k!=='gym'&&A&&A.n)||tgGoal(r)||7,v=A?A.v:0,full=v>=n,pc=Math.min(100,v/n*100);
       return `<div class="tg2 tgw tga${full?' full':''}"><b>${esc(({sleep:'sleep',gym:'gym'})[TGK(r)]||A&&A.lab||String(r.item||'').toLowerCase())}${typeof goalChip==='function'?goalChip(r.key):''}</b><span>${esc(A?A.sub:'syncing…')}</span>${r.builtin?'<span></span>':`<button class="ed" type="button" data-tg="${esc(r.key)}">✎</button>`}
         <div class="tgs"><span class="pbar${full?' ok':''}"><i style="width:${pc.toFixed(1)}%"></i></span><span class="num tgv">${v}${A&&A.unit||''}/${n}${A&&A.unit||''}</span></div></div>`}
     const n=tgGoal(r),v=tgCount(r,n),pc=v/n*100;

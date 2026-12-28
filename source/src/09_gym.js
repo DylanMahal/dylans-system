@@ -20,7 +20,7 @@ const pmmss=v=>{v=String(v||'').trim();if(!v)return '';if(v.includes(':')){const
 const fmtVol=v=>Math.round(v||0).toLocaleString('en-GB');
 
 /* ---------- exercise catalogue ---------- */
-async function loadExDb(){if(EXDB)return;try{const r=await fetch('exdb.json?v=1');EXDB=await r.json()}catch(e){EXDB=[]}indexEx()}
+let exdbP=null;function loadExDb(){if(EXDB)return Promise.resolve();return exdbP=exdbP||fetch('exdb.json?v=1').then(r=>r.json()).then(d=>{EXDB=d;indexEx()}).catch(()=>{exdbP=null;indexEx()})}
 let NMAP=new Map();function indexEx(){EXMAP=new Map();NMAP=new Map();(EXDB||[]).forEach(x=>EXMAP.set(x.id,x));
   Object.entries(LEGACY).forEach(([k,v])=>{const id='n:'+k;if(!EXMAP.has(id))EXMAP.set(id,{id,n:k.replace(/(^|\s|\()\S/g,c=>c.toUpperCase()),pm:[v[0]],sm:[],eq:v[1],ty:v[2]||'wr',legacy:1})});
   (GLIB.custom||[]).forEach(c=>{if(!c.id)c.id='c-'+norm(c.name||c.n).replace(/\s+/g,'-');EXMAP.set(c.id,{id:c.id,n:c.n||c.name,pm:c.pm||[(c.muscle||'other').toLowerCase()],sm:c.sm||[],eq:c.eq||c.equip||'other',ty:c.ty||'wr',custom:1})});
@@ -54,7 +54,7 @@ let activeT=null;function saveActive(){clearTimeout(activeT);activeT=setTimeout(
 
 /* a session made only of cardio exercises counts as cardio, not as a gym session */
 const CARDIO_RE=/treadmill|cardio|\brun\b|running|\bjog|walk|bike|cycl|elliptical|stair|rower|rowing machine|swim|sprint|zone ?2|skipping|jump rope/i;
-function isCardioEx(x){const e=exOf(x);if((e.pm||[]).includes('cardio'))return true;if(e.pm&&e.pm[0]!=='other')return false;return (CARDIO_RE.test(x.n||'')&&!/farmer|lunge|carry|stair ?(step|lunge)|bike ?(crunch|curl)/i.test(x.n||''))||(x.sets||[]).some(s=>+s.km>0)}
+function isCardioEx(x){const e=exOf(x);if((e.cat==='cardio'&&!/prowler/i.test(e.n))||(e.pm||[]).includes('cardio'))return true;if(e.pm&&e.pm[0]!=='other')return false;return (CARDIO_RE.test(x.n||'')&&!/farmer|yoke|sled|prowler|lunge|carry|stair ?(step|lunge)|bike ?(crunch|curl)/i.test(x.n||''))||(x.sets||[]).some(s=>+s.km>0)}
 function isCardioW(w){const xs=(w&&w.ex)||[];return xs.length>0&&xs.every(isCardioEx)}
 const isLiftW=w=>!!w&&!isCardioW(w);
 function gymTick(w){if(isCardioW(w))autoTick(/\bcardio\b/i,/cardio/i);else autoTick(/^Gym\b/,/train|gym|workout/i)}
@@ -76,7 +76,7 @@ function renderGym(){if(GYMV==='history')GYMV='workout';
   $('gymSeg').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.g===GYMV));
   ['workout','routines','history','stats','exercises','motivation'].forEach(v=>$('g-'+v).hidden=v!==GYMV);
   $('gymSub').textContent=ACTIVE?(ACTIVE.editing?'editing a past workout':'workout in progress'):(planKind==='weekend'?(DOWN==='Sun'?'plan today: lower 11:00':'plan today: upper 11:00'):(DOWN==='Tue'||DOWN==='Thu'?'plan today: upper 20:30':'rest day in the plan'));
-  if(!EXDB){loadExDb().then(()=>{indexEx();renderGym()});}
+  if(!EXDB){loadExDb().then(()=>{if(EXDB)renderGym()});}
   ({workout:renderWorkout,routines:renderRoutines,history:renderHistory,stats:renderStats,exercises:renderLibrary,motivation:renderMotivation})[GYMV]();renderRest();
 }
 $('gymSeg').onclick=e=>{const b=e.target.closest('button');if(!b)return;GYMV=b.dataset.g;renderGym();staggerIn($('g-'+GYMV))};
@@ -464,7 +464,7 @@ function openWorkout(id){const w=WORKOUTS.find(x=>x.id===id);if(!w)return;const 
 }
 
 /* ---------- statistics ---------- */
-function muscleSets(ws){const m={};ws.forEach(w=>(w.ex||[]).forEach(x=>{const e=exOf(x);const n=x.sets.filter(s=>s.done!==false&&s.t!=='w').length;e.pm.forEach(p=>m[p]=(m[p]||0)+n);e.sm.forEach(p=>m[p]=(m[p]||0)+n*.5)}));return m}
+function muscleSets(ws){const m={};ws.forEach(w=>(w.ex||[]).forEach(x=>{if(isCardioEx(x))return;const e=exOf(x);const n=x.sets.filter(s=>s.done!==false&&s.t!=='w').length;e.pm.forEach(p=>m[p]=(m[p]||0)+n);e.sm.forEach(p=>m[p]=(m[p]||0)+n*.5)}));return m}
 function weekKeyN(n){const out=[];const now=logical();for(let i=n-1;i>=0;i--){const d=new Date(now);d.setDate(d.getDate()-i*7);out.push(isoWeek(d))}return out}
 function streakWeeks(){const have=new Set(WORKOUTS.map(w=>isoWeek(new Date(w.date+'T12:00'))));let s=0;const now=logical();for(let i=0;i<260;i++){const d=new Date(now);d.setDate(d.getDate()-i*7);const k=isoWeek(d);if(have.has(k))s++;else if(i>0)break}return s}
 const BM_SIL='M60 37 L54 37 C50 40 46 42 41 43 C35 44 31 48 30 56 C29 64 29 74 28 86 C27 96 25 106 24 118 C23 124 22 128 21 134 C22 138 26 138 27 134 L29 124 C31 112 33 102 35 92 C36 84 37 76 38 70 L40 70 C40 80 41 90 42 100 C42 106 41 112 40 120 C39 134 40 150 42 164 C42 174 41 186 43 198 C44 206 44 212 43 218 C42 222 44 224 48 224 L52 224 C54 223 54 220 53 216 C52 208 53 200 54 192 C55 182 56 174 56 166 C57 152 58 138 59 128 L60 126 Z';const BM_FRONT={ traps:'M54 39 C51 41 48 43 45 44 L51 45 C53 43 54.5 41 55 40 Z', shoulders:'M44 44.5 C37 44 32 49 31.5 57 C32 62 34 65 36.5 65 C37.5 58 41 51 46 47.5 Z', chest:'M47.5 47.5 C52 45.5 57 46 59.4 47.5 L59.4 61 C55 65.5 47.5 65.5 42.5 61 C41.5 55 43.5 50 47.5 47.5 Z', biceps:'M37.5 66 C35 72 34 79 34.5 86 C36.5 88.5 39 88 40 85.5 C40.8 78 40.8 72 40.5 66.5 Z', forearms:'M34.5 90 C31 99 28.5 109 27 120 L31 122 C34 113 37 103 39.5 92 C38 90.5 36 90 34.5 90 Z', abs:'M50.5 66 L59.4 66 L59.4 103 C55 105 52 103.5 50.5 100 Z M43.5 66 C45 75 46 88 47.5 100 L49.6 99.5 C49 88 49 76 49.4 66 Z', quads:'M44.5 116 C41.5 127 41.5 145 44.5 160 C47.5 163.5 52 162.5 53.5 158 C55.5 145 56.5 131 56.5 121 C53 117 49 115.5 44.5 116 Z', adductors:'M57 121.5 C57.5 129 58 136 58.3 143 L59.4 142 L59.4 124 Z', calves:'M43.5 170 C41.5 180 42.5 194 45.5 205 L49 205.5 C50.5 195 50.5 181 49 170.5 Z'};const BM_BACK={ traps:'M59.4 36.5 L55 38 C50 41 46 43 43.5 45 C49 47 53.5 51 56 56 L59.4 63.5 Z', shoulders:BM_FRONT.shoulders, 'upper back':'M55.5 57.5 C52 53 47.5 51 44 51.5 C43 57 45.5 62.5 51 64.5 L58.8 64.5 Z', lats:'M43 60 C41.5 70 43.5 82 49 92 L55 88.5 C54 79 52.5 71 52 65.5 C48 64.5 45 62.5 43 60 Z', triceps:'M37.5 64 C35 70 34 78 34.5 86 C36.5 88.5 39 88 40 85.5 C40.8 78 40.8 70 40.5 64.5 Z', forearms:BM_FRONT.forearms, 'lower back':'M53.5 86 L59.4 84 L59.4 104 L54.5 104 C53.5 98 53 92 53.5 86 Z', glutes:'M44.5 106 C42 112 42 120 45.5 126 C51 128.5 56.5 126.5 59.4 122.5 L59.4 106 C55 104.5 49 104.5 44.5 106 Z', hamstrings:'M45 129.5 C43 141 43.5 152 46 162.5 L52 162.5 C54 151 56 140 57 129.5 C53 131 49 131 45 129.5 Z', calves:'M44 168 C41 176 41.5 188 44.5 197 C46.5 199.5 50 198 51 191 C52 183 52 175 50.5 168 Z'};const BM_LINES='M50.8 74 L59.4 74 M50.8 82 L59.4 82 M50.8 91 L59.4 91';

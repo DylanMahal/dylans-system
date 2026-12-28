@@ -20,7 +20,7 @@ function fTargets(){const P=FPROF||{},B=fBudget();if(P.mmode==='g')return {p:+P.
 function exKcal(d){return (fDay(d).ex||[]).reduce((a,e)=>a+(+e.k||0),0)}
 async function loadFood(){
   if(foodLoaded){renderFood();return}
-  const [p,l,f,rows,gen]=await Promise.all([load('food/profile'),load('food/lib'),load('food/fast'),listDocs('food/d-'),FGEN?FGEN:fetch('foods.json').then(r=>r.json()).catch(()=>[])]);
+  const [p,l,f,rows,gen]=await Promise.all([load('food/profile'),load('food/lib'),load('food/fast'),listDocs('food/d-'),FGEN?FGEN:fetch('foods.json').then(r=>r.json()).catch(()=>[]),bodyReady()]);
   FPROF=p||null;FLIB={custom:[],meals:[],recent:[],fav:{},...(l||{})};FFAST={cur:null,log:[],...(f||{})};
   fSnap('food/lib',FLIB,LIBF);rows.forEach(r=>{if(r.data){FDAYS[r.path.slice(7)]={m:{b:[],l:[],d:[],s:[]},ex:[],w:0,note:'',...r.data};fSnap(r.path,FDAYS[r.path.slice(7)],DAYF)}});
   FGEN=gen.map((g,i)=>({id:'g'+i,n:g[0],k:g[1],p:g[2],c:g[3],f:g[4],fi:g[5],sv:g[6],src:'gen'}));
@@ -224,10 +224,13 @@ function fProgress(){const el=$('foodBody');const P=FPROF||{},B=fBudget(),T=fTar
   let streak=0;for(let i=0;i<400;i++){const d=new Date(DAYK+'T12:00');d.setDate(d.getDate()-i);const k=ymd(d);if(FDAYS[k]&&dayItems(k).length)streak++;else if(i>0)break}
   const avg=k=>logged.length?logged.reduce((a,d)=>a+d[k],0)/logged.length:0;const ap=avg('p'),ac=avg('c'),af=avg('f'),tot=ap*4+ac*4+af*9||1;
   const mx=Math.max(...days.map(d=>Math.max(d.kcal,d.b)),1);
-  const need=goal?now-goal:0,rate=Math.abs(+P.rate||0);const eta=goal&&rate&&Math.sign(need)===Math.sign(-(+P.rate))?new Date(Date.now()+Math.abs(need)/rate*7*864e5):null;
+  const need=goal?now-goal:0,rate=Math.abs(+P.rate||0),tr=wtRate();
+  /* a real trend beats the plan: under 0.1 kg a week counts as flat, and a goal already passed has no date */
+  const passed=!need||(startKg-goal)*need<0,toward=tr&&Math.abs(tr.kg)>=.1&&Math.sign(tr.kg)===-Math.sign(need);
+  const etaR=passed?0:tr?(toward?Math.abs(tr.kg):0):rate&&Math.sign(need)===Math.sign(-(+P.rate))?rate:0;const eta=etaR?new Date(Date.now()+Math.abs(need)/etaR*7*864e5):null;
   const top={};Object.keys(FDAYS).filter(k=>k>ymd(new Date(Date.now()-30*864e5))).forEach(k=>dayItems(k).forEach(e=>{const n=e.n;top[n]=(top[n]||0)+fNum(e,'k')}));const tops=Object.entries(top).sort((a,b)=>b[1]-a[1]).slice(0,5);
   el.innerHTML=`<div class="statcards"><div class="panel"><div class="pb"><span class="dim">Current</span><b class="num">${r1(now)} kg</b></div></div><div class="panel"><div class="pb"><span class="dim">${now<=startKg?'lost':'gained'}</span><b class="num ${now<=startKg?'ok':''}">${r1(Math.abs(startKg-now))} kg</b></div></div><div class="panel"><div class="pb"><span class="dim">Goal</span><b class="num">${goal?r1(goal)+' kg':'—'}</b></div></div><div class="panel"><div class="pb"><span class="dim">Logging streak</span><b class="num pink">${streak} 🔥</b></div></div></div>
-  <div class="panel"><div class="ph"><span class="tag">Weight</span><span class="dim">${eta?'on pace for goal ~'+eta.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}).toLowerCase():'log weight on today ↓'}</span></div><div class="pb">${wtPanel(goal)}
+  <div class="panel"><div class="ph"><span class="tag">Weight</span><span class="dim">${!eta&&tr&&!passed?'not on pace for goal':eta?(tr?'on pace for goal ~':'planned goal date ~')+eta.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}).toLowerCase():'log weight on today ↓'}</span></div><div class="pb">${wtPanel(goal)}
     <form class="row" id="fWt" style="gap:6px;margin-top:8px"><input class="inp num" id="fWtIn" inputmode="decimal" placeholder="Weigh in (kg)" style="flex:1"><button class="btn p" type="submit">Log</button></form></div></div>
   <div class="panel"><div class="ph"><span class="tag">Calories last 14 days</span><span class="dim num">this week ${logged.length?(wkEat<=wkBud?gbp0(wkBud-wkEat)+' under':gbp0(wkEat-wkBud)+' over'):'—'}</span></div><div class="pb"><div class="fbars">${days.map(d=>`<div class="${d.k===DAYK?'on':''}"><span class="b ${d.kcal>d.b?'over':''}" style="height:${d.kcal/mx*100}%"></span><i style="bottom:${d.b/mx*100}%"></i><span class="l">${new Date(d.k+'T12:00').toLocaleDateString('en-GB',{weekday:'narrow'})}</span></div>`).join('')}</div>
     <div class="dim" style="font-size:11px;margin-top:6px">${logged.length}/7 days ${Math.round(wkEat)} eaten of ${Math.round(wkBud)} budgeted</div></div></div>

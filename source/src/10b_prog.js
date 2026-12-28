@@ -35,7 +35,7 @@ function wtPanel(goal){const ma=wtMA();const last=ma[ma.length-1];const r=wtRate
     <div><b class="${r?(r.kg<=0?'ok':'pink'):''}">${r?(r.kg>0?'+':'')+r.kg.toFixed(2):'–'}</b><span>kg / week</span></div><div><b class="${r?(r.pct<=0?'ok':'pink'):''}">${r?(r.pct>0?'+':'')+r.pct.toFixed(2)+'%':'–'}</b><span>of bodyweight / wk</span></div>
     ${m30?`<div><b>${(last.ma-m30.ma>0?'+':'')+(last.ma-m30.ma).toFixed(1)}</b><span>kg in 30 days</span></div>`:''}</div>`:'';
   return st+`<div class="seg pg-rng" style="margin:10px 0">${[[30,'1M'],[90,'3M'],[182,'6M'],[365,'1Y']].map(([n,l])=>`<button type="button" data-wtr="${n}" aria-pressed="${WTR===n}">${l}</button>`).join('')}</div>${wtChart(ma,WTR,goal)}
-    ${r?`<div class="dim" style="font-size:11.5px;margin-top:6px">${Math.abs(r.pct)>1?'Losing more than 1% of bodyweight a week usually costs muscle. ':''}</div>`:''}`}
+    ${r?`<div class="dim" style="font-size:11.5px;margin-top:6px">${r.pct<-1?'Losing more than 1% of bodyweight a week usually costs muscle. ':''}</div>`:''}`}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-wtr]');if(!b)return;WTR=+b.dataset.wtr;LS.set('wtr',WTR);if(cur==='food'&&typeof renderFood==='function')renderFood()});
 
 /* ---------- measurements ---------- */

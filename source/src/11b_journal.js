@@ -92,10 +92,10 @@ async function jRecap(d){
     const s2=await load('sleep/w-'+d);
     if(s2&&(s2.asleep||s2.start)){
       P('sleep',[hm(s2.asleep)||'logged',s2.deep&&'deep '+hm(s2.deep),s2.rem&&'REM '+hm(s2.rem)].filter(Boolean).join(' '));
-      if(s2.mood)S('felt '+s2.mood+'/5')}
+      if(s2.mood)S('felt '+(s2.ms===10?s2.mood:s2.mood*2)+'/10')}
   }catch(e){}
   try{
-    let ws=(typeof WORKOUTS!=='undefined'&&WORKOUTS.length)?WORKOUTS:(await listDocs('gym/w-')).map(r=>r.data).filter(Boolean);
+    await loadExDb();let ws=(typeof WORKOUTS!=='undefined'&&WORKOUTS.length)?WORKOUTS:(await listDocs('gym/w-')).map(r=>r.data).filter(Boolean);
     ws.filter(w=>w&&w.date===d).forEach(w=>{
       const st=(w.nsets!=null)?{vol:w.vol,n:w.nsets}:(typeof stats==='function'?stats(w):{vol:0,n:0});
       P(isCardioW(w)?'cardio':'gym',[w.name||'session',(st.n||0)+' sets',st.vol&&K(st.vol)+' kg vol'].filter(Boolean).join(' '));

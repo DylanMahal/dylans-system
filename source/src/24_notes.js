@@ -240,8 +240,8 @@ async function ensureTasks(){if(tasksLoaded)return;const d=await load('tasks/all
 async function renderTodayTasks(){const el=$('todayTasks');if(!el)return;
   await ensureTasks();
   const L=TASKS.list,open=L.filter(t=>!t.done);
-  const ov=open.filter(t=>t.d&&t.d<DAYK),td=open.filter(t=>t.d===DAYK);
-  const doneToday=L.filter(t=>t.done&&t.d===DAYK);
+  const ov=open.filter(t=>t.d&&t.d<DAYK),td=open.filter(t=>t.d===DAYK),nd=open.filter(t=>!t.d);
+  const doneToday=L.filter(t=>t.done&&(t.d?t.d===DAYK:ymd(logical(new Date(t.done)))===DAYK));
   const srt=a=>a.sort((x,y)=>(x.p||4)-(y.p||4)||((x.tm||'99')<(y.tm||'99')?-1:1));
   const row=tk=>{const P=TASKS.projects.find(x=>x.id===tk.proj);const late=tk.d&&tk.d<DAYK&&!tk.done;const sb=tk.sub||[];
     return `<div class="ttrow${tk.done?' done':''}" data-tk="${tk.id}"><button type="button" class="tchk p${tk.p||4}" data-ttc="${tk.id}" aria-label="complete"></button>`
@@ -250,14 +250,15 @@ async function renderTodayTasks(){const el=$('todayTasks');if(!el)return;
       +`${sb.length?`<span>☑ ${sb.filter(s=>s.x).length}/${sb.length}</span>`:''}`
       +`${P?`<span style="color:${P.col}"># ${esc(P.n)}</span>`:''}</span></button></div>`};
 
-  el.innerHTML=`<div class="blk ttblk"><div class="bh static"><span class="tm">Tasks</span><span class="ti">Due today</span>
-      <span class="ct">${td.length+ov.length} open</span><button type="button" class="ttgo" id="ttGo">Open journal</button></div>
+  el.innerHTML=`<div class="blk ttblk"><div class="bh static"><span class="tm">Tasks</span><span class="ti">To do</span>
+      <span class="ct">${td.length+ov.length+nd.length} open</span><button type="button" class="ttgo" id="ttGo">Open journal</button></div>
     <div class="items">${ov.length?`<div class="tgrp bad">Overdue</div>${srt(ov).map(row).join('')}`:''}
-      ${td.length?srt(td).map(row).join(''):(ov.length?'':'<div class="dim tempty">Nothing due</div>')}
+      ${td.length?srt(td).map(row).join(''):(ov.length||nd.length?'':'<div class="dim tempty">Nothing due</div>')}
+      ${nd.length?`<div class="tgrp">No date</div>${srt(nd).map(row).join('')}`:''}
       ${doneToday.length?`<div class="tgrp">Done</div>${doneToday.map(row).join('')}`:''}</div></div>`;
   if(!el.dataset.hold){el.dataset.hold=1;tHold(el,'[data-tte]',c=>tEdit(c.dataset.tte))}
   el.onclick=e=>{const b=e.target.closest('[data-ttc],[data-tte],#ttGo');if(!b)return;
-    if(b.id==='ttGo'){JTAB='tasks';JB.f='due';jSaveV();go('journal');setJTab('tasks');return}
+    if(b.id==='ttGo'){JTAB='tasks';JB.f='';JB.p='all';JB.q='';jSaveV();go('journal');setJTab('tasks');return}
     if(b.dataset.ttc){if(!tToggle(b.dataset.ttc))return;const r=b.closest('.ttrow');if(r)r.classList.add('pop');
       setTimeout(()=>{tSave();renderTodayTasks();if(cur==='journal'&&JTAB==='tasks')renderTasks()},260);return}
     if(b.dataset.tte){JTAB='tasks';go('journal');setJTab('tasks');setTimeout(()=>tEdit(b.dataset.tte),250)}}}

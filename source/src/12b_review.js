@@ -14,7 +14,7 @@ async function wrStats(days){
     S.hrv=wrAvg(hs.map(h=>h.hrv));S.rhr=wrAvg(hs.map(h=>h.rhr));S.steps=wrAvg(hs.map(h=>h.steps));S.akcal=wrAvg(hs.map(h=>h.kcal));
     const st=hs.map(h=>h.screentime!=null?+h.screentime/60:null);S.screen=wrAvg(st)});
   await safe(async()=>{const fo=(FOCUS&&FOCUS.sessions&&FOCUS.sessions.length?FOCUS:await load('tools/focus'))||{};S.dw=(fo.sessions||[]).filter(x=>has(x.d)).reduce((a,x)=>a+(+x.min||0),0)});
-  await safe(async()=>{const ws=(typeof gymLoaded!=='undefined'&&gymLoaded)?WORKOUTS:(await listDocs('gym/w-')).map(r=>r.data).filter(Boolean);
+  await safe(async()=>{await loadExDb();const ws=(typeof gymLoaded!=='undefined'&&gymLoaded)?WORKOUTS:(await listDocs('gym/w-')).map(r=>r.data).filter(Boolean);
     const W=ws.filter(w=>w&&has(w.date)&&isLiftW(w));S.gym=W.length;S.vol=W.reduce((a,w)=>a+(w.vol!=null?+w.vol:stats(w).vol),0);S.sets=W.reduce((a,w)=>a+(w.nsets!=null?+w.nsets:stats(w).n),0)});
   await safe(async()=>{if(!FPROF){const p=await load('food/profile');if(p&&!FPROF)FPROF=p}
     const fd=(await Promise.all(days.map(d=>load('food/d-'+d)))).map(f=>f&&f.m?fSum(['b','l','d','s'].flatMap(k=>f.m[k]||[])):null).filter(t=>t&&t.kcal>0);
@@ -58,7 +58,7 @@ async function renderReview(){const el=$('wkReview');if(!el||wrBusy)return;{cons
     const lo=ch[ch.length-1];if(lo&&lo.d<0)hl.push(['dn',`Slipped: <b>${lo.l.toLowerCase()}</b> ${lo.raw>0?'up':'down'} ${Math.round(Math.abs(lo.raw))}% on last week`]);
     if(tg.length){const full=tg.filter(a=>a.v>=a.n).length;hl.push(['tg',`<b>${full} of ${tg.length}</b> weekly targets already hit`])}
     if(cur.kg0!=null&&cur.kg1!=null&&cur.kg0!==cur.kg1)hl.push(['kg',`Weight <b>${cur.kg1>cur.kg0?'+':''}${(cur.kg1-cur.kg0).toFixed(1)} kg</b> this week (${cur.kg1} kg now)`]);
-    if(cur.sleep!=null&&SSET&&SSET.goal){const debt=n*SSET.goal*60-cur.sleep*cur.nights;if(cur.nights&&Math.abs(debt)>30)hl.push([debt>0?'dn':'up',`Sleep ${debt>0?'debt':'surplus'}: <b>${wrHM(Math.abs(debt))}</b> against your ${SSET.goal}h goal`])}
+    if(cur.sleep!=null&&SSET&&SSET.goal){const debt=cur.nights*SSET.goal*60-cur.sleep*cur.nights;if(cur.nights&&Math.abs(debt)>30)hl.push([debt>0?'dn':'up',`Sleep ${debt>0?'debt':'surplus'}: <b>${wrHM(Math.abs(debt))}</b> against your ${SSET.goal}h goal`])}
     const IC={star:'<path d="M12 3l2.6 5.6 6.1.7-4.5 4.2 1.2 6L12 16.6 6.6 19.5l1.2-6L3.3 9.3l6.1-.7z"/>',up:'<path d="M5 15l7-7 7 7"/>',dn:'<path d="M5 9l7 7 7-7"/>',tg:'<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/>',kg:'<path d="M4 20h16M6 20l2-12h8l2 12M9 8a3 3 0 0 1 6 0"/>'};
     const D0=new Date(cd[0]+'T12:00'),D1=new Date(wrDays(0)[6]+'T12:00'),range=D0.getDate()+(D0.getMonth()!==D1.getMonth()?' '+D0.toLocaleDateString('en-GB',{month:'short'}):'')+' – '+D1.getDate()+' '+D1.toLocaleDateString('en-GB',{month:'short'});
     el.innerHTML=`<div class="wr-card"><div class="wr-top"><div><div class="wr-eye">Week in review ${esc(WK)}</div><div class="wr-title">${range}</div><div class="wr-sub">vs last week</div></div>
