@@ -1456,7 +1456,11 @@ module.exports = async function main(mode) {
   if (config.runsWithSiri) {
     let ok = true;
     try { if (Keychain.contains('ds_rt')) await auth('refresh_token', { refresh_token: Keychain.get('ds_rt') }); else ok = false } catch (e) { ok = false }
-    if (!ok) { const n = new Notification(); n.title = "Dylan's System"; n.body = 'Widgets signed out — open the System script in Scriptable to sign in.'; await n.schedule() }
+    if (!ok) {
+      const msg = 'Widgets signed out — open the System script in Scriptable to sign in.';
+      /* without notification permission schedule() can fail with a misleading error; throw ours so Shortcuts shows the real reason */
+      try { const n = new Notification(); n.title = "Dylan's System"; n.body = msg; await n.schedule() } catch (e) { throw new Error(msg) }
+    }
     Script.setShortcutOutput(ok ? 'ok' : 'sign-in needed'); return Script.complete();
   }
   await token();
