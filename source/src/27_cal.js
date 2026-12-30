@@ -33,8 +33,8 @@ function calEvents(d){const k=ymd(d),dow=String((d.getDay()+6)%7+1),out=[];
     const mk=(x,one)=>{const m=calM(x);return {t:x[0],c:x[1],s:m.ad?0:calMin(x[3]),e:m.ad?1440:(calMin(x[4])||1440),d:x[5]||'',one:!!one,id:x[6],kind:one?'one':'ev',days:one?'':String(x[2]),date:k,ad:!!m.ad,from:m.from||'',until:m.until||'',rm:m.rm,nth:m.nth||0,pop:!!m.pop}};
     (CAL.ev||[]).forEach(x=>{const m=calM(x);if(String(x[2]).includes(dow)&&(!m.nth||Math.ceil(+k.slice(8)/7)===+m.nth)&&(!m.from||k>=m.from)&&(!m.until||k<=m.until)&&!(ex[x[6]]||[]).includes(k))out.push(mk(x))});
     (CAL.one||[]).forEach(x=>{if(x[2]===k)out.push(mk(x,1))})}
-  if(dow==='7')out.push({t:'Gym review',c:'gym',s:18*60+30,e:19*60,d:"This week's lifting recap",one:true,id:'gymrev',kind:'virt',virt:true,days:'',date:k,ad:false,from:'',until:'',rm:-1});
-  if(dow==='7')out.push({t:'Week review',c:'other',s:19*60,e:19*60+30,d:"What worked, what didn't, next week",one:true,id:'wkrev',kind:'virt',virt:true,days:'',date:k,ad:false,from:'',until:'',rm:-1});
+  if(dow==='7')out.push({t:'Gym review',c:'gym',s:19*60+30,e:20*60,d:"This week's lifting recap",one:true,id:'gymrev',kind:'virt',virt:true,days:'',date:k,ad:false,from:'',until:'',rm:-1});
+  if(dow==='7')out.push({t:'Week review',c:'other',s:19*60+30,e:20*60,d:"What worked, what didn't, next week",one:true,id:'wkrev',kind:'virt',virt:true,days:'',date:k,ad:false,from:'',until:'',rm:-1});
   return out}
 function calLay(evs){evs.sort((x,y)=>x.s-y.s||y.e-x.e);let grp=[],gEnd=-1;
   const flush=()=>{const cols=[];grp.forEach(ev=>{let c=cols.findIndex(end=>end<=ev.s);if(c<0){c=cols.length;cols.push(0)}cols[c]=ev.e;ev.col=c});
