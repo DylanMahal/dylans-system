@@ -122,7 +122,7 @@ const jWk=d=>isoWeek(logical(new Date(d)));const jCurWk=()=>isoWeek(new Date(DAY
 const jKey=tk=>tk.code?String(tk.code).padStart(4,'0')+(tk.cw&&tk.cw.slice(0,4)!==jCurWk().slice(0,4)?' ’'+tk.cw.slice(2,4):''):'—';/* codes start again each year, so older ones carry theirs */
 function tKeys(){let ch=false;const used={};TASKS.list.forEach(t=>{if(t.code&&t.cw)used[t.cw]=Math.max(used[t.cw]||0,t.code%100)});
   [...TASKS.list].sort((a,b)=>(a.created||'')<(b.created||'')?-1:1).forEach(t=>{if(t.code)return;const w=jWk(t.created||Date.now());const n=(used[w]||0)+1;used[w]=n;t.cw=w;t.code=(+w.slice(-2))*100+n;ch=true});if(ch)setTimeout(tSave,0)}
-function tSetSt(tk,st){if(st==='done'){if(!tk.done){tToggle(tk.id);if(!tk.done)tk.st='todo'}}else{if(tk.done&&tk.of){tToggle(tk.id);if(!TASKS.list.includes(tk))return}tk.done=null;tk.st=st}}
+function tSetSt(tk,st){if(st==='done'){if(!tk.done){tToggle(tk.id);if(!tk.done)tk.st='todo'}}else{if(tk.done&&tk.of){tToggle(tk.id);if(!TASKS.list.includes(tk)){const o=TASKS.list.find(x=>x.id===tk.of);if(o)o.st=st;return}}tk.done=null;tk.st=st}}
 let JB={v:'board',p:'all',q:'',f:'',...(LS.get('tjira')||{})};const jSaveV=()=>LS.set('tjira',{v:JB.v,p:JB.p,f:JB.f});
 function jDue(tk){if(!tk.d)return '';const late=tk.d<DAYK&&!tk.done,now=tk.d===DAYK;return `<span class="jdue${late?' late':now?' now':''}">${TSV(TIC.cal)}${esc(tCap(tWhen({d:tk.d})))}${tk.tm?' '+esc(tk.tm):''}</span>`}
 const jWait=tk=>false&&tk.wo?`<span class="jwo">${TSV('<circle cx="12" cy="8.5" r="3.5"/><path d="M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5"/>')}${esc(tk.wo)}</span>`:'';
@@ -231,13 +231,13 @@ function tEdit(id){const tk=TASKS.list.find(x=>x.id===id);if(!tk)return;const dr
     if(d.tp){read();draft.p=+d.tp;draw();return}if(d.tsp){read();draft.sp=+draft.sp===+d.tsp?null:+d.tsp;draw();return}if(d.tst){read();draft.st=d.tst;draw();return}if(d.ts){read();const s=draft.sub[+d.ts];s.x=!s.x;draw();return}if(d.tsd){read();draft.sub.splice(+d.tsd,1);draw();return}
     if(b.id==='teSub'){read();draft.sub.push({t:'',x:false});draw();const ins=sb.querySelectorAll('[data-tsi]');ins[ins.length-1].focus();return}
     if(b.id==='teDel'){if(!b.dataset.arm){b.dataset.arm=1;b.textContent='Tap again to delete';b.classList.add('arm');return}TASKS.list=TASKS.list.filter(x=>x.id!==id);tSave();closeSheet();renderTasks();return}
-    if(b.id==='teOk'){read();draft.sub=draft.sub.filter(s=>s.t.trim());const st=draft.st;delete draft.st;draft.done=tk.done;Object.assign(tk,draft);tSetSt(tk,st);tSave();closeSheet();renderTasks()}}}
+    if(b.id==='teOk'){read();draft.sub=draft.sub.filter(s=>s.t.trim());const st=draft.st;delete draft.st;draft.done=tk.done;const nz=(o,k)=>stab(k==='sub'?o.sub||[]:k==='p'?o.p||3:o[k]||null);if(tk.of&&['t','note','p','proj','tm','d','sub','wo','sp'].some(k=>nz(draft,k)!==nz(tk,k)))draft.ed=1;Object.assign(tk,draft);tSetSt(tk,st);tSave();closeSheet();renderTasks()}}}
 
 /* ---- today's tasks, mirrored into the Today view ---- */
 function tToggle(id){const tk=TASKS.list.find(x=>x.id===id);if(!tk)return false;
   if(tk.done){const o=tk.of&&TASKS.list.find(x=>x.id===tk.of);
-    /* un-ticking a repeat takes away the finished copy and puts the task back on its date, unless it has moved on again since */
-    if(o&&!o.done&&o.d===tk.nx){TASKS.list=TASKS.list.filter(x=>x!==tk);o.d=tk.d;if(tk.sub)o.sub=clone(tk.sub)}else{tk.done=null;tk.st='todo'}}
+    /* un-ticking a repeat takes away the finished copy and puts the task back on its date, unless it has moved on again since or the copy was edited (ed) */
+    if(o&&!o.done&&!tk.ed&&o.d===tk.nx){TASKS.list=TASKS.list.filter(x=>x!==tk);o.d=tk.d;(o.sub||[]).forEach(s=>{const q=(tk.sub||[]).find(z=>z.t===s.t);if(q)s.x=q.x})}else{tk.done=null;tk.st='todo'}}
   else if(tk.rep&&tk.d){const nx=tNext(tk);TASKS.list.push({...clone(tk),of:tk.id,nx,id:rid()+rid(),done:new Date().toISOString(),rep:null,st:'done',code:null,cw:null,created:new Date().toISOString()});tk.st='todo';tk.d=nx;(tk.sub||[]).forEach(s=>s.x=false)}
   else tk.done=new Date().toISOString();
   try{navigator.vibrate&&navigator.vibrate(12)}catch(x){}

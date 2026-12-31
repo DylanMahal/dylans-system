@@ -23,8 +23,8 @@ function gpAdd(k,imgs){gpPut(k,imgs);if(LS.set('gymq:'+k,imgs)){gpRun();return}
   /* no room to wait on this device: save it the old way, straight to the account */
   if(GPH.m[k]){delete GPH.m[k];save('gym/photos',GPH)}save('gym/'+k,k[0]==='w'?{imgs}:{img:imgs[0]},true)}
 function gpDel(k){const f=GPH.m[k];dropLS('gymq:'+k);removeDoc('gym/'+k);gpPut(k,null);if(f){delete GPH.m[k];save('gym/photos',GPH);gpRm(f)}}
-async function gpRun(){if(gpBusy||!R||!ONLINE||!gymLoaded)return;gpBusy=true;try{for(const q of lsKeys('gymq:')){const k=q.slice(5),imgs=LS.get(q),raw=rawLS(q);if(!Array.isArray(imgs))continue;
-      const f=await gpUp(k,imgs);if(rawLS(q)!==raw){gpRm(f);continue}const old=GPH.m[k];GPH.m[k]=f;save('gym/photos',GPH);dropLS(q);gpRm(old)}}catch(e){nxErr(e,'photo')}finally{gpBusy=false}}
+async function gpRun(){if(gpBusy||!R||!ONLINE||!gymLoaded)return;gpBusy=true;try{for(const q of lsKeys('gymq:'))try{const k=q.slice(5),imgs=LS.get(q),raw=rawLS(q);if(!Array.isArray(imgs)||!imgs.every(s=>/^data:/.test(s)))continue;
+      const f=await gpUp(k,imgs);if(rawLS(q)!==raw){gpRm(f);continue}const old=GPH.m[k];GPH.m[k]=f;save('gym/photos',GPH);dropLS(q);gpRm(old)}catch(e){nxErr(e,'photo')}}finally{gpBusy=false}}
 /* the copies of older photos have fixed names, so two devices doing this at once end up with the same files */
 async function gpOld(rows){for(const x of rows){const k=x.path.slice(4),d=x.data,imgs=d&&(d.imgs||(d.img?[d.img]:null));if(!/^[wx]p-/.test(k)||!imgs||!imgs.length||!imgs.every(s=>/^data:/.test(s))||GPH.m[k]||rawLS('gymq:'+k)!=null)continue;
     if(!R||!ONLINE||waiting('gym/'+k)||DELD.m['gym/'+k])continue;try{const f=await gpUp(k,imgs,i=>'o'+i);if(!GPH.m[k]&&!DELD.m['gym/'+k]&&!waiting('gym/'+k)){GPH.m[k]=f;save('gym/photos',GPH)}}catch(e){nxErr(e,'photo copy');return}}}
@@ -383,7 +383,7 @@ async function pickExercises(cb,opt={}){await loadExDb();
 
 /* ---------- custom exercises (with your own photo) ---------- */
 function resizeImg(file,max=420){return new Promise((res,rej)=>{const fr=new FileReader();fr.onload=()=>{const im=new Image();im.onload=()=>{const s=Math.min(1,max/Math.max(im.width,im.height));const c=document.createElement('canvas');c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);res(c.toDataURL('image/jpeg',.72))};im.onerror=rej;im.src=fr.result};fr.onerror=rej;fr.readAsDataURL(file)})}
-function editCustom(id,done,preset){const ex=id?clone(EXMAP.get(id)):{id:'c-'+rid(),n:preset||'',pm:['chest'],sm:[],eq:'machine',ty:'wr',custom:1};let photo=id?PHOTOS[id]||'':'';
+function editCustom(id,done,preset){const ex=id?clone(EXMAP.get(id)):{id:'c-'+rid(),n:preset||'',pm:['chest'],sm:[],eq:'machine',ty:'wr',custom:1};let photo=id?PHOTOS[id]||'':'',gone=false;
   const draw=()=>{openSheet(id?'edit exercise':'create exercise',`<div class="cxphoto">${photo?`<img src="${esc(photo)}" alt="">`:'<span class="dim">No photo</span>'}<label class="btn">${photo?'retake':'take photo of machine'}<input type="file" accept="image/*" capture="environment" id="cxCam" hidden></label>${photo?'<button class="iconbtn" type="button" id="cxNoPh">Remove photo</button>':''}<label class="iconbtn">From library<input type="file" accept="image/*" id="cxLib" hidden></label></div>
     <input class="inp" id="cxN" value="${esc(ex.n)}" placeholder="Exercise name" style="font-size:16px;margin:10px 0">
     <label class="dim">type <select class="inp" id="cxT">${Object.entries(XTYPES).map(([k,v])=>`<option value="${k}" ${ex.ty===k?'selected':''}>${v.l}</option>`).join('')}</select></label>
@@ -392,13 +392,14 @@ function editCustom(id,done,preset){const ex=id?clone(EXMAP.get(id)):{id:'c-'+ri
     <div class="dim" style="font-size:12px;margin:10px 0 4px">Other muscles</div><div class="chips" id="cxS">${MUSCLES2.filter(m=>m!=='cardio'&&m!=='full body').map(m=>`<button class="chip" type="button" data-m="${m}" aria-pressed="${ex.sm.includes(m)}">${m}</button>`).join('')}</div>
     <div class="bigbtns" style="margin-top:12px">${id?'<button class="btn d" type="button" id="cxDel">Delete</button>':''}<span style="flex:1"></span><button class="btn p" type="button" id="cxSave">Save exercise</button></div>`);
     const onFile=async e=>{const f=e.target.files&&e.target.files[0];if(!f)return;let bad=false;try{photo=await resizeImg(f)}catch(x){bad=true}draw();if(bad)fieldMsg($('cxCam').closest('label'),'That picture could not be read. Try another one')};
-    $('cxCam').onchange=onFile;$('cxLib').onchange=onFile;if($('cxNoPh'))$('cxNoPh').onclick=()=>{photo='';draw()};
+    $('cxCam').onchange=onFile;$('cxLib').onchange=onFile;if($('cxNoPh'))$('cxNoPh').onclick=()=>{photo='';gone=true;draw()};
     $('cxN').oninput=e=>ex.n=e.target.value;$('cxT').onchange=e=>ex.ty=e.target.value;$('cxE').onchange=e=>ex.eq=e.target.value;$('cxP').onchange=e=>ex.pm=[e.target.value];
     $('cxS').onclick=e=>{const b=e.target.closest('[data-m]');if(!b)return;const m=b.dataset.m;ex.sm=ex.sm.includes(m)?ex.sm.filter(x=>x!==m):[...ex.sm,m];b.setAttribute('aria-pressed',ex.sm.includes(m))};
-    if($('cxDel'))$('cxDel').onclick=function(){if(!this.dataset.arm){this.dataset.arm=1;this.textContent='tap again';return}GLIB.custom=GLIB.custom.filter(c=>c.id!==ex.id);save('gym/lib',GLIB);if(PHOTOS[ex.id])gpDel('xp-'+ex.id);indexEx();closeSheet();renderGym()};
+    if($('cxDel'))$('cxDel').onclick=function(){if(!this.dataset.arm){this.dataset.arm=1;this.textContent='tap again';return}GLIB.custom=GLIB.custom.filter(c=>c.id!==ex.id);save('gym/lib',GLIB);if(PHOTOS[ex.id]||GPH.m['xp-'+ex.id])gpDel('xp-'+ex.id);indexEx();closeSheet();renderGym()};
     $('cxSave').onclick=()=>{ex.n=(ex.n||'').trim();if(!ex.n){fieldMsg($('cxN'),'Give it a name first');return}const rec={id:ex.id,n:ex.n,pm:ex.pm,sm:ex.sm,eq:ex.eq,ty:ex.ty};
       const i=GLIB.custom.findIndex(c=>c.id===ex.id);if(i>=0)GLIB.custom[i]=rec;else GLIB.custom.push(rec);save('gym/lib',GLIB);
-      if(photo){if(photo!==PHOTOS[ex.id])gpAdd('xp-'+ex.id,[photo])}else if(PHOTOS[ex.id])gpDel('xp-'+ex.id)
+      /* only a picture that was just picked is saved, and only pressing Remove photo removes one */
+      if(/^data:/.test(photo)){if(photo!==PHOTOS[ex.id])gpAdd('xp-'+ex.id,[photo])}else if(gone)gpDel('xp-'+ex.id)
       indexEx();flash('exercise_saved');if(done)done(EXMAP.get(ex.id));else{closeSheet();renderGym()}}};
   draw()}
 
@@ -483,7 +484,7 @@ function openWorkout(id){const w=WORKOUTS.find(x=>x.id===id);if(!w)return;const 
     <div class="wd-sets">${x.sets.map((s,i)=>{const l=setLabel(x.sets,i);return `<div class="t-${s.t||'n'}"><span class="wd-n">${l}</span><span class="num">${esc(fmtSet(x,s))}</span></div>`}).join('')}</div></div>`}).join('')}
   <button class="wd-go" type="button" id="wRepeat">Repeat workout</button>
   <div class="wd-acts"><button type="button" id="wRoutine">Save routine</button><button type="button" id="wEdit">Edit</button><button type="button" class="d" id="wDel">Delete</button></div>`);
-  $('wDel').onclick=function(){if(this.dataset.arm){removeDoc('gym/w-'+w.id);if(WPH[w.id])gpDel('wp-'+w.id);WORKOUTS=WORKOUTS.filter(x=>x.id!==w.id);recountUsed();closeSheet();renderGym()}else{this.dataset.arm=1;this.textContent='Tap again to delete'}};
+  $('wDel').onclick=function(){if(this.dataset.arm){removeDoc('gym/w-'+w.id);if(WPH[w.id]||GPH.m['wp-'+w.id])gpDel('wp-'+w.id);WORKOUTS=WORKOUTS.filter(x=>x.id!==w.id);recountUsed();closeSheet();renderGym()}else{this.dataset.arm=1;this.textContent='Tap again to delete'}};
   $('wEdit').onclick=()=>editWorkout(w);
   $('wRoutine').onclick=()=>{ROUTINES.list.push(routineFrom(w));save('gym/routines',ROUTINES);closeSheet();flash('saved')};
   $('wRepeat').onclick=()=>{if(ACTIVE){flash('finish_current_first');return}closeSheet();startWorkout({...routineFrom(w),id:null})};

@@ -13,7 +13,7 @@ if(NSET.k&&NSET.k.cal==null)NSET.k.cal=true;['mood','peak','people','review'].fo
 /* what to be told about is one choice for the account (push/prefs), so every device queues the same reminders. On or off stays with each device */
 let nPrefRdy=false;const nPrefTake=d=>{if(d&&d.k){NSET.k={...NSET.k,...d.k};LS.set('notify',{...NSET,on:!!(LS.get('notify')||{}).on})}};
 const nPrefSave=()=>{LS.set('notify',NSET);save('push/prefs',{k:NSET.k})};
-async function nPrefLoad(){if(nPrefRdy||APP==='body'&&!R)return;const d=await load('push/prefs');nPrefRdy=true;if(d&&d.k)nPrefTake(d);else if(APP!=='body'&&NSET.on)save('push/prefs',{k:NSET.k})}
+async function nPrefLoad(){if(nPrefRdy||!R||!ONLINE)return;const d=await load('push/prefs');nPrefRdy=true;if(d&&d.k)nPrefTake(d);else if(APP!=='body'&&NSET.on)save('push/prefs',{k:NSET.k})}
 watch('push/prefs',d=>{nPrefTake(d);if($('sheetBody').querySelector('[data-nk]'))$('sheetBody').querySelectorAll('[data-nk]').forEach(i=>{i.checked=!!NSET.k[i.dataset.nk]});pushSync()});
 const nOn=k=>(NSET.on||APP==='body')&&NSET.k[k]; // in the Body app pushOne makes the real check
 function b64u(s){const p='='.repeat((4-s.length%4)%4);const b=atob((s+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from([...b].map(c=>c.charCodeAt(0)))}
@@ -45,9 +45,10 @@ async function nHeal(){if(APP==='body')return;if(Date.now()-NHEALED<6e5||!R||!ON
 const nDev=()=>/iPad/.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1)?'iPad':/iPhone/.test(navigator.userAgent)?'iPhone':/Windows/.test(navigator.userAgent)?'laptop':'device';
 async function nDevOn(){try{const d=await KV.get('push/subs');return !!(d&&(d.list||[]).some(s=>s.dev===nDev()))}catch(e){return null}}
 async function nBodyWarn(){if(APP!=='body')return;const ok=await nDevOn(),t=document.querySelector('#restDock .tag');if(t&&ok!=null)t.textContent=ok?'Rest':'No alert'}
-async function pushSync(){if(!NSET.on||APP==='body')return;nHeal();await nPrefLoad();const q=await nQueue();const now=Date.now(),H=now+36*36e5;const keep=q.items.filter(i=>!/^(plan|item|dose|bed|leet|water|habit|task|cal|mood|ppl|rev|low):/.test(i.tag)&&new Date(i.at)>now-60e3);const add=[];
+async function pushSync(){if(!NSET.on||APP==='body')return;nHeal();await nPrefLoad();const q=await nQueue();const now=Date.now(),H=now+5*864e5;const keep=q.items.filter(i=>!/^(plan|item|dose|bed|leet|water|habit|task|cal|mood|ppl|rev|low):/.test(i.tag)&&new Date(i.at)>now-60e3);const add=[];
   const push=(tag,at,title,body,url)=>{if(at>now+5000&&at<H)add.push({id:rid()+rid(),tag,at:new Date(at).toISOString(),title,body:body||'',url:url||'./'})};
-  const days=[DAYK,ymd(new Date(new Date(DAYK+'T12:00').getTime()+864e5))];
+  /* five days ahead, so a couple of days without opening the app doesn't stop them. Opening it on any device brings the list up to date */
+  const days=[0,1,2,3,4].map(i=>addDays(DAYK,i));
   days.forEach((dk,di)=>{const base=new Date(dk+'T00:00').getTime();const dow=new Date(dk+'T12:00').getDay();const kind=di===0?planKind:planFor(dk);
     if(nOn('plan')&&typeof M!=='undefined'&&M.plans&&M.plans[kind])M.plans[kind].forEach(b=>{const n=b.items.length;push('plan:'+dk+':'+b.bi,base+b.s*60e3,nT(b.short||b.title),nRange(b.s,b.e),'./#today')});
     if(typeof M!=='undefined'&&M.plans&&M.plans[kind])M.plans[kind].forEach(b=>b.items.forEach(it=>{const lead=NITEMS.m[it.key];if(lead==null||it.t==null)return;if(it.days&&!it.days.has(DOW[dow]))return;if(typeof protoOk==='function'&&!protoOk(it,dk))return;if(di===0&&typeof DAY!=='undefined'&&DAY.ticks&&DAY.ticks[it.tk])return;
@@ -68,7 +69,8 @@ function openNotify(){if(APP==='body'){openSheet('notifications',`<div class="di
   <div class="dim" id="nMsg" style="font-size:12px;margin:8px 0"></div>
   <div class="nlist">${NKINDS.map(([k,l,d])=>`<label class="nrow"><span><b>${l}</b><span class="dim">${d}</span></span><input type="checkbox" data-nk="${k}" ${NSET.k[k]?'checked':''}></label>`).join('')}</div>
   <div class="bigbtns" style="margin-top:12px"><button class="iconbtn" type="button" id="nTest">Send a test</button><span style="flex:1"></span><button class="btn p" type="button" id="nOk">Done</button></div>`);
-  const sb=$('sheetBody');sb.onchange=e=>{const k=e.target.dataset.nk;if(!k)return;NSET.k[k]=e.target.checked;nPrefSave();pushSync()};
+  const sb=$('sheetBody');nPrefLoad().then(()=>sb.querySelectorAll('[data-nk]').forEach(i=>{i.checked=!!NSET.k[i.dataset.nk]}));
+  sb.onchange=async e=>{const k=e.target.dataset.nk,v=e.target.checked;if(!k)return;await nPrefLoad();NSET.k[k]=v;nPrefSave();pushSync()};
   $('nOk').onclick=closeSheet;
   $('nTest').onclick=async()=>{if(!NSET.on){$('nMsg').textContent='turn notifications on first';return}await pushOne('test',Date.now()+8000,'Notifications on','','./');$('nMsg').textContent='sent, it should arrive within ~20 seconds (lock your phone to see it)'};
   $('nTog').onclick=async()=>{if(NSET.on&&perm==='granted'){NSET.on=false;LS.set('notify',NSET);try{const reg=await navigator.serviceWorker.ready;const s=await reg.pushManager.getSubscription();if(s){const cur=(await load('push/subs'))||{list:[]};cur.list=(cur.list||[]).filter(x=>x.sub.endpoint!==s.endpoint);save('push/subs',cur,true);await s.unsubscribe()}}catch(e){}openNotify();return}

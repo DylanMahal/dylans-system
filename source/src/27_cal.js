@@ -166,7 +166,7 @@ function calNew(col,s,e){const i=[...col.parentNode.querySelectorAll('.gc-col')]
 /* when any sheet closes (saved or cancelled) redraw so nothing is left half-dragged */
 new MutationObserver(()=>{if(sheetOn())return;const ae=document.activeElement;if(ae&&$('sheet').contains(ae))ae.blur();if($('gcDraft'))$('gcDraft').remove();if(cur==='week'&&!calDrag)calRender()}).observe($('sheet'),{attributes:true,attributeFilter:['class']});
 function calStart(x,ev,col,cx,cy,touch){const r=x.getBoundingClientRect();
-  calDrag={mode:cy>r.bottom-(touch?12:7)?'resize':'move',x,ev,col,y0:cy,x0:cx,off:calY(col,cy,1)-ev.s,s:ev.s,e:ev.e,moved:touch,touch};if(touch)x.classList.add('drag')}
+  calDrag={mode:ev.e<=1440&&cy>r.bottom-(touch?12:7)?'resize':'move',x,ev,col,y0:cy,x0:cx,off:calY(col,cy,1)-ev.s,s:ev.s,e:ev.e,moved:touch,touch};if(touch)x.classList.add('drag')}
 $('gcal').addEventListener('pointerdown',e=>{calPT=e.pointerType;const col=e.target.closest('.gc-col'),x=e.target.closest('.gc-col [data-gce]');
   if(e.pointerType!=='mouse'){calSw={x:e.clientX,y:e.clientY,t:Date.now()};
     if(x&&col){const ev=calEvOf(x);if(!ev||ev.virt||x.dataset.cont)return;if(calLP)clearTimeout(calLP.t);const cx=e.clientX,cy=e.clientY;
