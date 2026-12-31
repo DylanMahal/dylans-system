@@ -31,7 +31,7 @@ function carPipeline(el){const ws=cWeekStart(),apps=CAR.apps;const wk=apps.filte
   acts.sort((x,y)=>(x.due||'9')<(y.due||'9')?-1:1);
   const goal=typeof gActive==='function'?gActive().find(g=>g.area==='Career'):null,gs=goal&&typeof gState==='function'?gState(goal):null;
   const bar=(l,v,n,c)=>`<div><div class="nx-split"><span class="nx-s" style="color:#d1d1d6">${l}</span><b class="num" style="font-size:13px">${v}/${n}</b></div><div class="nx-bar" style="margin-top:7px"><i class="${c}" style="width:${Math.min(100,n?v/n*100:0)}%"></i></div></div>`;
-  el.innerHTML=`<div class="nx"><div class="nx-card"><div class="nx-split"><span class="nx-t2">This week</span>${gs?`<span class="nx-pill ${gPill(gs.status)}">Goal ${gs.status.toLowerCase()}</span>`:''}</div>
+  el.innerHTML=`<div class="nx"><div class="nx-card"><div class="nx-split"><span class="nx-t2">This week</span>${gs&&goal.src!=='bin'?`<span class="nx-pill ${gPill(gs.status)}">Goal ${gs.status.toLowerCase()}</span>`:''}</div>
     <div style="display:grid;gap:13px;margin-top:14px">${bar('Applications sent',wk,CCFG.apps,'')}${bar('LeetCode solved',lc,lct,'c')}${bar('Portfolio tasks',pt,CCFG.port,'y')}</div>
     <button type="button" class="nx-xs" id="cfgEd" style="background:none;border:0;padding:10px 0 0;cursor:pointer;color:#8e8e93">Change weekly targets</button></div>
   <div class="nx-card"><div class="nx-h"><span>Pipeline</span><em>${sent.length} application${sent.length===1?'':'s'}</em></div>

@@ -1,6 +1,6 @@
 /* ================= GOALS: up to three goals measured from the app's own data Trends the monthly review =================
    goals/list = {goals:[{id,name,area,src,key,start,target,from,due,woop:{o,ob,p},targets:[],ms:[{t,done}],man:[{d,v}],status,color}]}
-   review/m-YYYY-MM = {at, q1, q2, change, goal, done, snap}. Pace = straight line from start (on `from`) to target (on `due`). */
+   review/m-YYYY-MM = {at, q1, q2, change, goal, done, snap}. Progress = how far from start to target; no deadlines, every goal is for the year. */
 let GOALS={goals:[]},GOALV=LS.get('goalv')||'goals',GSEL=null,goalsLoaded=false,GD={at:0};
 const G_AREAS=['Body','Strength','Career','Money','Mind','Sleep','Other'];
 const G_COLS={Body:'#ff2a6d',Strength:'#05d9e8',Career:'#bf5af2',Money:'#ffd60a',Mind:'#30d158',Sleep:'#7d7aff',Other:'#ff9f0a'};
@@ -43,19 +43,17 @@ function gSeries(g){switch(g.src){case 'weight':return GD.wt||[];case 'waist':re
   case 'man':return (g.man||[]).map(x=>[x.d,+x.v]).sort((a,b)=>a[0]<b[0]?-1:1);case 'ms':return [];default:return []}}
 function gUnit(g){return {weight:'kg',waist:'cm',e1rm:'kg',leet:'solved',apps:'sent',sleep:'',mood:'/ 10',ms:'',man:g.unit||''}[g.src]||''}
 function gFmt(g,v){if(v==null||!isFinite(v))return '–';if(g.src==='money'||/£/.test(g.unit||''))return '£'+Math.round(v).toLocaleString('en-GB');return ['leet','apps','ms'].includes(g.src)?String(Math.round(v)):(Math.abs(v)>=100?Math.round(v).toLocaleString('en-GB'):(Math.round(v*10)/10).toString())}
-/* where the goal stands: now, % done, % of time gone, weekly rate, ETA */
+/* where the goal stands: now, % done, weekly rate. `status` is the pill text: Done or the % */
 function gState(g){
-  if(g.src==='bin'){const pace=gPaceP(g),pct=g.status==='done'?1:0;return {now:pct,pct,pace,status:pct?'Done':gStatus(0,0),label:'',series:[],rate:null,eta:null,need:null}}
-  if(g.src==='ms'){const ms=g.ms||[],done=ms.filter(x=>x.done).length,tot=ms.length||1;const pace=gPaceP(g);const pct=done/tot;return {now:done,pct,pace,status:gStatus(pct,pace),label:done+' of '+ms.length,series:[],rate:null,eta:null,need:null}}
+  if(g.src==='bin'){const pct=g.status==='done'?1:0;return {now:pct,pct,status:pct?'Done':'Not yet',label:'',series:[],rate:null}}
+  if(g.src==='ms'){const ms=g.ms||[],done=ms.filter(x=>x.done).length,tot=ms.length||1;const pct=done/tot;return {now:done,pct,status:gStatus(pct),label:done+' of '+ms.length,series:[],rate:null}}
   const s=gSeries(g),now=s.length?s[s.length-1][1]:+g.start;const span=(+g.target)-(+g.start);
-  const pct=span?Math.max(0,Math.min(1,(now-(+g.start))/span)):0,pace=gPaceP(g);
+  const pct=span?Math.max(0,Math.min(1,(now-(+g.start))/span)):0;
   const recent=s.filter(p=>p[0]>=addDays(DAYK,-56));let rate=null;if(recent.length>=3){const x0=recent[0][0];const xs=recent.map(p=>nxDays(x0,p[0])),ys=recent.map(p=>p[1]);const mx=nxAvg(xs),my=nxAvg(ys);let nu=0,de=0;xs.forEach((x,i)=>{nu+=(x-mx)*(ys[i]-my);de+=(x-mx)**2});if(de>0)rate=nu/de*7}
-  const left=Math.max(0,(+g.target)-now),weeksLeft=Math.max(.1,nxDays(DAYK,g.due)/7);const need=((+g.target)-now)/weeksLeft;
-  let eta=null;if(rate&&Math.sign(rate)===Math.sign((+g.target)-now)&&Math.abs(rate)>1e-6){const wks=((+g.target)-now)/rate;if(wks<520)eta=addDays(DAYK,Math.round(wks*7))}
-  return {now,pct,pace,status:gStatus(pct,pace),label:gFmt(g,now)+' '+gUnit(g),series:s,rate,eta,need,left}}
-function gPaceP(g){const tot=nxDays(g.from,g.due);return tot>0?Math.max(0,Math.min(1,nxDays(g.from,DAYK)/tot)):1}
-function gStatus(pct,pace){if(pct>=1)return 'Done';if(pct>=pace+.05)return 'Ahead';if(pct>=pace-.05)return 'On pace';return 'Behind'}
-const gPill=s=>({'On pace':'nx-ok','Ahead':'nx-cy','Behind':'nx-bad','Done':'nx-ok'}[s]||'');
+  return {now,pct,status:gStatus(pct),label:gFmt(g,now)+' '+gUnit(g),series:s,rate}}
+const gStatus=pct=>pct>=1?'Done':Math.min(99,Math.round(pct*100))+'%';
+const gPill=s=>s==='Done'?'nx-ok':'';
+
 
 /* ---------- views ---------- */
 function setGoalV(v){if(!['goals','trends','review'].includes(v))v='goals';GOALV=v;LS.set('goalv',v);document.querySelectorAll('#goalSeg [data-gv]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.gv===v));return renderGoals()}
@@ -63,29 +61,25 @@ NX_SUB.goals=setGoalV;
 document.addEventListener('click',e=>{const b=e.target.closest('#goalSeg [data-gv]');if(b){setGoalV(b.dataset.gv).then(()=>{if(typeof staggerIn==='function')staggerIn($('goalPane'))})}});
 /* ---------- the Goals page ----------
    Built on the goal-setting research: no cap on how many: a year list of goals, each specific and
-   measured (Locke & Latham), a deadline (end of the year by default), progress visible
-   against pace with a one-tap update (monitoring progress raises attainment, Harkin et al. 2016), and an optional
+   measured (Locke & Latham), progress visible
+   with a one-tap update (monitoring progress raises attainment, Harkin et al. 2016), and an optional
    if-then plan for the main obstacle (implementation intentions / WOOP, Gollwitzer & Sheeran, Oettingen).
-   Setup is one short sheet: what, how it's measured, by when. */
-/* default deadline: 31 Dec this year, or next year once fewer than 60 days are left */
-const gYearEnd=()=>{let y=+DAYK.slice(0,4);if(nxDays(DAYK,y+'-12-31')<60)y++;return y+'-12-31'};
+   Setup is one short sheet: what, how it's measured. */
 const G_TRACK=[['man','I’ll update it'],['weight','Bodyweight'],['waist','Waist'],['e1rm','A lift (e1RM)'],['sleep','Sleep score'],['mood','Mood'],['leet','LeetCode solved'],['apps','Applications sent']];
 const G_AREA_OF={weight:'Body',waist:'Body',e1rm:'Strength',sleep:'Sleep',mood:'Mind',leet:'Career',apps:'Career'};
-function gLeft(g){const d=nxDays(DAYK,g.due);return d<0?'Overdue':d<=13?d+(d===1?' day':' days')+' left':Math.round(d/7)+' wks left'}
-function gCard(g){const s=gState(g),st=g.src==='bin'?(nxDays(DAYK,g.due)<0?'Behind':'On pace'):s.status;
-  const pill={'Ahead':'ah','On pace':'ok','Behind':'bh','Done':'ok'}[st]||'';const w=g.woop||{};
+function gCard(g){const s=gState(g),w=g.woop||{};
   let body='';
   if(g.src==='ms'){const ms=g.ms||[];const nx=ms.findIndex(m=>!m.done);
-    body=`<div class="g2-num"><b class="num">${ms.filter(m=>m.done).length}</b><span>/ ${ms.length} steps</span></div><div class="g2-bar"><i style="width:${(s.pct*100).toFixed(1)}%"></i><b style="left:${(s.pace*100).toFixed(1)}%"></b></div>
+    body=`<div class="g2-num"><b class="num">${ms.filter(m=>m.done).length}</b><span>/ ${ms.length} steps</span></div><div class="g2-bar"><i style="width:${(s.pct*100).toFixed(1)}%"></i></div>
       <ol class="g2-ms">${ms.map((m,i)=>`<li><button type="button" data-gms="${g.id}:${i}" aria-pressed="${!!m.done}" class="${i===nx?'gnext':''}"><i></i><span>${esc(m.t)}</span></button></li>`).join('')}</ol>`}
   else if(g.src==='bin')body=`<button type="button" class="g2-bin" data-gdone="${g.id}">Mark as achieved</button>`;
-  else{const u=gUnit(g);const foot=s.status==='Behind'&&s.need!=null?'Needs '+nxSign(s.need,Math.abs(s.need)<10?1:0)+(u?' '+u:'')+' a week':s.rate!=null?nxSign(s.rate,Math.abs(s.rate)<10?1:0)+(u?' '+u:'')+' a week':'';
+  else{const u=gUnit(g);const foot=s.rate!=null?nxSign(s.rate,Math.abs(s.rate)<10?1:0)+(u?' '+u:'')+' a week':'';
     body=`<div class="g2-num"><b class="num">${gFmt(g,s.now)}</b><span>/ ${gFmt(g,+g.target)}${u?' '+esc(u):''}</span></div>
-      <div class="g2-bar"><i style="width:${(s.pct*100).toFixed(1)}%"></i><b style="left:${(s.pace*100).toFixed(1)}%"></b></div>
+      <div class="g2-bar"><i style="width:${(s.pct*100).toFixed(1)}%"></i></div>
       <div class="g2-foot"><span>${esc(foot)}</span>${g.src==='man'?`<button type="button" class="g2-upd" data-gupd="${g.id}">Update</button>`:''}</div>
       <form class="g2-log" data-glog="${g.id}" hidden><input class="inp num" type="number" inputmode="decimal" step="any" placeholder="${esc(gFmt(g,s.now))}" required><button class="btn p sm" type="submit">Save</button></form>`}
   const plan=w.ob&&w.p?`<p class="g2-if"><i>If</i> ${esc(w.ob)} <i>then</i> ${esc(w.p)}</p>`:w.p?`<p class="g2-if">${esc(w.p)}</p>`:'';
-  return `<article class="g2-card"><header><span class="g2-st ${pill}">${st}</span><span class="g2-due">${gLeft(g)}</span><button type="button" class="g2-edb" data-gedit="${g.id}">Edit</button></header>
+  return `<article class="g2-card"><header><span class="g2-st${s.status==='Done'?' ok':''}">${s.status}</span><button type="button" class="g2-edb" data-gedit="${g.id}">Edit</button></header>
     <h3>${esc(g.name)}</h3>${body}${plan}</article>`}
 async function renderGoals(){const el=$('goalPane');if(!el)return;document.querySelectorAll('#goalSeg [data-gv]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.gv===GOALV));
   if(!goalsLoaded||!GD.at)el.innerHTML='';
@@ -109,9 +103,8 @@ function goalLog(e){const f=e.target.closest('[data-glog]');if(!f)return;e.preve
 
 /* ---------- new / edit goal: one short sheet ---------- */
 function goalEdit(id){const ex=id&&GOALS.goals.find(x=>x.id===id);
-  const g=ex?JSON.parse(JSON.stringify(ex)):{id:rid(),name:'',src:'man',key:'',start:'',target:'',unit:'',from:DAYK,due:gYearEnd(),woop:{},targets:[],ms:[],man:[],status:'active'};
+  const g=ex?JSON.parse(JSON.stringify(ex)):{id:rid(),name:'',src:'man',key:'',start:'',target:'',unit:'',from:DAYK,woop:{},targets:[],ms:[],man:[],status:'active'};
   const ty=g.src==='ms'?'ms':g.src==='bin'?'bin':'num';const lifts=gLifts();const w=g.woop||{};
-  const BY=[['4 weeks',28],['12 weeks',84],['6 months',182],['End of year','ye']];const curDays=nxDays(g.from,g.due);
   openSheet(ex?'edit goal':'new goal',`<div class="g2-ed">
     <textarea class="g2-name" id="gN" rows="2" placeholder="I will…" autocomplete="off">${esc(g.name)}</textarea>
     <div class="g2-lab">Measured by</div>
@@ -122,8 +115,6 @@ function goalEdit(id){const ex=id&&GOALS.goals.find(x=>x.id===id);
       <div class="g2-nums"><label>Now<input class="inp num" id="gSt" type="number" inputmode="decimal" step="any" value="${esc(g.start)}"></label><span>→</span><label>Target<input class="inp num" id="gT" type="number" inputmode="decimal" step="any" value="${esc(g.target)}"></label><label>Unit<input class="inp" id="gU" value="${esc(g.src==='man'?g.unit||'':gUnit(g))}" placeholder="kg"></label></div>
     </div>
     <textarea class="inp" id="gMs" rows="4" placeholder="One step per line" ${ty==='ms'?'':'hidden'}>${esc((g.ms||[]).map(m=>m.t).join('\n'))}</textarea>
-    <div class="g2-lab">By</div>
-    <div class="g2-ty g2-by" id="gBy">${BY.map(([l,d])=>`<button type="button" data-by="${d}" aria-pressed="${d==='ye'?g.due===gYearEnd():Math.abs(curDays-d)<4}">${l}</button>`).join('')}<input class="inp" type="date" id="gD" value="${esc(g.due)}"></div>
     <details class="g2-more" ${w.ob||w.p?'open':''}><summary>If–then plan</summary>
       <input class="inp" id="gIf" value="${esc(w.ob||'')}" placeholder="If… (what’s most likely to stop you)"><input class="inp" id="gThen" value="${esc(w.p||'')}" placeholder="Then I will…"></details>
     <button type="button" class="btn p g2-save" id="gSave">${ex?'Save':'Set goal'}</button>
@@ -131,20 +122,16 @@ function goalEdit(id){const ex=id&&GOALS.goals.find(x=>x.id===id);
   let T=ty;const sb=$('sheetBody');
   const fill=()=>{const src=$('gS').value;$('gK').hidden=src!=='e1rm';$('gU').disabled=src!=='man';if(src!=='man')$('gU').value=gUnit({src});
     if(src==='man'||(ex&&src===ex.src))return;const s=gSeries({src,key:$('gK').value});if(s.length)$('gSt').value=Math.round(s[s.length-1][1]*10)/10};
-  sb.onchange=e=>{if(e.target.id==='gS'||e.target.id==='gK')fill();if(e.target.id==='gD')sb.querySelectorAll('#gBy [data-by]').forEach(b=>b.setAttribute('aria-pressed','false'))};
+  sb.onchange=e=>{if(e.target.id==='gS'||e.target.id==='gK')fill()};
   if(!ex)fill();
   sb.onclick=e=>{const t=e.target.closest('[data-ty]');if(t){T=t.dataset.ty;sb.querySelectorAll('#gTy [data-ty]').forEach(b=>b.setAttribute('aria-pressed',b===t));$('gNum').hidden=T!=='num';$('gMs').hidden=T!=='ms';return}
-    const b=e.target.closest('[data-by]');if(b){sb.querySelectorAll('#gBy [data-by]').forEach(x=>x.setAttribute('aria-pressed',x===b));$('gD').value=b.dataset.by==='ye'?gYearEnd():addDays(ex?g.from:DAYK,+b.dataset.by);return}
     const st=e.target.closest('[data-gst]');if(st){
       const o=GOALS.goals.find(x=>x.id===g.id);
-      /* resuming a paused goal restarts its pace line from today (and, for a number, from where it stands now) so the pause doesn't count as falling behind */
-      if(o.status==='paused'&&st.dataset.gst==='active'){if(o.src!=='ms'&&o.src!=='bin'){const n=gState(o).now;if(isFinite(n))o.start=n}o.from=DAYK}
       o.status=st.dataset.gst;if(o.status==='done')o.doneAt=DAYK;goalsSave();closeSheet();renderGoals();return}
     const del=e.target.closest('#gDel');if(del){if(!del.dataset.arm){del.dataset.arm=1;del.textContent='Tap again to delete';return}GOALS.goals=GOALS.goals.filter(x=>x.id!==g.id);goalsSave();closeSheet();renderGoals();return}
     if(!e.target.closest('#gSave'))return;
     const name=$('gN').value.trim();if(!name){$('gN').focus();return}
-    const due=$('gD').value||gYearEnd();
-    g.name=name;g.due=due<=g.from?addDays(g.from,7):due;g.woop={...(g.woop||{}),ob:$('gIf').value.trim(),p:$('gThen').value.trim()};
+    g.name=name;delete g.due;g.woop={...(g.woop||{}),ob:$('gIf').value.trim(),p:$('gThen').value.trim()};
     if(T==='ms'){const old=g.ms||[];const ms=$('gMs').value.split('\n').map(x=>x.trim()).filter(Boolean).map(t=>old.find(m=>m.t===t)||{t,done:false});if(!ms.length){$('gMs').focus();return}g.src='ms';g.ms=ms;g.start=0;g.target=ms.length}
     else if(T==='bin'){g.src='bin';g.start=0;g.target=1}
     else{if($('gT').value===''){$('gT').focus();return}const src=$('gS').value;g.src=src;g.key=src==='e1rm'?$('gK').value:'';g.start=+$('gSt').value||0;g.target=+$('gT').value;if(src==='man')g.unit=$('gU').value.trim()}
@@ -186,16 +173,15 @@ async function goalReview(el){const mon=DAYK.slice(0,7);let R0=(await load('revi
   const act=gActive(),st=act.map(g=>[g,gState(g)]);const ls=lastSunday(DAYK),mName=new Date(DAYK+'T12:00').toLocaleDateString('en-GB',{month:'long'});
   /* three lines written from the data */
   const lines=[];const lifts=gLifts().slice(0,3).map(l=>{const c=tMonth(l.s,0),p=tMonth(l.s,1);return c.length&&p.length?[l.n,Math.max(...c.map(x=>x[1]))-Math.max(...p.map(x=>x[1]))]:null}).filter(Boolean).sort((a,b)=>b[1]-a[1]);
-  const ahead=st.filter(([,s])=>s.status==='Ahead'||s.status==='Done').map(([g])=>g.name),behind=st.filter(([,s])=>s.status==='Behind');
-  if(lifts.length&&lifts[0][1]>0)lines.push(['nx-ok','Win',`${lifts[0][0]} e1RM up ${Math.round(lifts[0][1])} kg on last month.`]);else if(ahead.length)lines.push(['nx-ok','Win',`${ahead[0]} is ahead of pace.`]);
-  if(behind.length){const [g,s]=behind[0];lines.push(['nx-bad','Slip',`${g.name} is behind pace${s.need!=null&&g.src!=='ms'?`, needs ${nxSign(s.need,Math.abs(s.need)<10?1:0)} ${gUnit(g)} a week from here`:''}.`])}
+  const hit=st.filter(([,s])=>s.status==='Done').map(([g])=>g.name);
+  if(lifts.length&&lifts[0][1]>0)lines.push(['nx-ok','Win',`${lifts[0][0]} e1RM up ${Math.round(lifts[0][1])} kg on last month.`]);else if(hit.length)lines.push(['nx-ok','Win',`${hit[0]} has hit its target.`]);
   if(typeof moodData==='function'&&typeof moodEffects==='function'){try{if(!MI)MI=await moodData();const ef=moodEffects(MI).filter(x=>x.d>0)[0];if(ef)lines.push(['nx-cy','Pattern',`Your best days followed: ${ef.l.toLowerCase()} (${nxSign(ef.d)} mood).`])}catch(e){}}
   if(P0&&P0.change)lines.push(['','Last month',`Your one change was: ${P0.change}${P0.kept!=null?(P0.kept?' kept':' not kept'):''}`]);
   const R1=REVIEW;
   el.innerHTML=`<div class="nx"><div class="nx-card" style="background:radial-gradient(120% 100% at 0% 0%,rgba(255,42,109,.16),transparent 60%),rgba(255,255,255,.045)">
     <div class="nx-xs" style="text-transform:uppercase;letter-spacing:.06em;font-weight:600">Monthly review ${nxDate(ls)}</div><div class="nx-t1" style="font-size:22px;margin-top:4px">${mName}</div>
     <div class="nx-s" style="margin-top:4px">${R1.done?'Done for this month. You can still edit it.':DAYK<ls?`Opens properly on ${nxDate(ls)}, but you can fill it in any time. About 15 minutes.`:'About 15 minutes. The numbers are filled in, you answer three questions.'}</div></div>
-  ${st.length?`<div class="nx-card"><div class="nx-h"><span>Goals this month</span><em>pace</em></div><div class="nx-rows">${st.map(([g,s])=>`<div class="nx-row"><span>${esc(g.name)}</span><span class="nx-pill ${gPill(s.status)}">${s.status}</span></div>`).join('')}</div></div>`:''}
+  ${st.length?`<div class="nx-card"><div class="nx-h"><span>Goals this month</span><em>progress</em></div><div class="nx-rows">${st.map(([g,s])=>`<div class="nx-row"><span>${esc(g.name)}</span><span class="nx-pill ${gPill(s.status)}">${s.status}</span></div>`).join('')}</div></div>`:''}
   ${lines.length?`<div class="nx-card"><div class="nx-h"><span>What the data says</span></div><div style="display:grid;gap:12px">${lines.map(([c,l,t])=>`<div style="display:flex;gap:12px"><span class="nx-pill ${c}" style="height:fit-content;min-width:64px;justify-content:center">${l}</span><span style="font-size:13.5px;color:#d1d1d6">${esc(t)}</span></div>`).join('')}</div></div>`:''}
   ${P0&&P0.change&&P0.kept==null?`<div class="nx-card"><div class="nx-split"><span class="nx-t2">Did you keep last month's change?</span></div><div class="nx-s" style="margin:6px 0 10px">${esc(P0.change)}</div><div class="nx-btns"><button type="button" class="nx-btn2" data-rkept="1">Kept it</button><button type="button" class="nx-btn2" data-rkept="0">Didn't</button></div></div>`:''}
   <div class="nx-field"><label for="rQ1">What worked?</label><textarea class="nx-inp" id="rQ1" rows="3">${esc(R1.q1||'')}</textarea></div>

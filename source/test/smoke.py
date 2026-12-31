@@ -30,9 +30,9 @@ def seed():
     S = {f'mood/d-{d(i)}': {'in': [{'at': d(i) + 'T13:05:00Z', 'm': 2 + i % 3, 'e': 3, 'tags': []}]} for i in range(1, 15)}
     S['goals/list'] = {'goals': [
         {'id': 'g1', 'name': 'Test lift', 'area': 'Strength', 'src': 'man', 'unit': 'kg', 'start': 100, 'target': 140,
-         'from': d(60), 'due': (dk + datetime.timedelta(days=200)).isoformat(), 'status': 'active', 'log': []},
+         'from': d(60), 'status': 'active', 'log': []},
         {'id': 'g2', 'name': 'Test milestones', 'area': 'Career', 'src': 'ms', 'ms': [{'t': 'a', 'done': True}, {'t': 'b'}],
-         'from': d(30), 'due': (dk + datetime.timedelta(days=90)).isoformat(), 'status': 'active'}]}
+         'from': d(30), 'status': 'active'}]}
     S['career/apps'] = {'apps': [{'id': 'a1', 'co': 'Example Ltd', 'status': 'applied', 'applied': d(12)},
                                  {'id': 'a2', 'co': 'Sample Co', 'status': 'interview', 'applied': d(0), 'next': {'t': 'Prep', 'due': d(0)}}]}
     S['people/list'] = {'people': [{'id': 'p1', 'name': 'Person A', 'call': 7}, {'id': 'p2', 'name': 'Person B', 'visit': 14}]}

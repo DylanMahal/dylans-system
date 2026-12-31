@@ -1225,7 +1225,6 @@ function cvBoard(d, f) {
 async function dLife() { const t = (await docs(['widget/life']))['widget/life']; if (!t) throw new Error('Open the app once to publish this widget'); return t }
 const MOODC = { 1: '#ff453a', 2: '#ff9f0a', 3: '#ffd60a', 4: '#a3e635', 5: '#30d158' }, MOODL = { 1: 'Awful', 2: 'Low', 3: 'Okay', 4: 'Good', 5: 'Great' };
 const mC = v => v ? new Color(MOODC[Math.max(1, Math.min(5, Math.round(v)))]) : K.trk2;
-const stC = s => s === 'Behind' ? BADC : s === 'Ahead' ? new Color('#05d9e8') : GOODC;
 const avgOf = a => { const v = a.filter(x => x != null); return v.length ? Math.round(v.reduce((s, x) => s + x, 0) / v.length * 10) / 10 : null };
 const DOW = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 function face(c, x, y, s, v) {
@@ -1240,25 +1239,21 @@ function face(c, x, y, s, v) {
 /* goals */
 function glRow(c, g, x, y, w) {
   const u = g.u && !String(g.u).startsWith('/') ? ' ' + g.u : '';
-  T(c, fit(g.n, 13.5, w - 70, 's'), x, y, 13.5, 's'); T(c, g.st, x + w, y + 1.5, 11, 's', stC(g.st), 'r');
+  T(c, fit(g.n, 13.5, w, 's'), x, y, 13.5, 's');
   rr(c, x, y + 22, w, 6, 3, K.trk2); if (g.pct > 0) rr(c, x, y + 22, Math.max(6, w * Math.min(100, g.pct) / 100), 6, 3, new Color(g.c || '#ff2a6d'));
-  if (g.st !== 'Done') { c.setFillColor(new Color('#ffffff', .85)); c.fillRect(new Rect(x + Math.max(1, Math.min(w - 2, w * g.pace / 100)) - 1, y + 19, 2, 12)) }
   T(c, fit(g.tgt ? `${g.now} of ${g.tgt}${u}` : String(g.now), 10.5, w - 40, 'm'), x, y + 34, 10.5, 'm', K.t2); T(c, g.pct + '%', x + w, y + 34, 10.5, 'm', K.t2, 'r');
 }
 function glHead(c, G, x, y, w) {
-  cap(c, 'Goals', x, y); if (!G.length) return;
-  const n = s => G.filter(g => g.st === s).length, b = n('Behind'), ok = n('On pace') + n('Ahead') + n('Done');
-  T(c, b ? `${b} behind` : 'All on pace', x + w, y, 11, 's', b ? BADC : GOODC, 'r'); if (b && ok) T(c, `${ok} on pace  ·`, x + w - tws(`${b} behind`, 11, 's') - 6, y, 11, 's', K.t2, 'r');
+  cap(c, 'Goals', x, y); if (G.length) T(c, `${G.length} active`, x + w, y, 11, 's', K.t2, 'r');
 }
 function glList(c, G, x, y, w, h) { const rh = h < 120 ? 49 : 54, n = Math.max(1, Math.floor((h + 8) / rh)); G.slice(0, n).forEach((g, i) => glRow(c, g, x, y + i * rh, w)); if (G.length > n && n * rh + 12 <= h) T(c, `+${G.length - n} more`, x, y + n * rh - 2, 10, 'm', K.t3) }
 const cvGoals = (d, f) => {
   const { c, W, H, P } = frame(f), w = W - 2 * P, G = d.goals || [];
   if (!G.length) { cap(c, 'Goals', P, P); T(c, 'No goals yet', P, P + 26, 17, 'b', K.t2); T(c, 'Set one in the Goals tab', P, P + 50, 11, 'm', K.t3); return c }
   if (f === 'small') {
-    const g = G[0], u = g.u && !String(g.u).startsWith('/') ? ' ' + g.u : ''; cap(c, 'Goals', P, P); T(c, g.st, W - P, P, 11, 's', stC(g.st), 'r');
+    const g = G[0], u = g.u && !String(g.u).startsWith('/') ? ' ' + g.u : ''; cap(c, 'Goals', P, P);
     T(c, g.pct + '%', P, P + 20, 30, 'rh', K.t1, 'l', 1); T(c, fit(g.n, 14, w, 's'), P, P + 60, 14, 's'); T(c, fit(g.tgt ? `${g.now} of ${g.tgt}${u}` : String(g.now), 10.5, w, 'm'), P, P + 80, 10.5, 'm', K.t2);
     rr(c, P, H - P - 6, w, 6, 3, K.trk2); if (g.pct > 0) rr(c, P, H - P - 6, Math.max(6, w * g.pct / 100), 6, 3, new Color(g.c || '#ff2a6d'));
-    if (g.st !== 'Done') { c.setFillColor(new Color('#ffffff', .85)); c.fillRect(new Rect(P + Math.max(1, Math.min(w - 2, w * g.pace / 100)) - 1, H - P - 9, 2, 12)) }
     return c;
   }
   if (f === 'extraLarge') { const cw = (w - 32) / 2; glHead(c, G, P, P, w); glList(c, G.slice(0, 3), P, P + 30, cw, H - 2 * P - 30); glList(c, G.slice(3), P + cw + 32, P + 30, cw, H - 2 * P - 30); c.setFillColor(K.trk2); c.fillRect(new Rect(P + cw + 16, P + 30, 1, H - 2 * P - 30)); return c }
@@ -1266,10 +1261,9 @@ const cvGoals = (d, f) => {
 };
 function wGoals(d) {
   const f = FAM(), G = d.goals || [], g = G[0];
-  if (!acc(f)) return LOCKBG && f === 'small' ? (g ? nSmall('goals', 'Goals', g.st, g.pct + '%', '', g.n, g.tgt ? `${g.now} of ${g.tgt}` : String(g.now), g.pct / 100) : nSmall('goals', 'Goals', '', '–', '', 'No goals yet', '', null)) : done(base('goals'), cvGoals(d, f));
+  if (!acc(f)) return LOCKBG && f === 'small' ? (g ? nSmall('goals', 'Goals', '', g.pct + '%', '', g.n, g.tgt ? `${g.now} of ${g.tgt}` : String(g.now), g.pct / 100) : nSmall('goals', 'Goals', '', '–', '', 'No goals yet', '', null)) : done(base('goals'), cvGoals(d, f));
   if (!g) return lock({ p: null, v: '–', l: 'goals', lines: ['Goals', 'None set yet'], inline: 'no goals yet' });
-  const b = G.filter(x => x.st === 'Behind').length;
-  return lock({ p: g.pct / 100, v: g.pct + '%', l: 'goal', lines: [g.n, g.st, b ? `${b} behind` : `${G.length} on track`], inline: `◎ ${g.n} ${g.pct}% · ${g.st.toLowerCase()}` });
+  return lock({ p: g.pct / 100, v: g.pct + '%', l: 'goal', lines: [g.n, g.tgt ? `${g.now} of ${g.tgt}` : String(g.now), `${G.length} active`], inline: `◎ ${g.n} ${g.pct}%` });
 }
 
 /* mood */
