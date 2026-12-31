@@ -94,8 +94,8 @@ function findName(k){const [a,b]=k.split(':');const row=+b;if(a==='wd'||a==='we'
 
 /* status lives in the app now (not the Excel plan): tap a status in an item's panel to change it */
 let STOVR={map:{}};
-async function loadStackStatus(){const [d,pf]=await Promise.all([load('stack/status'),load('stack/perfect')]);if(R&&ONLINE){PFL=true;if(pf&&pf.items)PFS=pf}STOVR={map:{},...(d||{})};
-  if(!STOVR.v&&(M.stack||[]).length){/* first run: anything sitting "paused" but still counted in budget becomes "not in plan" */
+async function loadStackStatus(){const [d,pf]=await Promise.all([load('stack/status'),load('stack/perfect')]);if(pf||READ.has('stack/perfect'))PFL=true;if(pf&&pf.items)PFS=pf;STOVR={map:{},...(d||{})};
+  if(!STOVR.v&&(d||READ.has('stack/status'))&&(M.stack||[]).length){/* first run: anything sitting "paused" but still counted in budget becomes "not in plan" */
     (M.stack||[]).filter(s=>s.status==='paused'&&s.inb).forEach(s=>STOVR.map[norm(s.name)]='notinplan');STOVR.v=1;save('stack/status',STOVR)}
   rebuild()}
 function setStackStatus(name,st){const was=(M.stack||[]).find(x=>norm(x.name)===norm(name));STOVR.map[norm(name)]=st;save('stack/status',STOVR);rebuild();

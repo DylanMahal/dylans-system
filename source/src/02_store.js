@@ -91,7 +91,9 @@ function hand(evt,path,data,at){let took=false,any=false;const run=f=>{any=true;
   if(evt!=='DELETE')(subs[path]||[]).forEach(cb=>run(()=>cb(clone(data),evt)));
   psubs.forEach(([pre,cb])=>{if(path.startsWith(pre))run(()=>cb(evt,path,evt==='DELETE'?null:clone(data)))});
   if(evt==='DELETE'){delete HAVE[path];delete LATE[path]}else if(took){HAVE[path]={at,raw:JSON.stringify(data)};delete LATE[path]}else if(any)LATE[path]={data,at};return took}
-addEventListener('focusout',()=>setTimeout(()=>Object.keys(LATE).forEach(p=>{const l=LATE[p];if(!waiting(p))hand('UPDATE',p,l.data,l.at)}),50));
+addEventListener('focusout',()=>setTimeout(()=>Object.keys(LATE).forEach(handLate),50));
+/* a part of the app is ready now: give it the version it had to turn down before */
+function handLate(p){const l=LATE[p];if(l&&!waiting(p))hand('UPDATE',p,l.data,l.at)}
 /* one waiting edit to the server. Answers what the server now holds */
 const MB={},TRY={},SENT=new Set();/* MB: outbox mark and base for a document this device had no room to keep. TRY: the last thing sent (s) and this device's own version then (m), in case only the answer was lost */
 async function sendDoc(p,mineRaw){const mine=JSON.parse(mineRaw);if(PLAIN.test(p)){await KV.set(p,mine);return {at:null,data:mine}}
@@ -105,7 +107,7 @@ async function sendDoc(p,mineRaw){const mine=JSON.parse(mineRaw);if(PLAIN.test(p
     if(stab(v)===stab(r.data))return {at,data:r.data,merged:stab(v)!==stab(mine)}}
   throw new Error('changed too often, will retry')}
 async function remoteWrite(p){
-  if(!R||busy[p])return;if(catching)await Promise.race([catching,new Promise(r=>setTimeout(r,5000))]);
+  if(!R||busy[p])return;const five=()=>new Promise(r=>setTimeout(r,5000));if(p!==DELP)await Promise.race([delOk,five()]);if(catching)await Promise.race([catching,five()]);
   if(!R||busy[p]||pend[p]==null)return;busy[p]=true;setSync('busy','saving');
   try{
     while(pend[p]!==undefined&&pend[p]!==null){const v=pend[p];pend[p]=null;let raw,r;
@@ -117,7 +119,7 @@ async function remoteWrite(p){
       HAVE[p]={at:r.merged?null:r.at,raw};
       if(pend[p]!=null){setBase(p);continue}
       delete MB[p];if(r.merged){dropLS('outbox:'+p);dropLS('base:'+p);keep(p,r.data);busy[p]=false;hand('MERGE',p,r.data,r.at);if(pend[p]!=null&&!busy[p])busy[p]=true}}
-    if(pend[p]==null){dropLS('outbox:'+p);dropLS('base:'+p);if(BIG.test(p))dropLS(p)}{const k=p.replace(/-.*/,'');if(SYNCERR[p]||!SYNCOK[k]){SYNCOK[k]=new Date().toISOString().slice(11,16);syncErr(p,null)}}const ne=Object.keys(SYNCERR).length;setSync(ne?'':'on',ne?ne+' not saving':'synced');
+    if(pend[p]==null){dropLS('outbox:'+p);dropLS('base:'+p);if(BIG.test(p))dropLS(p)}{const k=p.replace(/-.*/,'');if(SYNCERR[p]||!SYNCOK[k]){SYNCOK[k]=new Date().toISOString().slice(11,16);syncErr(p,null)}}okSync();
   }finally{busy[p]=false;if(pendDel[p])removeRemote(p)}
 }
 /* writes the server refuses are listed in diag/sync (written directly, so a failing path can't block it) and keep the sync label off 'synced' until they go through */
@@ -126,7 +128,7 @@ function syncErr(p,e){if(e)SYNCERR[p]={m:String((e&&[e.code,e.message,e.details,
   clearTimeout(syncErrT);syncErrT=setTimeout(()=>{KV.set('diag/sync',{at:new Date().toISOString(),ua:navigator.userAgent.slice(0,120),fail:SYNCERR,ok:SYNCOK}).catch(()=>{})},1500)}
 let retryT=null;function scheduleRetry(){clearTimeout(retryT);retryT=setTimeout(flushAll,8000)}
 function flushAll(){Object.keys(pend).forEach(p=>{if(pend[p]!=null)remoteWrite(p)});Object.keys(pendDel).forEach(p=>removeRemote(p))}
-addEventListener('online',()=>{ONLINE=true;flushAll();catchUp()});addEventListener('offline',()=>{ONLINE=false;setSync('','offline')});
+addEventListener('online',()=>{ONLINE=true;catchUp();flushAll()});/* in this order: what was deleted elsewhere is known before old edits go out */addEventListener('offline',()=>{ONLINE=false;setSync('','offline')});
 /* every save is marked in the outbox until the server confirms it: when it was made (t) and the version it was made on (v), with that
    version's content in base:<path>. A write that failed and was lost when the app closed is sent, and put together with newer work, on the next start */
 function setBase(p){delete MB[p];const h=HAVE[p];if(h&&h.raw&&h.raw.length<4e5)try{localStorage.setItem('ds3:base:'+p,h.raw)}catch(e){dropLS('base:'+p)}else dropLS('base:'+p);
@@ -142,7 +144,8 @@ function save(p,v,now){
 /* ---------- deletes ----------
    A delete is remembered on this device until the server has done it, and for 90 days in sys/deleted, so a device that still holds an old copy
    doesn't put it back. An edit made after the delete wins, and saving the document again takes it off the list. */
-const DELP='sys/deleted';let DELD={m:{}};const pendDel=LS.get('penddel')||{};
+/* delOk: the list has been read since the app opened. Nothing is sent before that, or an old edit could bring back what another device deleted */
+let delOk=Promise.resolve();const DELP='sys/deleted';let DELD={m:{}};const pendDel=LS.get('penddel')||{};
 async function removeRemote(p){const d=pendDel[p];if(!d||!R||busy[p])return;/* a save on its way has to land first, or it would arrive after the delete */
   try{const {data,error}=await SB.from('kv').delete().eq('path',p).lte('updated_at',d.at).select('path');if(error)throw error;if(pendDel[p]!==d)return;
     const r=data&&data.length?null:await KV.row(p);if(pendDel[p]!==d)return;delete pendDel[p];LS.set('penddel',pendDel);
@@ -162,13 +165,26 @@ const stab=v=>JSON.stringify(v,(k,x)=>x&&typeof x==='object'&&!Array.isArray(x)?
 const clone=o=>o==null?o:JSON.parse(JSON.stringify(o));
 /* older photos are text inside these documents and fill this device. Once the server has them they are not kept here as well */
 const BIG=/^gym\/[wx]p-/;const keep=(p,data)=>{if(BIG.test(p))dropLS(p);else LS.set(p,data)};
+/* ---------- start-up ----------
+   BOOTC: documents the app opens with from this device's own copy, once each. They have no server version yet (HAVE.at is null), so an edit
+   made on one is put together with the server's copy like any offline edit, and the first catch-up reads every one of them again.
+   BOOTQ: documents this device doesn't have, asked for together in one go instead of one after another.
+   upToDate: that first catch-up is done. Until then nothing that is worked out from other documents (widget, reminders, the sheet queue) is published. */
+const BOOTC=new Set(),BOOTQ=new Map(),READ=new Set();/* READ: the server has answered for these, even if only to say there is no such document */
+let upToDate=false;
+async function getRows(ps){const parts=[];for(let i=0;i<ps.length;i+=40)parts.push(ps.slice(i,i+40));
+  const rs=await Promise.all(parts.map(async x=>{const {data,error}=await SB.from('kv').select('path,data,updated_at').in('path',x);if(error)throw error;return data}));return rs.flat()}
+function bootAsk(ps){if(!R||!ONLINE||!ps.length)return;const all=getRows(ps).then(rs=>new Map(rs.map(r=>[r.path,r])));all.catch(()=>{});ps.forEach(p=>{const q=all.then(m=>m.get(p)||null);q.catch(()=>{});BOOTQ.set(p,q)})}
 /* a copy just read from the server. If another part of the app already holds an older one, it gets this too */
 function took(p,data,at){const h=HAVE[p];if(h&&tms(h.at)===tms(at)){if(rawLS(p)==null)keep(p,data);return}keep(p,data);
   /* then HAVE stays on the version that part holds until it has taken this one, so a save made before that is still put together with it */
   if(h&&(subs[p]||psubs.some(([pre])=>p.startsWith(pre)))){queueHand('UPDATE',p,data,at);return}HAVE[p]={at,raw:JSON.stringify(data)};delete LATE[p]}
 /* this device's own copy: right while an edit is waiting, and all there is without signal */
 function own(p){const v=LS.get(p);if(v!=null&&!HAVE[p])HAVE[p]={at:null,raw:rawLS(p)};return v}
-async function load(p){if(R&&ONLINE&&!waiting(p)&&!pendDel[p]){try{const r=await KV.row(p);if(waiting(p)||pendDel[p])return own(p);if(r){took(p,r.data,r.updated_at);return clone(r.data)}if(DELD.m[p])dropLS(p)}catch(e){}}return own(p)}
+async function load(p){if(R&&ONLINE&&!waiting(p)&&!pendDel[p]){
+  if(BOOTC.delete(p)&&rawLS(p)!=null)return clone(own(p));/* start-up: this device's copy now, the server's when the first catch-up brings it */
+  const q=BOOTQ.get(p);BOOTQ.delete(p);
+  try{const r=await (q&&!HAVE[p]?q.catch(()=>KV.row(p)):KV.row(p));READ.add(p);if(waiting(p)||pendDel[p])return own(p);if(r){took(p,r.data,r.updated_at);return clone(r.data)}if(DELD.m[p])dropLS(p)}catch(e){}}return own(p)}
 async function listDocs(prefix){if(R&&ONLINE){try{const rows=await KV.list(prefix),out=[],seen=new Set();
     rows.forEach(r=>{const p=r.path;seen.add(p);if(pendDel[p])return;if(waiting(p)){const v=own(p);if(v!=null)out.push({path:p,data:v,at:r.updated_at});return}took(p,r.data,r.updated_at);out.push({path:p,data:clone(r.data),at:r.updated_at})});
     /* made here and not sent yet */
@@ -184,7 +200,7 @@ function watchPrefix(prefix,cb){psubs.push([prefix,cb])}
 const rq=new Map();let rqT=null,rqAt=0;
 /* times come from each device's own clock. An edit that looks older than ours, and isn't our own coming back, is checked against the server */
 const again=new Set();function askAgain(p){if(again.has(p))return;again.add(p);setTimeout(async()=>{again.delete(p);try{const r=await KV.row(p);if(r)onRemote('UPDATE',p,r.data,r.updated_at,true)}catch(e){}},400)}
-function onRemote(evt,path,data,at,sure){
+function onRemote(evt,path,data,at,sure){BOOTQ.delete(path);/* newer than what was asked for at start-up */
   if(waiting(path)||pendDel[path])return;/* this device's edit goes out against the old version, so the two get put together */
   const h=HAVE[path];
   if(evt!=='DELETE'){if(h&&h.at&&(tms(at)===tms(h.at)||!sure&&tms(at)<tms(h.at))){if(tms(at)<tms(h.at)&&!SENT.has(tms(at)))askAgain(path);return}const same=stab(LS.get(path))===stab(data);if(same&&h&&!LATE[path]&&!rq.has(path)){h.at=at;return}keep(path,data);if(same&&!h)return}
@@ -200,18 +216,30 @@ function flushRemote(){const y=scrollY,q=[...rq];rq.clear();
    ask which documents changed since last time (names and times only), then fetch just those. Saves wait until it has finished. */
 let catching=null,caughtAt=0,catchLast=0;
 function catchUp(){if(!R||!ONLINE||!booted)return Promise.resolve();if(catching)return catching;if(Date.now()-catchLast<3000)return Promise.resolve();
-  return catching=(async()=>{const t0=Date.now();try{
+  return catching=(async()=>{const t0=Date.now(),first=!upToDate;if(first)BOOTC.clear();/* from here on a copy kept on this device would not be read again */
+    /* what was deleted, or saved, on this device while this was on its way is newer than the answer */
+    const newer=at=>tms(at)>=t0,put=r=>{if(!newer(DELD.m[r.path]))onRemote('UPDATE',r.path,r.data,r.updated_at,true)};
+    try{
+    /* the first one also reads again whatever the app opened from this device, and which edits are still queued */
+    const old=first?[...new Set([...Object.keys(HAVE).filter(p=>!HAVE[p].at),...[DELP,'stack/groups','stack/dates','gym/units'].filter(p=>!HAVE[p])])].filter(p=>!waiting(p)&&!pendDel[p]&&!PLAIN.test(p)&&!p.startsWith('edits/')):[];/* those are read before sign-in or without signal, so a new device has never asked for them */
+    const more=first?Promise.all([getRows(old),KV.list('edits/')]):null;if(more)more.catch(()=>{});
     const since=new Date(caughtAt-15*6e4).toISOString(),want=[];/* 15 minutes over, for a device whose clock is behind */
     for(let from=0;;from+=1000){const {data,error}=await SB.from('kv').select('path,updated_at').gt('updated_at',since).order('path').range(from,from+999);if(error)throw error;
       data.forEach(r=>{const p=r.path,h=HAVE[p];if(waiting(p)||pendDel[p]||PLAIN.test(p)&&!subs[p])return;if(h?tms(r.updated_at)!==tms(h.at):subs[p]||psubs.some(([pre])=>p.startsWith(pre)))want.push(p)});if(data.length<1000)break}
     want.sort((a,b)=>(b===DELP)-(a===DELP));
-    for(let i=0;i<want.length;i+=40){const {data,error}=await SB.from('kv').select('path,data,updated_at').in('path',want.slice(i,i+40));if(error)throw error;data.forEach(r=>onRemote('UPDATE',r.path,r.data,r.updated_at,true))}
-    clearTimeout(rqT);flushRemote();caughtAt=t0;catchLast=Date.now()}catch(e){console.warn('catch up',e)}finally{catching=null}})()}
+    for(let i=0;i<want.length;i+=40){const {data,error}=await SB.from('kv').select('path,data,updated_at').in('path',want.slice(i,i+40));if(error)throw error;data.forEach(put)}
+    if(first){const [rs,eds]=await more,on=new Set(eds.map(r=>r.path));rs.concat(eds).forEach(put);
+      new Set([...lsKeys('edits/'),...Object.keys(EDITS.p).map(k=>'edits/'+k)]).forEach(p=>{if(!on.has(p)&&!waiting(p)&&!newer(HAVE[p]&&HAVE[p].at))onRemote('DELETE',p)})}
+    clearTimeout(rqT);flushRemote();caughtAt=t0;catchLast=Date.now();if(first){upToDate=true;nowFresh()}}
+    catch(e){console.warn('catch up',e);if(first&&ONLINE){setSync('','loading failed, will retry');setTimeout(()=>{if(!upToDate)catchUp()},8000)}}finally{catching=null}})()}
+/* everything is up to date for the first time since the app opened: say so, and publish what waited for it */
+function nowFresh(){BOOTC.clear();BOOTQ.clear();okSync();schedulePublishOps();schedWidget();rescueLocal();if(listsIn)pushSync();if(!PFL)loadStackStatus().catch(e=>nxErr(e,'stack'))}
+function okSync(){if(!upToDate)return setSync(ONLINE?'busy':'',ONLINE?'checking':'offline');const n=Object.keys(SYNCERR).length;setSync(n?'':'on',n?n+' not saving':'synced')}
 let channel=null;
 function startRealtime(){
   if(channel)SB.removeChannel(channel);
   channel=SB.channel('kv-'+UID).on('postgres_changes',{event:'*',schema:'public',table:'kv',filter:'user_id=eq.'+UID},pl=>{
-    const row=pl.eventType==='DELETE'?pl.old:pl.new;if(!row||!row.path)return;onRemote(pl.eventType,row.path,row.data,row.updated_at)}).subscribe(st=>{if(st==='SUBSCRIBED'){setSync('on','synced');catchUp()}else if(st==='CHANNEL_ERROR'||st==='TIMED_OUT')setSync('','live updates paused')});
+    const row=pl.eventType==='DELETE'?pl.old:pl.new;if(!row||!row.path)return;onRemote(pl.eventType,row.path,row.data,row.updated_at)}).subscribe(st=>{if(st==='SUBSCRIBED'){okSync();catchUp()}else if(st==='CHANNEL_ERROR'||st==='TIMED_OUT')setSync('','live updates paused')});
 }
 // catch up after the app was in the background
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&R&&typeof refreshAfterResume==='function'){if(channel&&!/^join(ed|ing)$/.test(channel.state))startRealtime();refreshAfterResume()}});

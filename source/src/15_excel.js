@@ -102,9 +102,12 @@ function setGrids(grids,meta){
   GR={...GR,...grids};GMETA={...GMETA,...meta};D=parseGrids(GR);
   relocatePatches();rebuild();renderPend();schedulePublishOps();
 }
-async function loadGridsFromDb(force){
+/* gridsIn: sheets are being read. The queue is worked out from row numbers, so it waits for them */
+let gridsIn=0;
+async function loadGridsFromDb(force){gridsIn++;try{return await readGrids(force)}finally{if(!--gridsIn&&upToDate)schedulePublishOps()}}
+async function readGrids(force){
   const meta=await load('sheet/meta');if(!meta||!meta.at)return false;if(!force&&GMETA.at&&meta.at<=GMETA.at)return false;
-  const g={};for(const [sheet,slug] of Object.entries(SHEET_DOC)){const d=await load('sheet/s-'+slug);if(d&&d.rows)g[sheet]=d.rows}
+  const g={};await Promise.all(Object.entries(SHEET_DOC).map(async([sheet,slug])=>{const d=await load('sheet/s-'+slug);if(d&&d.rows)g[sheet]=d.rows}));
   if(Object.keys(g).length<5)return false;
   setGrids(g,{at:meta.at,mtime:meta.mtime,src:'excel'});return true;
 }
@@ -118,7 +121,7 @@ let XLSTATE='off',XLMSG='',AGENT=null,SYNCRES=null,pubT=null,lastOpsJson='';
 function setXL(s,msg){XLSTATE=s;XLMSG=msg||'';renderPend()}
 function schedulePublishOps(){clearTimeout(pubT);pubT=setTimeout(publishOps,900)}
 function publishOps(){
-  if(!GMETA.at)return; // no sheet data yet
+  if(!GMETA.at||!upToDate||gridsIn)return; // no sheet data yet, or the queue may be out of date
   const live=Object.fromEntries(Object.entries(EDITS.p).map(([k,p])=>{const q={...p};delete q._err;return [k,q]}));
   const keep=EDITS.p;EDITS.p=live;let ops=[];try{ops=buildOps()}finally{EDITS.p=keep}
   const j=JSON.stringify(ops);if(j===lastOpsJson)return;lastOpsJson=j;
@@ -134,10 +137,10 @@ function agentState(){
   setXL('live');
 }
 async function startAgentLink(){
-  AGENT=await load('agent/status');SYNCRES=await load('sync/result');agentState();
   watch('agent/status',d=>{AGENT=d;agentState()});
   watch('sync/result',d=>{SYNCRES=d;agentState();if(d&&d.results&&resArr(d.results).some(r=>r&&r.ok))flash('excel_synced')});
   watch('sheet/meta',m=>{if(m&&m.at&&(!GMETA.at||m.at>GMETA.at))loadGridsFromDb()});
-  watchPrefix('edits/',(evt,path,data)=>{const k=path.slice(6);if(evt==='DELETE'){if(k in EDITS.p){delete EDITS.p[k];delete EDITS_SAVED[k];LS.set('edits:all',EDITS.p);rebuild();renderPend()}}else{EDITS.p[k]=data;EDITS_SAVED[k]=clone(data);rebuild();renderPend()}});
+  watchPrefix('edits/',(evt,path,data)=>{const k=path.slice(6);if(evt==='DELETE'){if(k in EDITS.p){delete EDITS.p[k];delete EDITS_SAVED[k];LS.set('edits:all',EDITS.p);rebuild();renderPend()}}else{EDITS.p[k]=data;EDITS_SAVED[k]=clone(data);LS.set('edits:all',EDITS.p);rebuild();renderPend()}});
   setInterval(agentState,30000);
+  [AGENT,SYNCRES]=await Promise.all([load('agent/status'),load('sync/result')]);agentState();
 }

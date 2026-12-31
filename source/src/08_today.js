@@ -168,7 +168,7 @@ async function loadDay(){
   const k=DAYK,p='days/d-'+k;const d=await load(p);if(k!==DAYK)return;/* the day turned while this was loading */
   const pre=dayPre&&DAY;DAY={...dayBlank(),...(d||{})};
   if(pre){DAY.ticks={...DAY.ticks,...pre.ticks};DAY.dw=(DAY.dw||0)+(pre.dw||0);['plan','gym'].forEach(f=>{if(pre[f]!=null)DAY[f]=pre[f]})}
-  dayPre=false;dayRdy=true;planAdopt();
+  dayPre=false;dayRdy=true;planAdopt();if(!pre)handLate(p);
   renderToday();if(pre)persistDay();renderTools();if(typeof moodLoad==='function')moodLoad().catch(e=>nxErr(e,'mood'));if(typeof medsLoad==='function')medsLoad(true).then(()=>renderTodayNudges()).catch(e=>nxErr(e,'meds'));if(typeof peopleLoad==='function')peopleLoad().catch(e=>nxErr(e,'people'));}
 watchPrefix('days/d-',(evt,path,d)=>dayPut(path.slice(7),d,evt));
 

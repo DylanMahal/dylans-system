@@ -40,24 +40,42 @@ async function startApp(session){
     if(d){localStorage.removeItem('ds3:bootdiag');
       save('diag/boot',{at:new Date().toISOString(),d:JSON.parse(d)},true)}}catch(e){}
   /* private word list: refresh it, and reload once if it changed so every label uses it */
-  try{const lx=await load('sys/lex');if(lx&&JSON.stringify(lx)!==JSON.stringify(LEX)){LEX=lx;applyLex();
-      if(!sessionStorage.getItem('ds-lex-'+JSON.stringify(lx).length)){sessionStorage.setItem('ds-lex-'+JSON.stringify(lx).length,1);safeReload()}}}catch(e){}
-  caughtAt=Date.now();await outboxPrep();
-  await loadEdits();BFX('edit queue synced',48);
-  const ok=await loadGridsFromDb(true);BFX(ok?'sheets pulled stack/money/plan':'sheets: using local cache',ok?66:66,ok?undefined:false);
+  /* a device that has been used before opens from its own copy straight away and catches up after. A new one asks for everything together */
+  const saved=['sheet/meta',...Object.values(SHEET_DOC).map(s=>'sheet/s-'+s)].every(p=>rawLS(p)!=null),docs=bootDocs();
+  if(saved){docs.forEach(p=>{if(rawLS(p)!=null)BOOTC.add(p)});BOOTC.add('edits/')}
+  bootAsk([...BOOTNET(),...docs].filter(p=>!BOOTC.has(p)&&!waiting(p)));
+  /* with a saved copy, a document this device doesn't have is waited for a second at most: the page fills in when it comes, and until then nothing is saved over it */
+  const until=new Promise(r=>setTimeout(r,1000)),wait=p=>saved?Promise.race([p,until]):p;
+  const lex=async()=>{try{const lx=await load('sys/lex');if(lx&&JSON.stringify(lx)!==JSON.stringify(LEX)){LEX=lx;applyLex();
+      if(!sessionStorage.getItem('ds-lex-'+JSON.stringify(lx).length)){sessionStorage.setItem('ds-lex-'+JSON.stringify(lx).length,1);safeReload()}}}catch(e){}},lexP=lex();if(!saved)await lexP;
+  const edP=saved?null:loadEdits();
+  caughtAt=Date.now();delOk=outboxPrep().then(()=>saved&&freshDeleted());if(!saved)await delOk;
+  await (edP||loadEdits());BFX('edit queue synced',48);
+  const ok=await loadGridsFromDb(true);BFX(ok?'sheets pulled stack/money/plan':'sheets: using local cache',ok?66:66,ok?undefined:false);
   $('nodata').hidden=ok||!!GMETA.at;
-  try{const [tt,np,ni]=await Promise.all([load('today/titles'),load('today/nopct'),load('push/items')]);TITLES=tt||{};NOPCT=np?{m:{},...np}:{m:{}};if(ni)NITEMS={m:{},...ni}}catch(e){nxErr(e,'boot')}
-  rebuild();booted=true;jNightTask().catch(e=>console.warn(e));if(typeof loadProto==='function')loadProto().catch(()=>{});await Promise.all([loadStackStatus(),loadActuals()]);renderPend();renderStack();renderMoney();renderTargets();
+  await wait((async()=>{try{const [tt,np,ni]=await Promise.all([load('today/titles'),load('today/nopct'),load('push/items')]);TITLES=tt||{};NOPCT=np?{m:{},...np}:{m:{}};if(ni)NITEMS={m:{},...ni};if(booted)rebuild()}catch(e){nxErr(e,'boot')}})());
+  startAgentLink().catch(e=>nxErr(e,'agent'));/* its handlers have to be there before the first catch-up */
+  rebuild();booted=true;jNightTask().catch(e=>console.warn(e));const tools=loadTools();tools.catch(e=>nxErr(e,'tools'));
+  let late=false;const paint=()=>{renderPend();renderStack();renderMoney();renderTargets()};await wait(Promise.all([loadStackStatus(),loadActuals()]).then(()=>{if(late)paint()}));late=true;paint();
   cur=null;go(location.hash.slice(1)||HOME,true);
-  BFX('ui compiled '+(cur||'today'),78);
-  await loadDay();await loadTools();bodyReady();BFX('day state + tools restored',90);
-  startRealtime();startAgentLink();loadArtImages();flushOutbox();rescueLocal();document.addEventListener('visibilitychange',()=>{if(!document.hidden)rescueLocal()});
-  setSync(ONLINE?'on':'',ONLINE?'synced':'offline');BFX('realtime channel open',96);BFXdone('system ready');setTimeout(cacheBootVideo,600);setTimeout(()=>wotdShow(),1800);
-  schedWidget();setInterval(()=>{if(!document.hidden)publishWidget()},10*60*1000);setTimeout(()=>{Promise.all([loadHabits(),loadTasks()]).catch(()=>{}).then(()=>{if(typeof pushSync==='function')pushSync()})},4000);document.addEventListener('visibilitychange',()=>{if(!document.hidden&&typeof pushSync==='function'){NQ=null;pushSync()}});
+  if(!dayRdy)renderToday();/* the plan doesn't have to wait for today's ticks: anything ticked early is added to them */
+  BFX('ui compiled '+(cur||'today'),78);
+  await wait(Promise.all([loadDay(),tools]));bodyReady();BFX('day state + tools restored',90);
+  okSync();catchUp();startRealtime();loadArtImages();flushOutbox();document.addEventListener('visibilitychange',()=>{if(!document.hidden)rescueLocal()});
+  BFX('realtime channel open',96);BFXdone('system ready');setTimeout(cacheBootVideo,600);setTimeout(()=>wotdShow(),1800);
+  schedWidget();setInterval(()=>{if(!document.hidden)publishWidget()},10*60*1000);setTimeout(()=>{Promise.all([loadHabits(),loadTasks()]).catch(()=>{}).then(()=>{listsIn=true;if(typeof pushSync==='function')pushSync()})},4000);document.addEventListener('visibilitychange',()=>{if(!document.hidden&&typeof pushSync==='function'){NQ=null;pushSync()}});
 }
+/* what the first screen needs. BOOTNET is always asked for: the word list, and what has no live handler */
+const bootDocs=()=>[DELP,'sheet/meta',...Object.values(SHEET_DOC).map(s=>'sheet/s-'+s),'today/titles','today/nopct','push/items','today/mig-journal','stack/status','stack/perfect','money/actuals','days/d-'+DAYK,'weeks/w-'+WK,
+  'tools/focus','tools/music','tools/decks','tools/protocols','tools/protolog','tools/trackers','tools/leet','tasks/all','mood/d-'+DAYK];
+const BOOTNET=()=>['sys/lex','agent/status','sync/result','people/list','people/log','people/steps','body/bp','body/wt'];
 /* paths this device has seen on the server: one that is missing now was deleted somewhere else, so it is never uploaded again */
 let HAD=null,hadT=null;function hadAdd(p){if(!HAD)HAD=new Set(LS.get('had')||[]);if(HAD.has(p))return;HAD.add(p);clearTimeout(hadT);hadT=setTimeout(()=>LS.set('had',[...HAD]),1000)}
 /* runs before anything loads: edits left by an older version of the app that the server already has a copy of are let go, as that version did */
+/* listsIn: habits and tasks have been read, so the reminders can be worked out */
+let listsIn=false;
+/* opened from this device's copy: ask for the list of deleted documents straight away */
+async function freshDeleted(){try{const r=await KV.row(DELP);if(r&&!waiting(DELP)){onRemote('UPDATE',DELP,r.data,r.updated_at,true);clearTimeout(rqT);flushRemote()}}catch(e){}}
 async function outboxPrep(){const old=lsKeys('outbox:').map(k=>k.slice(7)).filter(p=>LS.get('outbox:'+p)===2);
   for(const p of old)try{const r=await KV.row(p);if(r)dropLS('outbox:'+p);else LS.set('outbox:'+p,{t:Date.now(),v:null})}catch(e){}
   try{applyDeleted(await load(DELP))}catch(e){nxErr(e,'deleted list')}}
@@ -68,7 +86,7 @@ function flushOutbox(){try{const ks=[];for(let i=0;i<localStorage.length;i++){co
 const RESCUE_RE=/^(gym\/(w-|routines$|lib$|units$)|days\/d-|tools\/(leet|focus|brick|trackers|protocols|protolog|decks|music)$|food\/|journal\/|habits\/|tasks\/|mood\/|body\/|notes\/)/;
 /* each run also leaves a per-device report (diag/rescue-<device>) of what this device holds, so a sync problem can be read from the widget */
 let rescAt=0;
-async function rescueLocal(){if(!R||!ONLINE||Date.now()-rescAt<60e3)return;rescAt=Date.now();let dev='x';try{dev=USE_DEV}catch(e){}
+async function rescueLocal(){if(!R||!ONLINE||!upToDate||Date.now()-rescAt<60e3)return;rescAt=Date.now();let dev='x';try{dev=USE_DEV}catch(e){}
   const rep={at:new Date().toISOString(),uid:String(UID).slice(0,8),ua:navigator.userAgent.replace(/^.*?\(([^;)]*).*$/,'$1').slice(0,40),local:{},missing:[],up:0,app:(typeof WORKOUTS!=='undefined'?WORKOUTS.length:-1),src:typeof GYMSRC!=='undefined'?GYMSRC:''};
   try{if(!HAD)HAD=new Set(LS.get('had')||[]);const have=new Set();for(let from=0;;from+=1000){const {data,error}=await SB.from('kv').select('path').order('path').range(from,from+999);if(error)throw error;data.forEach(r=>have.add(r.path));if(data.length<1000)break}rep.server=have.size;
     const ks=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith('ds3:'))ks.push(k.slice(4))}rep.keys=ks.length;
@@ -95,7 +113,7 @@ async function signOut(sure){
 /* widget feed: a small summary the iPhone/iPad widgets read */
 let widgetT=null;function schedWidget(){clearTimeout(widgetT);widgetT=setTimeout(publishWidget,1500)}
 let widgetLast='';
-function publishWidget(){if(!R||!booted)return;if(typeof nxWidget==='function')nxWidget();if(!M.plans)return;
+function publishWidget(){if(!R||!booted||!upToDate)return;if(typeof nxWidget==='function')nxWidget();if(!M.plans)return;
   const vis=visibleItems().filter(i=>i.t!==null).sort((a,b)=>a.t-b.t);
   const done=countedItems().filter(i=>DAY.ticks[i.tk]).length,total=countedItems().length,wp=pctOf(countedItems()).p;
   const w={at:new Date().toISOString(),date:DAYK,plan:planKind,pct:wp,done,total,
@@ -162,7 +180,7 @@ document.addEventListener('gesturestart',e=>e.preventDefault());document.addEven
   addEventListener('pointerdown',go,true);addEventListener('keydown',go,true)})();
 
 /* one-time: put Journal into the night routine of both plans (deleting it later sticks) */
-async function jNightTask(){if(!M||!M.plans||!M.plans.weekday||!M.plans.weekday.length)return;if((await load('today/mig-journal')))return;
+async function jNightTask(){if(!M||!M.plans||!M.plans.weekday||!M.plans.weekday.length)return;if((await load('today/mig-journal')))return;try{if(await KV.row('today/mig-journal'))return}catch(e){return}/* no answer is not a no */
   for(const kind of ['weekday','weekend']){const B=M.plans&&M.plans[kind];if(!B||!B.length)continue;
     if(B.some(b=>b.items.some(i=>/journal/i.test(i.item||''))))continue;
     const b=B.find(x=>/night|evening|wind|bed|sleep/i.test(x.title||''))||B[B.length-1];const pre=kind==='weekday'?'wd':'we';

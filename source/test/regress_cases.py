@@ -579,3 +579,75 @@ async def _head_date(env, page, view, sel):
 async def title_date_is_the_app_day(env): await _head_date(env, 'index.html', 'today', '#v-today .eyebrow')
 @case
 async def title_date_is_the_app_day_egos(env): await _head_date(env, 'body.html', 'alter', '#v-alter .eyebrow')
+
+# ---------------------------------------------------------------- opening the app on a slow connection
+DAYDOC = f'days/d-{DAY0}'
+def dday(**k): return {'ticks': {}, 'water': 0, 'msg': {}, 'dw': 0, **k}
+USABLE = "!document.getElementById('bootfx')&&document.querySelectorAll('#v-today.on #blocks .it').length>1"
+BOX = "document.querySelector('#blocks [data-k=\"wd|08:15|Read\"]').getAttribute('aria-checked')==='true'"
+async def usable(d, hash='today'):
+    """Seconds from opening the page to being able to use it."""
+    import time
+    t = time.monotonic(); await d.open(hash, wait=False); await d.until(USABLE, 'the plan never showed', 25000); return time.monotonic() - t
+async def _saved_copy(env, delay):
+    """The plan is there at once from this device's copy, then what changed elsewhere comes in by itself."""
+    kv = FakeKV(seed(**{'tasks/all': tasks(task('a', st='prog')), DAYDOC: dday(dw=10)})); d = await env.dev(kv, at=f'{DAY0}T10:00:00').open(); await d.wait(4500); await d.shut()
+    kv.put(DAYDOC, dday(dw=30, ticks={'wd|08:15|Read': 1}), f'{DAY0}T10:30:00+00:00'); kv.put('tasks/all', tasks(task('a', st='prog'), task('new', st='prog')), f'{DAY0}T10:30:00+00:00')
+    rows = kv.get('sheet/s-weekday')['rows']; kv.put('sheet/s-weekday', {'rows': [[('Stretch more' if c == 'Stretch' else c) for c in r] for r in rows]}, f'{DAY0}T10:30:00+00:00'); kv.put('sheet/meta', {'at': f'{DAY0}T10:30:00Z'}, f'{DAY0}T10:30:00+00:00')
+    d.delay = delay; t = await usable(d); need(t < 3, f'usable after {t:.1f} s')
+    await d.until(BOX, 'the tick from the other device never came'); await d.until("document.getElementById('todayTasks').textContent.includes('task new')", 'the new task never came')
+    await d.until("document.getElementById('blocks').textContent.includes('Stretch more')", 'the new plan never came'); await d.until("document.getElementById('syncTxt').textContent==='synced'", 'it never says synced')
+    need(kv.get(DAYDOC)['dw'] == 30 and kv.get(DAYDOC)['ticks'].get('wd|08:15|Read'), f'the old copy was saved over the new one: {kv.get(DAYDOC)}'); need(not d.errs, str(d.errs))
+@case
+async def opens_from_its_own_copy_slow(env): await _saved_copy(env, .35)
+@case
+async def opens_from_its_own_copy_slowest(env): await _saved_copy(env, .8)
+@case
+async def tick_on_the_old_copy_is_put_together(env):
+    """Ticked before the server's version of today has come: both devices' ticks and minutes are kept."""
+    kv = FakeKV(seed(**{DAYDOC: dday(dw=10)})); d = await env.dev(kv, at=f'{DAY0}T10:00:00').open(); await d.wait(4500); await d.shut()
+    kv.put(DAYDOC, dday(dw=30, water=2, ticks={'wd|08:15|Read': 1}), f'{DAY0}T10:30:00+00:00'); d.delay = 1.2; await usable(d); need(not await d.ev(BOX), 'too late to test')
+    await d.tap('#blocks [data-k="wd|08:30|Stretch"] .box'); await d.saved(lambda: len(kv.get(DAYDOC)['ticks']) == 2, f'not both: {kv.get(DAYDOC)}', 12000)
+    need(kv.get(DAYDOC)['dw'] == 30 and kv.get(DAYDOC)['water'] == 2, f'the rest was lost: {kv.get(DAYDOC)}'); await d.until(BOX, 'the other tick is not shown')
+@case
+async def tick_before_today_is_read_is_kept(env):
+    """The first opening of a new day, on a connection so slow that the page is there before today's document is."""
+    T = 'days/d-2026-11-19'; kv = FakeKV(seed(**{DAYDOC: dday()})); d = await env.dev(kv, at=f'{DAY0}T10:00:00').open(); await d.wait(4500); await d.shut(); await d.open('today', wait=False); await d.clock('2026-11-19T09:00:00'); await d.shut()
+    kv.put(T, dday(dw=30, water=2, ticks={'wd|08:15|Read': 1}), '2026-11-19T08:30:00+00:00'); d.delay = 4; await usable(d); need(not await d.ev(BOX), 'too late to test')
+    await d.tap('#blocks [data-k="wd|08:30|Stretch"] .box'); await d.wait(300); need(not kv.get(T)['ticks'].get('wd|08:30|Stretch'), 'saved before today was read')
+    await d.saved(lambda: len(kv.get(T)['ticks']) == 2, f'not both: {kv.get(T)}', 26000); need(kv.get(T)['dw'] == 30 and kv.get(T)['water'] == 2, f'the rest was lost: {kv.get(T)}')
+@case
+async def timer_minutes_on_the_old_copy(env):
+    """A timer ran out with the app closed, and another device added minutes and a session meanwhile."""
+    kv = FakeKV(seed(**{'tools/focus': {'sessions': sess(20), 'pomo': False, 'brk': 10, 'task': ''}, DAYDOC: dday(dw=10)})); d = await env.dev(kv, at=f'{DAY0}T10:00:00').open(); await d.wait(4500)
+    await d.ev("v=>localStorage.setItem('ds3:timer',JSON.stringify(v))", {'len': 25, 'end': ms(f'{DAY0}T10:00:02'), 'left': 1500, 'phase': 'focus'}); await d.shut()
+    new = {'d': DAY0, 'at': f'{DAY0}T10:20:00.000Z', 'min': 50, 'task': '', 'tasks': []}; kv.put('tools/focus', {'sessions': [new] + sess(20), 'pomo': False, 'brk': 10, 'task': ''}, f'{DAY0}T10:20:00+00:00'); kv.put(DAYDOC, dday(dw=60), f'{DAY0}T10:20:00+00:00')
+    d.delay = .8; await d.open(); await d.saved(lambda: kv.get(DAYDOC)['dw'] == 85 and len(kv.get('tools/focus')['sessions']) == 22, f"minutes {kv.get(DAYDOC)['dw']}, {len(kv.get('tools/focus')['sessions'])} sessions", 9000)
+@case
+async def first_sign_in_asks_once(env):
+    """No copy on this device: everything the first page needs comes together, not one after another."""
+    kv = FakeKV(seed(**{'tasks/all': tasks(task('a', st='prog')), DAYDOC: dday(dw=30, ticks={'wd|08:15|Read': 1}), 'tools/focus': {'sessions': sess(3), 'pomo': False, 'brk': 10}})); n = []
+    old = kv.handle; kv.handle = lambda m, u, b, h: (n.append(u) if m == 'GET' else None, old(m, u, b, h))[1]
+    d = env.dev(kv, at=f'{DAY0}T10:00:00'); d.delay = .8; t = await usable(d); k = len(n); need(await d.ev(BOX), 'shown before today was read'); need(t < 6, f'usable after {t:.1f} s'); need(k <= 20, f'{k} requests before the page was usable')
+    need(kv.get(DAYDOC)['dw'] == 30, 'the day was blanked')
+@case
+async def queued_edits_follow_the_server(env):
+    """The queue of plan edits as this device last knew it: one that was applied while it was closed goes away and isn't sent again."""
+    e = lambda t: {'item': t, 'time': '09:00', 'type': 'Habit', 'sched': 'Daily', '_new': True, '_ctx': {'block': 4, 'kind': 'weekday'}}
+    kv = FakeKV(seed(**{'edits/wd:n:one': e('Walk one')})); d = await env.dev(kv, at=f'{DAY0}T10:00:00').open(); await d.wait(4500); need('Walk one' in await d.text('#blocks'), 'seed: the edit is not shown'); await d.shut()
+    kv.rows.pop('edits/wd:n:one'); kv.put('edits/wd:n:two', e('Walk two'), f'{DAY0}T10:30:00+00:00'); d.delay = .35; await d.open(); await d.wait(2500)
+    x = await d.text('#blocks'); need('Walk two' in x and 'Walk one' not in x, 'the plan shows the wrong edits'); o = json.dumps(kv.get('sync/ops')); need('Walk two' in o and 'Walk one' not in o, f'queued for the sheet: {o[:300]}'); need('edits/wd:n:one' not in kv, 'the applied edit came back')
+@case
+async def offline_start_catches_up(env):
+    """Opened without signal: when it comes back, everything on show is read again, however old the change."""
+    kv = FakeKV(seed(**{'tasks/all': tasks(task('a', st='prog'))})); d = await env.dev(kv, at=f'{DAY0}T10:00:00').open(); await d.wait(4500); await d.shut()
+    kv.put('tasks/all', tasks(task('a', st='prog'), task('new', st='prog')), f'{DAY0}T06:30:00+00:00'); d.offline = True; await d.open(); need('task a' in await d.text('#todayTasks'), 'nothing shown without signal')
+    d.offline = False; await d.ev("dispatchEvent(new Event('online'))"); await d.until("document.getElementById('todayTasks').textContent.includes('task new')", 'it never caught up')
+@case
+async def a_late_part_still_gets_the_new_version(env):
+    """One document this device lacks is so slow that the first check runs before the tools have been read: they must not stay on the old copy."""
+    it = lambda n: {'id': 'x1', 'name': n, 'dose': 1, 'unit': 'mg', 'route': 'oral', 'times': ['08:00'], 'active': True, 'color': '#05d9e8', 'rotate': False, 'sched': {'type': 'daily'}, 'inv': {}}
+    foc = lambda on: {'sessions': [], 'pomo': on, 'brk': 10}
+    kv = FakeKV(seed(**{'tools/protocols': {'list': [it('Item A')]}, 'tools/focus': foc(False)})); d = await env.dev(kv, at=f'{DAY0}T10:00:00', ls={'stackv': 'protocols'}).open('stack'); await d.wait(4500); need('Item A' in await d.text('#t-protocols'), 'seed'); await d.shut()
+    kv.put('tools/protocols', {'list': [it('Item B')]}, f'{DAY0}T06:30:00+00:00'); kv.put('tools/focus', foc(True), f'{DAY0}T06:30:00+00:00')
+    d.delay = 1.5; await d.open('stack'); await d.until("document.getElementById('t-protocols').textContent.includes('Item B')", 'the list stayed on the old copy'); await d.go('tools', 2500); need(await d.ev("document.getElementById('fPomo').checked"), 'the timer settings stayed on the old copy')

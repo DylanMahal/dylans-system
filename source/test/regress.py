@@ -63,6 +63,8 @@ class Device:
         first = {'ds-auth': json.dumps(SESS), **{'ds3:' + k: json.dumps(v) for k, v in self.ls.items()}}
         await self.ctx.add_init_script("""(()=>{if(!localStorage.getItem('ds-test')){localStorage.setItem('ds-test','1');for(const [k,v] of Object.entries(%s))localStorage.setItem(k,v)}
           sessionStorage.setItem('ds-quickboot','1');
+          /* no graphics card here: drawing the boot picture in software would take longer than everything these cases time (smoke.py draws it) */
+          const gc=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(t,...a){return /webgl/.test(t)?null:gc.call(this,t,...a)};
           const d=new Date(Date.now()-5*36e5),p=n=>String(n).padStart(2,'0');localStorage.setItem('ds3:wotd',d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate()));
           let hid=false;Object.defineProperty(document,'hidden',{configurable:true,get:()=>hid});Object.defineProperty(document,'visibilityState',{configurable:true,get:()=>hid?'hidden':'visible'});
           window.__vis=h=>{hid=h;document.dispatchEvent(new Event('visibilitychange'))}})()""" % json.dumps(first))

@@ -45,7 +45,7 @@ async function nHeal(){if(APP==='body')return;if(Date.now()-NHEALED<6e5||!R||!ON
 const nDev=()=>/iPad/.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1)?'iPad':/iPhone/.test(navigator.userAgent)?'iPhone':/Windows/.test(navigator.userAgent)?'laptop':'device';
 async function nDevOn(){try{const d=await KV.get('push/subs');return !!(d&&(d.list||[]).some(s=>s.dev===nDev()))}catch(e){return null}}
 async function nBodyWarn(){if(APP!=='body')return;const ok=await nDevOn(),t=document.querySelector('#restDock .tag');if(t&&ok!=null)t.textContent=ok?'Rest':'No alert'}
-async function pushSync(){if(!NSET.on||APP==='body')return;nHeal();await nPrefLoad();const q=await nQueue();const now=Date.now(),H=now+5*864e5;const keep=q.items.filter(i=>!/^(plan|item|dose|bed|leet|water|habit|task|cal|mood|ppl|rev|low):/.test(i.tag)&&new Date(i.at)>now-60e3);const add=[];
+async function pushSync(){if(!NSET.on||APP==='body'||!upToDate)return;nHeal();await nPrefLoad();const q=await nQueue();const now=Date.now(),H=now+5*864e5;const keep=q.items.filter(i=>!/^(plan|item|dose|bed|leet|water|habit|task|cal|mood|ppl|rev|low):/.test(i.tag)&&new Date(i.at)>now-60e3);const add=[];
   const push=(tag,at,title,body,url)=>{if(at>now+5000&&at<H)add.push({id:rid()+rid(),tag,at:new Date(at).toISOString(),title,body:body||'',url:url||'./'})};
   /* five days ahead, so a couple of days without opening the app doesn't stop them. Opening it on any device brings the list up to date */
   const days=[0,1,2,3,4].map(i=>addDays(DAYK,i));
