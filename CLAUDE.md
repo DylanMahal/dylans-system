@@ -56,7 +56,7 @@ from Git Bash. It puts the build tools in `source/.tools` (gitignored) and finds
 
 Module map (`source/src/`): 00 sheet parser · 01 fx · 02 store/kv/realtime (`watch`, `save`, `load`) ·
 02b banner art · 03 dates · 04–07 Excel edits/editor/edit mode · 08 today · 09 gym (also `openSheet`)
-· 10 body · 11 tools · 11b journal · 11c protocols · 11d leetcode · 12 week page · 13 stack · 14 money
+· 10 body · 11 tools · 11b journal · 11c protocols · 11d leetcode · 12 Plan page (view id `week`; its monthly goals + monthly review are in 34) · 13 stack · 14 money
 · 15 excel sync · 16 router (`go`) · 17 command palette + keys · 18 boot/sign-in · 19 media · 20 food ·
 21 sleep · 22 push notifications · 23 streaks/habits · 24 notes + tasks · 26 ranks · 27 calendar
 (`cal/week`) · 28 brick · 29 alter egos · 30 ascend. Boot screen: `bootfx.html` (+ `.bfx-*` in style2).

@@ -1,6 +1,6 @@
 /* ================= WEEK ================= */
 let WEEK={};
-async function renderWeek(){if(typeof renderWeekChange==='function')renderWeekChange();if(typeof goalsLoad==='function'&&!goalsLoaded)goalsLoad().then(()=>{if(cur==='week')renderTargets(true)}).catch(e=>nxErr(e,'goals'));
+async function renderWeek(){renderWeekChange().catch(e=>nxErr(e,'plan'));renderMonth().catch(e=>nxErr(e,'monthly review'));if(typeof goalsLoad==='function'&&!goalsLoaded)goalsLoad().then(()=>{if(cur==='week')renderTargets(true)}).catch(e=>nxErr(e,'goals'));
   calInit();
   const L0=logical();const ds=[];for(let i=29;i>=0;i--){const d=new Date(L0);d.setDate(d.getDate()-i);ds.push(d)}
   const docs=await Promise.all(ds.map(d=>ymd(d)===DAYK?Promise.resolve(DAY):load('days/d-'+ymd(d))));

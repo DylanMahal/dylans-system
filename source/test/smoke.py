@@ -19,7 +19,7 @@ SESS = {'access_token': 'x.eyJzdWIiOiJlYTdmM2MyNC00YWYzLTRiMGMtYTk2Yi0xMGVhN2M4N
         'user': {'id': UID, 'aud': 'authenticated', 'role': 'authenticated', 'email': 'test@example.com'}}
 # sub-routes on top of every tab in the bottom bar
 SUBS = ['journal/mood', 'journal/notes', 'journal/tasks', 'stack/protocols', 'stack/meds',
-        'goals/trends', 'goals/review']
+        'week/month', 'goals/review']
 KV = {}
 BODY = ['gym', 'food', 'sleep', 'alter', 'media']  # the Body app's tabs (16_router.js BODYV)
 
@@ -159,6 +159,15 @@ async def run(base):
             await pg.fill('input[data-f=kg][data-at="0:0"]', '60'); await pg.fill('input[data-f=r][data-at="0:0"]', '8')
             await pg.click('[data-done="0:0"]')
         await flow('gym set', gym_set, lambda: ((KV.get('gym/active') or {}).get('ex') or [{}])[0].get('sets', [{}])[0].get('done') is True)
+        async def month_goal():
+            await pg.evaluate("location.hash='#week/month'"); await pg.wait_for_timeout(3000)
+            await pg.fill('#wkMonth [data-mgf] input', 'smoke goal'); await pg.press('#wkMonth [data-mgf] input', 'Enter')
+            await pg.fill('#rQ1', 'smoke answer'); await pg.fill('#weekChange [data-mgf] input', 'smoke this month'); await pg.click('#weekChange [data-mgf] button')
+            await pg.click('#weekChange [data-mgt]')
+        mk = dk[:7]; pk = (datetime.date.fromisoformat(mk + '-01') - datetime.timedelta(days=1)).isoformat()[:7]
+        await flow('month goals', month_goal, lambda: 'smoke goal' in str((KV.get('review/m-' + mk) or {}).get('mg')) and (KV.get('review/m-' + mk) or {}).get('q1') == 'smoke answer'
+                   and ((KV.get('review/m-' + pk) or {}).get('mg') or [{}])[0].get('done') is True)
+        if os.environ.get('SHOT'): await pg.screenshot(path=os.environ['SHOT'], full_page=True)
         async def focus_task():
             await pg.evaluate("location.hash='#tools'"); await pg.wait_for_timeout(1500)
             await pg.evaluate("(()=>{const b=document.querySelector('#toolSeg [data-t=focus]');b&&b.click()})()"); await pg.wait_for_timeout(800)
