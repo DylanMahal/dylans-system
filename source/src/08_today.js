@@ -153,6 +153,7 @@ function dayCheck(){const nl=logical();if(ymd(nl)===DAYK)return false;onNewDay(n
 function onNewDay(nl){const old=DAYK,wk=WK,safe=(w,f)=>{try{f()}catch(e){nxErr(e,w)}};
   /* finish what was being typed, under the date it was typed on */
   safe('week',weekFlush);safe('monthly review',mrFlush);safe('notes',nFlush);
+  if(DAY.plan)DPLAN[old]=DAY.plan;
   L=nl;DAYK=ymd(L);DOWN=DOW[L.getDay()];planKind=planFor(DAYK);DAY=dayBlank();dayRdy=dayPre=false;firstNow=true;lastMin=-1;
   WK=isoWeek(L);if(WK!==wk){WEEK={};wkRdy='';TGA={};WRV=null}
   if(FD===old)FD=DAYK;
@@ -165,14 +166,16 @@ function onNewDay(nl){const old=DAYK,wk=WK,safe=(w,f)=>{try{f()}catch(e){nxErr(e
   safe(cur,()=>{const p={week:renderWeek,food:renderFood,gym:renderGym,streaks:renderHabits,goals:renderGoals,sleep:renderSleep,stack:()=>setStackV(STACKV),journal:()=>{if(JTAB==='tasks')renderTasks();if(JTAB==='mood')return renderMood()}}[cur];const r=p&&p();if(r&&r.catch)r.catch(e=>nxErr(e,cur))});
   schedWidget()}
 /* a copy of the day arriving from the server or another device */
-function dayPut(k,d){if(k!==DAYK||!dayRdy||!d)return;const nd={...dayBlank(),...d};if(stab(nd)===stab(DAY))return;const g=DAY.gym;DAY=nd;
-  if(planAdopt()||g!==DAY.gym)renderToday();else applyTicks();renderTools();if(cur==='streaks'&&typeof renderHabits==='function'&&!hHold)renderHabits()}
+function dayPut(k,d,evt){if(d&&M.plans&&M.plans[d.plan])DPLAN[k]=d.plan;if(k!==DAYK||!d)return;if(!dayRdy)return false;const nd={...dayBlank(),...d};if(stab(nd)===stab(DAY))return;const g=DAY.gym;DAY=nd;
+  if(planAdopt()||g!==DAY.gym)renderToday();else applyTicks();renderTools();if(cur==='streaks'&&typeof renderHabits==='function'&&!hHold)renderHabits();
+  /* put together from two devices: the counts have to match the ticks again */
+  if(evt==='MERGE'){const {done,total}=updateCounts();if(done!==DAY.done||total!==DAY.total)persistDay()}}
 async function loadDay(){
   const k=DAYK,p='days/d-'+k;const d=await load(p);if(k!==DAYK)return;/* the day turned while this was loading */
   const pre=dayPre&&DAY;DAY={...dayBlank(),...(d||{})};
   if(pre){DAY.ticks={...DAY.ticks,...pre.ticks};DAY.dw=(DAY.dw||0)+(pre.dw||0);['plan','gym'].forEach(f=>{if(pre[f]!=null)DAY[f]=pre[f]})}
   dayPre=false;dayRdy=true;planAdopt();
   renderToday();if(pre)persistDay();renderTools();if(typeof moodLoad==='function')moodLoad().catch(e=>nxErr(e,'mood'));if(typeof medsLoad==='function')medsLoad(true).then(()=>renderTodayNudges()).catch(e=>nxErr(e,'meds'));if(typeof peopleLoad==='function')peopleLoad().catch(e=>nxErr(e,'people'));}
-watchPrefix('days/d-',(evt,path,d)=>dayPut(path.slice(7),d));
+watchPrefix('days/d-',(evt,path,d)=>dayPut(path.slice(7),d,evt));
 
 

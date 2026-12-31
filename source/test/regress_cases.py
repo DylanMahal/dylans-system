@@ -184,3 +184,78 @@ async def report_says_ten(env):
     d = await env.dev(kv, at=f'{DAY0}T10:00:00', ls={'stackv': 'meds'}).open('stack'); await d.wait(900)
     if await d.ev("!!document.querySelector('[data-medv=report]')"): await d.tap('[data-medv=report]'); await d.wait(600)
     t = await d.ev("document.getElementById('stackPaneM').textContent"); need('1 (low) to 10 (high)' in t, 'wording: ' + t[-200:])
+
+# ---------------------------------------------------------------- two devices, no signal, deletes
+def task(i, **k): return {'id': i, 't': 'task ' + i, 'p': '', 'pr': 0, 'done': False, 'at': 1, **k}
+def ids(kv): return sorted(t['id'] for t in kv.get('tasks/all')['list'])
+def tasks(*a): return {'list': list(a), 'projects': []}
+async def add_task(d, text): await d.ev("document.getElementById('tAdd').value=''"); await d.type('#tAdd', text); await d.pg.press('#tAdd', 'Enter')
+def names(kv): return sorted(t['t'] for t in kv.get('tasks/all')['list'])
+@case
+async def two_devices_keep_both(env):
+    """One adds while the other is asleep; the other then adds without ever hearing about it."""
+    kv = FakeKV(seed(**{'tasks/all': tasks(task('a'))})); A = await env.dev(kv, at=f'{DAY0}T10:00:00', ls={'jtab': 'tasks'}).open('journal')
+    B = await env.dev(kv, at=f'{DAY0}T10:00:00', ls={'jtab': 'tasks'}).open('journal')
+    await B.hide(); await add_task(A, 'from A'); await A.saved(lambda: 'from A' in names(kv), 'A did not save')
+    await add_task(B, 'from B'); await B.saved(lambda: names(kv) == ['from A', 'from B', 'task a'], f'one device replaced the other: {names(kv)}')
+    await B.until("document.body.textContent.includes('from A')", 'B never showed the other one')
+@case
+async def catches_up_after_sleep(env):
+    kv = FakeKV(seed(**{'tasks/all': tasks(task('a'))})); B = await env.dev(kv, at=f'{DAY0}T10:00:00', ls={'jtab': 'tasks'}).open('journal'); await B.wait(1500)
+    await B.hide(); kv.put('tasks/all', tasks(task('a'), task('new')), f'{DAY0}T10:30:00+00:00'); await B.clock(f'{DAY0}T11:00:00'); await B.show(100)
+    await B.until("document.getElementById('v-journal').textContent.includes('task new')", 'it did not catch up on waking')
+@case
+async def focus_kept_across_devices(env):
+    """tools/focus had no live updates: a stale copy wiped the other device's sessions."""
+    s = lambda n: {'d': '2026-11-17', 'at': f'2026-11-17T{n:02d}:00:00.000Z', 'min': 25, 'task': '', 'tasks': []}
+    kv = FakeKV(seed(**{'tools/focus': {'sessions': [s(9)], 'pomo': False, 'brk': 10}})); d = await env.dev(kv, at=f'{DAY0}T10:00:00').open('tools'); await d.wait(800)
+    kv.put('tools/focus', {'sessions': [s(12), s(11), s(9)], 'pomo': False, 'brk': 10}, f'{DAY0}T10:00:01+00:00')
+    await d.ev("(e=>{e.checked=true;e.onchange({target:e})})(document.getElementById('fPomo'))")
+    await d.saved(lambda: kv.get('tools/focus')['pomo'] is True, 'the switch was not saved'); need(len(kv.get('tools/focus')['sessions']) == 3, 'sessions from the other device were lost')
+@case
+async def offline_edit_survives_reopen(env):
+    """Edit with no signal, close, and meanwhile the other device edits too: both are there after reopening."""
+    kv = FakeKV(seed(**{'tasks/all': tasks(task('a'), task('b'))})); d = await env.dev(kv, at=f'{DAY0}T10:00:00', ls={'jtab': 'tasks'}).open('journal')
+    d.offline = True; await add_task(d, 'no signal'); await d.wait(900); await d.shut(); kv.put('tasks/all', tasks(task('b'), task('c')), f'{DAY0}T10:20:00+00:00')
+    d.offline = False; await d.open('journal'); await d.saved(lambda: names(kv) == ['no signal', 'task b', 'task c'], f'after reopening: {names(kv)}')
+    await d.until("document.getElementById('v-journal').textContent.includes('no signal')", 'the edit vanished from the screen')
+@case
+async def note_kept_when_closed_at_once(env):
+    kv = FakeKV(seed(**{'notes/n-a': note('a', 'first')}))
+    d = await env.dev(kv, at=f'{DAY0}T10:00:00', ls={'jtab': 'notes'}).open('journal'); await d.tap('[data-n=a]'); await d.wait(200)
+    d.offline = True; await d.type('#nEd', '<h2>first</h2><div>gone?</div>'); await d.hide(); await d.shut(); d.offline = False; await d.open('journal')
+    await d.saved(lambda: 'gone?' in kv.get('notes/n-a')['html'], 'the last words were dropped on reopening')
+@case
+async def slow_answer_keeps_newer_edit(env):
+    """An edit made while a fetch is on its way must not be replaced by what the fetch brings."""
+    kv = FakeKV(seed(**{f'days/d-{DAY0}': {'ticks': {}, 'water': 0, 'msg': {}, 'dw': 10}})); d = await env.dev(kv, at=f'{DAY0}T10:00:00').open(); await d.wait(800)
+    d.offline = True; await d.tap('#pWe'); await d.wait(700); d.offline = False; d.delay = 0.6; await d.hide(); await d.clock(f'{DAY0}T10:05:00'); await d.show(2500)
+    await d.saved(lambda: kv.get(f'days/d-{DAY0}').get('plan') == 'weekend', 'the edit made without signal was replaced'); need(kv.get(f'days/d-{DAY0}')['dw'] == 10, 'the rest of the day changed')
+@case
+async def deleted_stays_deleted(env):
+    """Delete on one device, reopen the other, which still holds a copy."""
+    kv = FakeKV(seed(**{'notes/n-a': note('a', 'first'), 'notes/n-b': note('b', 'second')})); o = dict(at=f'{DAY0}T10:00:00', ls={'jtab': 'notes'})
+    B = await env.dev(kv, **o).open('journal'); await B.wait(1000); await B.shut()
+    A = await env.dev(kv, **o).open('journal'); await A.tap('[data-n=a]'); await A.wait(200); await A.tap('#nDel'); await A.tap('#nDel'); await A.saved(lambda: kv.get('notes/n-a') is None, 'it was not deleted')
+    await B.open('journal'); await B.wait(3000); need(kv.get('notes/n-a') is None, 'the other device put it back'); need(kv.get('notes/n-b'), 'the wrong one went')
+    need(not await B.ev("!!document.querySelector('[data-n=a]')"), 'the other device still shows it')
+@case
+async def offline_delete_is_remembered(env):
+    kv = FakeKV(seed(**{'notes/n-a': note('a', 'first'), 'notes/n-b': note('b', 'second')}))
+    d = await env.dev(kv, at=f'{DAY0}T10:00:00', ls={'jtab': 'notes'}).open('journal'); await d.tap('[data-n=a]'); await d.wait(200)
+    d.offline = True; await d.tap('#nDel'); await d.tap('#nDel'); await d.wait(400); await d.shut(); need(kv.get('notes/n-a'), 'seed')
+    d.offline = False; await d.open('journal'); await d.saved(lambda: kv.get('notes/n-a') is None, 'the delete was forgotten'); need(kv.get('notes/n-b'), 'the wrong one went')
+@case
+async def edit_after_delete_wins(env):
+    kv = FakeKV(seed(**{'notes/n-a': note('a', 'first')}))
+    d = await env.dev(kv, at=f'{DAY0}T10:00:00', ls={'jtab': 'notes'}).open('journal'); await d.tap('[data-n=a]'); await d.wait(200)
+    d.offline = True; await d.tap('#nDel'); await d.tap('#nDel'); await d.wait(300); await d.shut(); kv.put('notes/n-a', note('a', 'edited later'), f'{DAY0}T10:30:00+00:00')
+    d.offline = False; await d.open('journal'); await d.wait(2500); need('edited later' in (kv.get('notes/n-a') or {}).get('html', ''), 'a newer edit was deleted')
+    need('notes/n-a' not in (kv.get('sys/deleted') or {'m': {}})['m'], 'it is still on the deleted list')
+@case
+async def past_day_not_blanked(env):
+    """A timer that ended yesterday adds to yesterday without touching its ticks, even if reading it fails."""
+    kv = FakeKV(seed(**{'days/d-2026-11-17': {'ticks': {'x': 1}, 'water': 3, 'msg': {}, 'dw': 40}})); bad = {'n': 0}
+    kv.fail = lambda m, p: m == 'GET' and 'days%2Fd-2026-11-17' in str(p) or m == 'GET' and 'days/d-2026-11-17' in str(p) and bad.update(n=bad['n'] + 1) is None and bad['n'] < 2
+    await env.dev(kv, at=f'{DAY0}T10:00:00', ls={'timer': {'len': 25, 'end': ms('2026-11-17T20:00:00'), 'left': 0, 'phase': 'focus'}}).open('tools')
+    await env.devs[0].saved(lambda: kv.get('days/d-2026-11-17')['dw'] == 65, 'the minutes were not added'); need(kv.get('days/d-2026-11-17')['ticks'] == {'x': 1}, 'the day was blanked')

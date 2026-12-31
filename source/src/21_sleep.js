@@ -19,6 +19,7 @@ async function loadSleep(){if(sleepLoaded){renderSleep();return}
   rows.forEach(r=>{if(r.data)SNIGHTS[r.path.slice(8)]=r.data});sleepLoaded=true;renderSleep()}
 watchPrefix('health/d-',(evt,path,data)=>{const k=path.slice(9);if(evt==='DELETE')delete SHEALTH[k];else if(data)SHEALTH[k]=data;if(cur==='sleep'&&SV!=='setup')renderSleep()});
 watchPrefix('sleep/w-',(evt,path,data)=>{const k=path.slice(8);if(evt==='DELETE')delete SNIGHTS[k];else if(data)SNIGHTS[k]=data;if(cur==='sleep'&&!$('sheet').classList.contains('on'))renderSleep()});
+watch('sleep/settings',d=>{if(!d)return;if(!SSET)return false;SSET={...SSET,...d};if(cur==='sleep'&&!$('sheet').classList.contains('on')&&!(document.activeElement&&document.activeElement.closest('#sleepBody')))renderSleep()});
 const saveSS=()=>save('sleep/settings',SSET);
 /* Sleep score 0–100, modelled on Oura / Fitbit / Apple: amounts (not %) of sleep dominate, so a short night can't score well.
    duration 40 deep 15 REM 15 efficiency 10 awake/restfulness 10 timing 10. */

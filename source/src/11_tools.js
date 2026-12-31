@@ -292,7 +292,8 @@ function ambient(kind){try{if(AMB.src){AMB.src.forEach(n=>{try{n.stop()}catch(e)
   AMB.g=a.createGain();AMB.g.gain.value=AMB.vol/100*.6;node.connect(AMB.g);AMB.g.connect(a.destination);s.start();AMB.src=[s]}catch(e){}}
 
 /* ---------------- loading ---------------- */
-async function loadTools(){const [f,m,a]=await Promise.all([load('tools/focus'),load('tools/music'),load('tools/decks')]);VLIST=a||{};const pre=focPre&&FOCUS;FOCUS={sessions:[],pomo:false,brk:10,task:'',...(f||{})};if(pre){FOCUS.sessions=pre.sessions.concat(FOCUS.sessions);FOCUS.cl=(FOCUS.cl||[]).concat(pre.cl||[])}focPre=false;focRdy=true;if(pre)focSave();
+async function loadTools(){const [f,m,a]=await Promise.all([load('tools/focus'),load('tools/music'),load('tools/decks')]);VLIST=a||{};const pre=focPre&&FOCUS;FOCUS={sessions:[],pomo:false,brk:10,task:'',...(f||{})};if(pre){const has=new Set(FOCUS.sessions.map(s=>s.at));FOCUS.sessions=pre.sessions.filter(s=>!has.has(s.at)).concat(FOCUS.sessions);FOCUS.cl=(FOCUS.cl||[]).concat(pre.cl||[])}focPre=false;focRdy=true;if(pre)focSave();
   MUSIC={list:[],cur:null,vol:60,shuffle:false,deck:'lofi',decks:{},open:{},showVid:false,...(m||{})};
   await weekLoad();if(typeof loadProto==='function')await loadProto();if(typeof loadLeet==='function')await loadLeet();renderTools()}
+watch('tools/focus',d=>{if(!d)return;if(!focRdy)return false;FOCUS={sessions:[],pomo:false,brk:10,task:'',...d};if(cur==='tools'&&TOOLV==='focus'&&!(document.activeElement&&document.activeElement.id==='fzCin'))renderFocus();toolCardSubs()});
 watch('tools/music',d=>{if(!d)return;const keep={cur:MUSIC.cur,deck:MUSIC.deck};MUSIC={list:[],decks:{},open:{},...d,...keep};if(cur==='tools'&&TOOLV==='focus'&&$('mBox')&&!YTP)musicRender(false)});

@@ -27,6 +27,7 @@ function renderBody(){
 async function loadBody(){BP={r:[],...(await load('body/bp')||{})};WT={r:[],...(await load('body/wt')||{})};if(typeof dashSoon==='function')dashSoon();renderBody()}
 /* one shared first load, so anything that needs the latest weigh-in can wait for it */
 let bodyP=null;const bodyReady=()=>bodyP||(bodyP=loadBody().catch(e=>nxErr(e,'body')));
+watch('body/bp',d=>{if(d){BP={r:[],...d};renderBody()}});
 watch('body/wt',d=>{if(!d)return;WT={r:[],...d};renderBody();if(typeof dashSoon==='function')dashSoon();if(cur==='food'&&FV==='log'&&!$('sheet').classList.contains('on'))renderFood()});
 $('bpForm').onsubmit=e=>{e.preventDefault();const s=+$('bpS').value,d=+$('bpD').value,p=+$('bpP').value||null;if(!s||!d)return;BP.r.push({t:new Date().toISOString(),s,d,p});BP.r=BP.r.slice(-500);save('body/bp',BP);$('bpForm').reset();renderBody();burstEl($('bpChart'),40);autoTick(/^Blood pressure/)};
 $('wtForm').onsubmit=e=>{e.preventDefault();const kg=+$('wtIn').value;if(!kg)return;WT.r.push({t:new Date().toISOString(),kg});WT.r=WT.r.slice(-800);save('body/wt',WT);$('wtForm').reset();renderBody();burstEl($('wtChart'),40)};

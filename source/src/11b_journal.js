@@ -13,7 +13,7 @@ async function loadJournal(){
   await openEntry(JDATE);jLoaded=true;
 }
 watchPrefix('journal/e-',(evt,path,data)=>{const d=path.slice(10);JLIST=JLIST.filter(x=>x.date!==d);if(evt!=='DELETE'&&data)JLIST.push(data);JLIST.sort((a,b)=>a.date<b.date?1:-1);
-  if(cur==='journal'){renderJList();if(d===JDATE&&data&&!jDirty){JE=data;renderJEditor(true)}}});
+  if(cur==='journal'){renderJList();if(d===JDATE&&data&&!jDirty){JE=data;renderJEditor(true)}}if(d===JDATE&&data&&jDirty)return false});
 let jDirty=false;
 async function openEntry(d){flushJ();JDATE=d;const [e,md]=await Promise.all([load(jpath(d)),load('mood/d-'+d).catch(()=>null)]);if(d!==JDATE)return;if(jSaveT&&JE&&JE.date===d){renderJList();return}flushJ();JE=e||{date:d,text:'',mood:null,tags:[],ink:{h:PAGE_H,strokes:[]}};
   const xs=((md&&md.in)||[]);if(JE.mood==null&&typeof moodV==='function'){const m=xs.map(moodV).filter(v=>v!=null);if(m.length)JE.mood=r10(m.reduce((a,v)=>a+v,0)/m.length)}
