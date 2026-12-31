@@ -166,7 +166,7 @@ $('g-workout').addEventListener('click',e=>{
     s.done=!s.done;s.at=s.done?new Date().toISOString():null;const ra=s.done&&rb!=null?rlEx(ex.id,ACTIVE.id,x):null;if(ra!=null&&Math.floor(ra)>Math.floor(rb)){if(!ascRank(ex,rb,ra))setTimeout(()=>rlUpToast(ex.n,rb,ra),350)}const b=bests(ex.id,ACTIVE.id);const pr=prFlags(x,ex)[si];if(s.done)ascCheck(ex,s,b.kg);
     saveActive();renderWorkout();
     if(s.done){const row=document.querySelector(`.srow[data-s="${xi}:${si}"]`);if(row)burstEl(row.querySelector('.scheck'),pr?90:24,pr);if(pr){flash('new_pr');shake()}
-      const grp=x.ss?ACTIVE.ex.filter(y=>y.ss===x.ss):[x];if(!ACTIVE.editing&&(s.t==='w'||x.rest)&&grp[grp.length-1]===x)startRest(s.t==='w'?60:x.rest)}
+      const grp=x.ss?ACTIVE.ex.filter(y=>y.ss===x.ss):[x];if(!ACTIVE.editing&&(s.t==='w'||x.rest)&&grp[grp.length-1]===x)startRest(s.t==='w'?warmRest(x):x.rest)}
     if(s.done&&stats(ACTIVE).n===1&&!ACTIVE.editing&&!isCardioW(ACTIVE))gymTick(ACTIVE);
   }
 });
@@ -267,9 +267,11 @@ function showSummary(w){const muscles=muscleSets([w]);const top=Object.entries(m
 function routineFrom(w){return {id:rid(),name:w.name,folder:'',ex:w.ex.map(x=>({id:exKey(x),n:exOf(x).n,sets:x.sets.filter(s=>s.t!=='w').length||x.sets.length,rest:x.rest??120,note:x.note||'',ss:x.ss||null}))}}
 
 /* ---------- rest timer ---------- */
-function startRest(sec){restTotal=sec;restEnd=Date.now()+sec*1000;LS.set('restEnd',restEnd);LS.set('restTotal',restTotal);renderRest();if(nOn('rest')){pushOne('rest',restEnd,'Rest complete',restNext(),'./#gym')}}
+/* a lone warm-up goes straight into the first working set, so it gets the full 2 min; a warm-up ramp keeps 1 min between steps */
+const warmRest=x=>x.sets.filter(s=>s.t==='w').length===1?120:60;
+function startRest(sec){restTotal=sec;restEnd=Date.now()+sec*1000;LS.set('restEnd',restEnd);LS.set('restTotal',restTotal);renderRest();if(nOn('rest')){pushOne('rest',restEnd,'Rest complete',restNext(),'./#gym');nBodyWarn()}}
 let restOk=null;
-function clearRest(){restEnd=null;LS.set('restEnd',null);$('restDock').classList.remove('on');restLift();pushCancel('rest')}
+function clearRest(stale){restEnd=null;LS.set('restEnd',null);$('restDock').classList.remove('on');restLift();if(!stale)pushCancel('rest')}
 function restNext(){try{for(const x of ACTIVE.ex){if(x.sets.some(s=>!s.done))return exOf(x).n}}catch(e){}return ''}
 function renderRest(){const bar=$('restDock');bar.classList.toggle('on',!!restEnd);restLift()}
 $('restDock').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.rd==='skip'){restEnd=null;LS.set('restEnd',null);renderRest();pushCancel('rest');return}const d=+b.dataset.rd;restEnd=Math.max(Date.now()+1000,restEnd+d*1000);restTotal=Math.max(15,restTotal+d);LS.set('restEnd',restEnd);LS.set('restTotal',restTotal);if(nOn('rest'))pushOne('rest',restEnd,'Rest complete',restNext(),'./#gym')};
@@ -278,7 +280,9 @@ setInterval(()=>{
   if(ACTIVE&&!ACTIVE.editing&&$('wDur'))$('wDur').textContent=fmtDur(Date.now()-new Date(ACTIVE.startedAt));
   if(!restEnd)return;
   // no workout running (finished, discarded, ended on another device) or the timer ran out long ago: drop it silently
-  if((gymLoaded&&(!ACTIVE||ACTIVE.editing))||Date.now()-restEnd>10000){clearRest();return}
+  // (its alert has already gone out by then, so leave the queue alone: another device may have a new rest in it)
+  if(Date.now()-restEnd>10000){clearRest(true);return}
+  if(gymLoaded&&(!ACTIVE||ACTIVE.editing)){clearRest();return}
   if(!gymLoaded){if(restOk==null){restOk=false;load('gym/active').then(x=>{restOk=!!(x&&x.ex&&!x.editing);if(!restOk)clearRest()}).catch(()=>{restOk=null})}if(!restOk)return}
   const l=Math.max(0,Math.round((restEnd-Date.now())/1000));$('restT').textContent=Math.floor(l/60)+':'+pad(l%60);$('restBar').style.width=Math.min(100,100-l/restTotal*100)+'%';if(!$('restDock').classList.contains('on')){$('restDock').classList.add('on');restLift()}
   if(l===0){restEnd=null;LS.set('restEnd',null);$('restDock').classList.remove('on');restLift();flash('go');beep();try{navigator.vibrate&&navigator.vibrate([200,80,200])}catch(e){}}
