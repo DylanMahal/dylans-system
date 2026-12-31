@@ -8,7 +8,7 @@ let HAB={list:[]},HLOG={d:{}},habLoaded=false,HSEL=null;
 let HWL=[],HWOc={src:null,n:-1,m:{}};
 function hWoDay(d){const src=(typeof gymLoaded!=='undefined'&&gymLoaded)?WORKOUTS:HWL;if(HWOc.src!==src||HWOc.n!==src.length){const m={};src.forEach(w=>{if(!w||!w.date)return;let c=false;try{c=isCardioW(w)}catch(e){}const o=m[w.date]=m[w.date]||{l:0,c:0};c?o.c++:o.l++});HWOc={src,n:src.length,m}}return HWOc.m[d]}
 const hWoN=(h,d)=>{const g=h.id==='mg:gym'||/^gym\b/i.test(h.n||''),c=!g&&(h.id==='mg:cardio'||/^cardio\b/i.test(h.n||''));if(!g&&!c)return 0;const o=hWoDay(d);return o?(g?o.l:o.c):0};
-let HSLP={};async function loadHabits(){if(habLoaded){renderHabits();return}const [l,g,dd,sl,mdl,mlg,gw]=await Promise.all([load('habits/list'),load('habits/log'),listDocs('days/d-'),listDocs('sleep/w-').catch(()=>[]),load('meds/list').catch(()=>null),listDocs('meds/log-').catch(()=>[]),listDocs('gym/w-').catch(()=>[]),loadExDb()]);HWL=(gw||[]).map(r=>r.data).filter(w=>w&&w.date);hMedIdx(mdl,mlg);(sl||[]).forEach(r=>{if(r.data&&r.data.asleep)HSLP[r.path.slice(8)]=+r.data.asleep});(dd||[]).forEach(r=>{if(r.data&&r.data.names)DNAMES[r.path.slice(7)]=r.data.names});HAB={list:[],...(l||{})};HLOG={d:{},...(g||{})};habLoaded=true;renderHabits()}
+let HSLP={};async function loadHabits(){if(habLoaded){renderHabits();return}const [l,g,dd,sl,mdl,mlg,gw]=await Promise.all([load('habits/list'),load('habits/log'),listDocs('days/d-'),listDocs('sleep/w-').catch(()=>[]),load('meds/list').catch(()=>null),listDocs('meds/log-').catch(()=>[]),listDocs('gym/w-').catch(()=>[]),loadExDb()]);HWL=(gw||[]).map(r=>r.data).filter(w=>w&&w.date);hMedIdx(mdl,mlg);(sl||[]).forEach(r=>{if(r.data&&r.data.asleep)HSLP[r.path.slice(8)]=+r.data.asleep});(dd||[]).forEach(r=>{if(r.data&&r.data.names)DNAMES[r.path.slice(7)]=r.data.names;if(r.data&&M.plans&&M.plans[r.data.plan])DPLAN[r.path.slice(7)]=r.data.plan});HAB={list:[],...(l||{})};HLOG={d:{},...(g||{})};habLoaded=true;renderHabits()}
 watch('habits/list',d=>{if(d){HAB={list:[],...d};if(cur==='streaks')renderHabits()}});
 watch('habits/log',d=>{if(d){HLOG={d:{},...d};if(cur==='streaks'&&!hHold)renderHabits()}});
 const hSave=()=>save('habits/list',HAB),hSaveLog=()=>{save('habits/log',HLOG);hWidget()};
@@ -18,7 +18,8 @@ const HL_META={Habit:['✅','#57f5a8','habits'],Training:['🏋️','#ff2a6d','t
 /* mindset streaks = these Today items only, whatever their plan type */
 const HL_MIND=/chess|leet ?code|deep ?work/i;
 let DNAMES={},dnLoaded=false;
-const hlKind=d=>{const w=new Date(d+'T12:00').getDay();return w===0||w===6?'weekend':'weekday'};
+/* today uses the plan that is picked on Today; past days the one saved with them */
+let DPLAN={};const hlKind=d=>d===DAYK?planKind:DPLAN[d]||planFor(d);
 const hlItems=(d,name)=>{if(!M.plans)return [];const dow=DOW[new Date(d+'T12:00').getDay()];return (M.plans[hlKind(d)]||[]).flatMap(b=>b.items).filter(i=>i.item.trim()===name&&(!i.days||i.days.has(dow))&&protoOk(i,d)&&!(typeof stackOff==='function'&&stackOff(i)))};
 function hLinked(){if(!M.plans)return [];const hide=new Set(HAB.hide||[]);const map=new Map();
   for(const kind of ['weekday','weekend'])(M.plans[kind]||[]).forEach(b=>b.items.forEach(i=>{if(!i.item)return;const n=i.item.trim();const mind=HL_MIND.test(n);if(!mind&&(HL_SKIP.has(i.type)||i.type==='Mindset'))return;const id='tl:'+n.toLowerCase();if(map.has(id))return;const m=mind?HL_META.Mindset:HL_META[i.type]||['⭐','#e6e6e6',(i.type||'other').toLowerCase()];

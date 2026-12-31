@@ -28,7 +28,7 @@ $('addBill').onclick=()=>addExp(billCat&&billCat!=='Investment & Savings'?billCa
 
 
 /* ---- actual vs budget, kept in the app (doc money/actuals: {months:{'YYYY-MM':{cat:amount}}}) ---- */
-let ACT={months:{}},AVM=new Date().toISOString().slice(0,7);
+let ACT={months:{}},AVM=DAYK.slice(0,7);
 async function loadActuals(){const d=await load('money/actuals');ACT={months:{},...(d||{})}}
 watch('money/actuals',d=>{if(d){ACT={months:{},...d};if(!document.activeElement||!document.activeElement.closest||!document.activeElement.closest('#avBody'))renderActuals()}});
 function avShift(n){const [y,m]=AVM.split('-').map(Number);const d=new Date(y,m-1+n,1);AVM=d.getFullYear()+'-'+pad(d.getMonth()+1);renderActuals()}

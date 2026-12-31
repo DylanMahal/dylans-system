@@ -44,9 +44,9 @@ async function fSaveMerged(p,loc,fields){let rem=null,added=0;try{rem=await load
 const saveDay=d=>fSaveMerged(fK(d),fDay(d),DAYF);
 const saveLib=()=>fSaveMerged('food/lib',FLIB,LIBF);
 /* after the app was in the background, pull today's food and the library again before anything here can save over them */
-async function foodResume(){if(!foodLoaded)return;const [l,dd]=await Promise.all([load('food/lib'),load(fK(FD||DAYK))]);
+async function foodResume(){if(!foodLoaded)return;const fd=FD||DAYK;const [l,dd]=await Promise.all([load('food/lib'),load(fK(fd))]);
   if(l){FLIB={custom:[],meals:[],recent:[],fav:{},...l};fSnap('food/lib',FLIB,LIBF)}
-  if(dd){FDAYS[FD||DAYK]={m:{b:[],l:[],d:[],s:[]},ex:[],w:0,note:'',...dd};fSnap(fK(FD||DAYK),FDAYS[FD||DAYK],DAYF)}
+  if(dd){FDAYS[fd]={m:{b:[],l:[],d:[],s:[]},ex:[],w:0,note:'',...dd};fSnap(fK(fd),FDAYS[fd],DAYF)}
   if(cur==='food'&&!$('sheet').classList.contains('on'))renderFood()}
 
 /* ---------- shell ---------- */
@@ -80,7 +80,7 @@ function fLog(){const el=$('foodBody');FD=FD||DAYK;const x=fDay(FD),B=fBudget(),
   <div class="panel fmeal"><div class="ph"><span class="tag">Exercise</span><span class="num">${EX} kcal</span></div><div class="pb">${(x.ex||[]).map((e,i)=>`<button type="button" class="frow" data-fx="${i}"><span><b>${esc(e.n)}</b><span class="dim">${e.min?e.min+' min':''}</span></span><span class="num">${e.k}</span></button>`).join('')}<button class="addrow" type="button" id="fAddEx">+ Add exercise</button></div></div>
   <div class="panel"><div class="ph"><span class="tag">Water</span><span class="num">${x.w||0} / ${(FPROF&&FPROF.water)||2500} ml</span></div><div class="pb"><div class="fwater">${[...Array(Math.ceil(((FPROF&&FPROF.water)||2500)/250))].map((_,i)=>`<button type="button" class="${(x.w||0)>=(i+1)*250?'on':''}" data-fw="${(i+1)*250}" aria-label="${(i+1)*250} ml"></button>`).join('')}</div></div></div>
   <div class="panel"><div class="ph"><span class="tag">Notes</span></div><div class="pb"><textarea class="inp" id="fNote" rows="2" placeholder="How did today go?">${esc(x.note||'')}</textarea></div></div>`;
-  el.onclick=fLogClick;el.oninput=e=>{if(e.target.id==='fNote'){x.note=e.target.value;clearTimeout(fLog.t);fLog.t=setTimeout(()=>saveDay(FD),600)}}}
+  el.onclick=fLogClick;el.oninput=e=>{if(e.target.id==='fNote'){x.note=e.target.value;const fd=FD;clearTimeout(fLog.t);fLog.t=setTimeout(()=>saveDay(fd),600)}}}
 function fAutoMeal(){const h=new Date().getHours();return h>=5&&h<11?'b':h<15?'l':h>=17&&h<22?'d':'s'}
 function fAmt(e){if(e.quick)return CLEAN?'':'quick add';const q=+e.q||1;return e.u&&e.u!=='g'?`${r1(q)} × ${e.u}`:`${Math.round(e.g)} g`}
 function fLogClick(e){const b=e.target.closest('button');if(!b)return;const x=fDay(FD);

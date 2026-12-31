@@ -15,13 +15,15 @@ async function loadJournal(){
 watchPrefix('journal/e-',(evt,path,data)=>{const d=path.slice(10);JLIST=JLIST.filter(x=>x.date!==d);if(evt!=='DELETE'&&data)JLIST.push(data);JLIST.sort((a,b)=>a.date<b.date?1:-1);
   if(cur==='journal'){renderJList();if(d===JDATE&&data&&!jDirty){JE=data;renderJEditor(true)}}});
 let jDirty=false;
-async function openEntry(d){JDATE=d;const [e,md]=await Promise.all([load(jpath(d)),load('mood/d-'+d).catch(()=>null)]);JE=e||{date:d,text:'',mood:null,tags:[],ink:{h:PAGE_H,strokes:[]}};
+async function openEntry(d){flushJ();JDATE=d;const [e,md]=await Promise.all([load(jpath(d)),load('mood/d-'+d).catch(()=>null)]);if(d!==JDATE)return;if(jSaveT&&JE&&JE.date===d){renderJList();return}flushJ();JE=e||{date:d,text:'',mood:null,tags:[],ink:{h:PAGE_H,strokes:[]}};
   const xs=((md&&md.in)||[]);if(JE.mood==null&&typeof moodV==='function'){const m=xs.map(moodV).filter(v=>v!=null);if(m.length)JE.mood=r10(m.reduce((a,v)=>a+v,0)/m.length)}
   if(JE.energy==null&&typeof eV==='function'){const n=xs.map(eV).filter(v=>v!=null);if(n.length)JE.energy=r10(n.reduce((a,v)=>a+v,0)/n.length)}if(!JE.ink)JE.ink={h:PAGE_H,strokes:[]};if(typeof JL!=='undefined')JL.reset();renderJList();renderJEditor()}
 const jEmpty=e=>!String(e.text||'').trim()&&e.mood==null&&e.energy==null&&!(e.tags||[]).length&&!((e.ink&&e.ink.strokes)||[]).some(k=>k&&(k.tool||k.t)!=='eraser'&&(k.pts||k.p||k.points||[1]).length);
-function saveJ(){jDirty=true;clearTimeout(jSaveT);$('jSaved').textContent='…';jSaveT=setTimeout(()=>{JE.updatedAt=new Date().toISOString();const empty=jEmpty(JE);
+let jTypedAt=0;
+function saveJ(){jDirty=true;jTypedAt=Date.now();clearTimeout(jSaveT);$('jSaved').textContent='…';jSaveT=setTimeout(jCommit,700)}
+function jCommit(){clearTimeout(jSaveT);jSaveT=null;JE.updatedAt=new Date().toISOString();const empty=jEmpty(JE);
   if(empty)removeDoc(jpath(JE.date));else save(jpath(JE.date),JE,true);
-  JLIST=JLIST.filter(x=>x.date!==JE.date);if(!empty)JLIST.push(clone(JE));JLIST.sort((a,b)=>a.date<b.date?1:-1);renderJList();$('jSaved').textContent='saved';jDirty=false;if(!empty&&JE.date===DAYK&&String(JE.text||'').trim().length>20&&typeof autoTick==='function')autoTick(/^journal$/i)},700)}
+  JLIST=JLIST.filter(x=>x.date!==JE.date);if(!empty)JLIST.push(clone(JE));JLIST.sort((a,b)=>a.date<b.date?1:-1);renderJList();$('jSaved').textContent='saved';jDirty=false;if(!empty&&JE.date===DAYK&&String(JE.text||'').trim().length>20&&typeof autoTick==='function')autoTick(/^journal$/i)}
 function renderJList(){
   const q=norm($('jQ').value);
   const days=new Set(JLIST.map(e=>e.date));
@@ -33,7 +35,10 @@ function renderJList(){
 }
 $('jQ').oninput=renderJList;
 $('jList').onclick=e=>{const b=e.target.closest('[data-jd]');if(b){flushJ();openEntry(b.dataset.jd);if(innerWidth<900)$('jEditor').scrollIntoView({behavior:FX?'smooth':'auto'})}};
-function flushJ(){if(jSaveT){clearTimeout(jSaveT);jSaveT=null;JE.updatedAt=new Date().toISOString();save(jpath(JE.date),JE,true);jDirty=false}}
+/* save now if anything is waiting: before another day opens, and when the app is closed or put away */
+function flushJ(){if(jSaveT)jCommit()}
+/* a new day: move on from "today", unless words went in within the last two minutes */
+function jNewDay(old){if(JDATE!==old)return;if(Date.now()-jTypedAt<12e4){setTimeout(()=>jNewDay(old),12e4);return}if(jLoaded)openEntry(DAYK).catch(e=>nxErr(e,'journal'));else JDATE=DAYK}
 function renderJEditor(keepScroll){
   $('jDate').textContent=new Date(JDATE+'T12:00').toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'});
   const jrow=(l,v,id,attr,clr,first)=>`<div class="nx-split jml"${first?'':' style="margin-top:14px"'}><span>${l}</span>${v!=null?`<button type="button" class="mood10x" ${clr}="1" aria-label="Clear ${l.toLowerCase()}">✕</button>`:''}</div><div class="mood10"><b class="num${v!=null?'':' off'}" id="${id}V">${v!=null?(+v).toFixed(1):'–'}<small>/10</small></b><input type="range" min="1" max="10" step="0.1" value="${v!=null?v:5.5}" id="${id}" ${attr} aria-label="${l}, 1 to 10"></div>`;
@@ -63,7 +68,7 @@ addEventListener('resize',()=>{if(cur==='journal')autoGrow()});
 $('jText').oninput=()=>{JE.text=$('jText').value;autoGrow();$('jWords').textContent=((JE.text||'').trim().match(/\S+/g)||[]).length+' words';saveJ()};
 $('jPrompts').innerHTML=jpBtn('recap','Day recap','pr')+jpBtn('ask','Prompt')+PROMPTS.map(([k,l])=>jpBtn(k,l)).join('');
 $('jDel').onclick=function(){if(!this.dataset.arm){this.dataset.arm=1;this.classList.add('arm');this.insertAdjacentHTML('beforeend','<span>Delete?</span>');clearTimeout(this._t);this._t=setTimeout(()=>{delete this.dataset.arm;this.classList.remove('arm');const x=this.querySelector('span');x&&x.remove()},3000);return}
-  clearTimeout(this._t);clearTimeout(jSaveT);delete this.dataset.arm;this.classList.remove('arm');const x=this.querySelector('span');x&&x.remove();
+  clearTimeout(this._t);clearTimeout(jSaveT);jSaveT=null;jDirty=false;delete this.dataset.arm;this.classList.remove('arm');const x=this.querySelector('span');x&&x.remove();
   const d=JDATE;removeDoc(jpath(d));if(typeof moodFromJournal==='function')moodFromJournal({date:d});JLIST=JLIST.filter(e=>e.date!==d);JE={date:d,text:'',mood:null,tags:[],ink:{h:PAGE_H,strokes:[]}};if(typeof JL!=='undefined')JL.reset();renderJList();renderJEditor();$('jSaved').textContent='deleted'};
 $('jPrompts').onclick=e=>{const b=e.target.closest('[data-pr]');if(!b)return;if(b.dataset.pr==='recap'){jInsertRecap(b);return}if(b.dataset.pr==='ask'){jPrompt().then(q=>{JE.text=(JE.text?JE.text.replace(/\s*$/,'')+'\n\n':'')+q+'\n';renderJEditor();const t=$('jText');t.focus();t.setSelectionRange(t.value.length,t.value.length);saveJ()}).catch(er=>nxErr(er,'prompt'));return}const p=PROMPTS.find(x=>x[0]===b.dataset.pr)[2];JE.text=(JE.text?JE.text.replace(/\s*$/,'')+'\n\n':'')+p;renderJEditor();const t=$('jText');t.focus();t.setSelectionRange(t.value.length,t.value.length);saveJ()};
 

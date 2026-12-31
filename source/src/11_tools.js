@@ -20,8 +20,13 @@ let FOCUS={sessions:[],pomo:false,brk:10,task:''},MUSIC={list:[],cur:null,vol:60
 const DW_TARGET=260;
 function tmLeft(){return TM.end?Math.max(0,Math.round((TM.end-Date.now())/1000)):TM.left}
 function tmTotal(){return (TM.phase==='break'?FOCUS.brk:TM.len)*60}
-function logDw(minutes,task){if(minutes<1)return;DAY.dw=(DAY.dw||0)+minutes;persistDay();const cl=(FOCUS.cl||[]).filter(x=>x.t);const dn=cl.filter(x=>x.x).map(x=>x.t);
-  FOCUS.sessions.unshift({d:DAYK,at:new Date().toISOString(),min:minutes,task:task||dn.join(', '),tasks:cl.map(x=>({t:x.t,x:!!x.x}))});FOCUS.cl=cl.filter(x=>!x.x);FOCUS.sessions=FOCUS.sessions.slice(0,600);save('tools/focus',FOCUS);if(TOOLV==='focus'&&cur==='tools')renderFocus();toolCardSubs()}
+/* focRdy: the saved sessions are in FOCUS. Before that nothing is written, and anything added early is put in when they arrive */
+let focRdy=false,focPre=false;
+const focSave=()=>{if(focRdy)save('tools/focus',FOCUS);else focPre=true};
+async function dwPast(d,minutes){const p='days/d-'+d,x={...dayBlank(),...((await load(p))||{})};x.dw=(+x.dw||0)+minutes;save(p,x,true)}
+/* minutes belong to the day the session ended on, which is not always today */
+function logDw(minutes,task,end){if(minutes<1)return;const at=new Date(end||Date.now()),d=ymd(logical(at));if(d===DAYK){DAY.dw=(DAY.dw||0)+minutes;persistDay()}else dwPast(d,minutes).catch(e=>nxErr(e,'focus'));const cl=(FOCUS.cl||[]).filter(x=>x.t);const dn=cl.filter(x=>x.x).map(x=>x.t);
+  FOCUS.sessions.unshift({d,at:at.toISOString(),min:minutes,task:task||dn.join(', '),tasks:cl.map(x=>({t:x.t,x:!!x.x}))});FOCUS.cl=cl.filter(x=>!x.x);FOCUS.sessions=FOCUS.sessions.slice(0,600);focSave();if(TOOLV==='focus'&&cur==='tools')renderFocus();toolCardSubs()}
 /* icons — drawn, never unicode glyphs (iOS turns those into emoji) */
 const FZSV=(p,f)=>'<svg viewBox="0 0 24 24" aria-hidden="true" '+(f?'fill="currentColor"':'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"')+'>'+p+'</svg>';
 const FI={
@@ -91,9 +96,9 @@ function fzClHtml(){const L=FOCUS.cl||[];return `<div class="fz-clh"><b>This ses
 function fzClDraw(){const el=$('fzCl');if(el){el.innerHTML=fzClHtml()}}
 function fzClBind(){const el=$('fzCl');if(!el)return;
   el.onclick=e=>{const a=e.target.closest('[data-fci]'),x=e.target.closest('[data-fcx]');if(!a&&!x)return;const L=FOCUS.cl=FOCUS.cl||[];
-    if(a){const it=L[+a.dataset.fci];if(it){it.x=!it.x;if(it.x){const r=a.getBoundingClientRect();burst(r.left+r.width/2,r.top+r.height/2,14,true)}}}else L.splice(+x.dataset.fcx,1);save('tools/focus',FOCUS);fzClDraw()};
-  el.onkeydown=e=>{if(e.target.id!=='fzCin'||e.key!=='Enter')return;e.preventDefault();const v=e.target.value.trim();if(!v)return;(FOCUS.cl=FOCUS.cl||[]).push({t:v,x:false});save('tools/focus',FOCUS);fzClDraw();$('fzCin').focus()}}
-function fzBrkLog(m){if(!(m>=1))return;(FOCUS.brks=FOCUS.brks||[]).unshift({d:DAYK,min:m});FOCUS.brks=FOCUS.brks.slice(0,400);save('tools/focus',FOCUS)}
+    if(a){const it=L[+a.dataset.fci];if(it){it.x=!it.x;if(it.x){const r=a.getBoundingClientRect();burst(r.left+r.width/2,r.top+r.height/2,14,true)}}}else L.splice(+x.dataset.fcx,1);focSave();fzClDraw()};
+  el.onkeydown=e=>{if(e.target.id!=='fzCin'||e.key!=='Enter')return;e.preventDefault();const v=e.target.value.trim();if(!v)return;(FOCUS.cl=FOCUS.cl||[]).push({t:v,x:false});focSave();fzClDraw();$('fzCin').focus()}}
+function fzBrkLog(m,end){if(!(m>=1))return;(FOCUS.brks=FOCUS.brks||[]).unshift({d:end?ymd(logical(new Date(end))):DAYK,min:m});FOCUS.brks=FOCUS.brks.slice(0,400);focSave()}
 /* week page: every focus day of this week: time, sessions, breaks and the tasks finished */
 async function renderWkFocus(){const el=$('wkFocus');if(!el)return;if(!FOCUS.sessions.length){const f=await load('tools/focus').catch(()=>null);if(f)FOCUS={...FOCUS,...f}}
   const days=wrDays(0).filter(d=>d<=DAYK).reverse();const rows=days.map(d=>{const ss=FOCUS.sessions.filter(s=>s.d===d);const br=(FOCUS.brks||[]).filter(b=>b.d===d).reduce((a,b)=>a+b.min,0);return {d,ss,min:ss.reduce((a,s)=>a+s.min,0),br,done:ss.flatMap(s=>(s.tasks||[]).filter(x=>x.x).map(x=>x.t))}}).filter(r=>r.ss.length);
@@ -107,8 +112,8 @@ function bindFocus(keepDeck){
   $('tmReset').onclick=()=>{if(TM.phase==='focus'){const done=Math.floor((TM.len*60-tmLeft())/60);logDw(done)}else fzBrkLog(Math.floor(((FOCUS.brk||10)*60-tmLeft())/60));if(TM.end)pushCancel('focus');TM={len:TM.len,end:null,left:TM.len*60,phase:'focus'};LS.set('timer',TM);drawTimer()};
   $('tmPresets').onclick=e=>{const b=e.target.closest('button');if(!b||TM.end)return;setLen(+b.dataset.m)};
   $('tmStep').onclick=e=>{const b=e.target.closest('button');if(!b||TM.end)return;setLen(Math.max(5,Math.min(240,TM.len+(+b.dataset.d))))};
-  $('fPomo').onchange=e=>{FOCUS.pomo=e.target.checked;save('tools/focus',FOCUS);setTimeout(renderFocus,220)};
-  if($('fBrk'))$('fBrk').onclick=e=>{const b=e.target.closest('button');if(!b)return;FOCUS.brk=Math.max(5,Math.min(30,(FOCUS.brk||10)+(+b.dataset.b)));$('fBrkV').textContent=FOCUS.brk+' min';save('tools/focus',FOCUS);drawTimer()};
+  $('fPomo').onchange=e=>{FOCUS.pomo=e.target.checked;focSave();setTimeout(renderFocus,220)};
+  if($('fBrk'))$('fBrk').onclick=e=>{const b=e.target.closest('button');if(!b)return;FOCUS.brk=Math.max(5,Math.min(30,(FOCUS.brk||10)+(+b.dataset.b)));$('fBrkV').textContent=FOCUS.brk+' min';focSave();drawTimer()};
   $('fFull').onclick=openFocusMode;if(typeof bRowBind==='function')bRowBind();fzClBind();
   $('mBox').onclick=musicClick;vizAttach($('vizC'));
   $('ambBtns').onclick=e=>{const b=e.target.closest('[data-amb]');if(!b)return;ambient(AMB.kind===b.dataset.amb?null:b.dataset.amb);$('ambBtns').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.amb===AMB.kind))};
@@ -128,9 +133,15 @@ function drawTimer(){if(typeof bRowSync==='function')bRowSync();const l=tmLeft()
   ['tmReset','fmStop'].forEach(id=>{const b=$(id);if(b){b.textContent=brk?'Skip':'End';b.disabled=fresh&&!brk}});
   if($('tmPresets'))$('tmPresets').querySelectorAll('button').forEach(b=>{b.setAttribute('aria-pressed',+b.dataset.m===TM.len);b.disabled=!!TM.end});
   if($('tmStep'))$('tmStep').querySelectorAll('button').forEach(b=>b.disabled=!!TM.end);
-  if(TM.end&&l===0){chime();if(TM.phase==='focus'){logDw(TM.len);if(typeof brickAuto==='function')brickAuto(false);flash('block_done');shake();burst(innerWidth/2,innerHeight/2,160,true);
-      TM=FOCUS.pomo?{len:TM.len,phase:'break',left:FOCUS.brk*60,end:Date.now()+FOCUS.brk*60*1000}:{len:TM.len,end:null,left:TM.len*60,phase:'focus'}}
-    else{flash('back_to_work');fzBrkLog(FOCUS.brk||10);TM={len:TM.len,end:null,left:TM.len*60,phase:'focus'}}LS.set('timer',TM);drawTimer()}}
+  /* a timer that ran out while the app was closed waits here until the day and the sessions have loaded */
+  if(TM.end&&l===0&&dayRdy&&focRdy){const t=TM,s=LS.get('timer');
+    /* the next timer is set before anything is logged: logging redraws this, and must not find a finished timer again */
+    const be=t.end+(FOCUS.brk||10)*6e4;TM=t.phase==='focus'&&FOCUS.pomo&&be>Date.now()?{len:t.len,phase:'break',left:(FOCUS.brk||10)*60,end:be}:{len:t.len,end:null,left:t.len*60,phase:'focus'};
+    if(s&&s.end!==t.end){TM=s;return drawTimer()}/* another window already logged it */
+    LS.set('timer',TM);chime();
+    if(t.phase==='focus'){logDw(t.len,null,t.end);if(typeof brickAuto==='function')brickAuto(false);flash('block_done');shake();burst(innerWidth/2,innerHeight/2,160,true)}
+    else{flash('back_to_work');fzBrkLog(FOCUS.brk||10,t.end)}
+    drawTimer()}}
 setInterval(drawTimer,1000);
 function chime(){try{const A=window.AudioContext||window.webkitAudioContext;const a=new A();[523,659,784,1046].forEach((f,i)=>{const o=a.createOscillator(),g=a.createGain();o.type='sine';o.frequency.value=f;const t=a.currentTime+i*.14;g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.2,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+.9);o.connect(g);g.connect(a.destination);o.start(t);o.stop(t+1)})}catch(e){}try{navigator.vibrate&&navigator.vibrate([200,80,200])}catch(e){}}
 
@@ -281,6 +292,7 @@ function ambient(kind){try{if(AMB.src){AMB.src.forEach(n=>{try{n.stop()}catch(e)
   AMB.g=a.createGain();AMB.g.gain.value=AMB.vol/100*.6;node.connect(AMB.g);AMB.g.connect(a.destination);s.start();AMB.src=[s]}catch(e){}}
 
 /* ---------------- loading ---------------- */
-async function loadTools(){const [f,m,a]=await Promise.all([load('tools/focus'),load('tools/music'),load('tools/decks')]);VLIST=a||{};FOCUS={sessions:[],pomo:false,brk:10,task:'',...(f||{})};MUSIC={list:[],cur:null,vol:60,shuffle:false,deck:'lofi',decks:{},open:{},showVid:false,...(m||{})};
-  WEEK=await load('weeks/w-'+WK)||{};if(typeof loadProto==='function')await loadProto();if(typeof loadLeet==='function')await loadLeet();renderTools()}
+async function loadTools(){const [f,m,a]=await Promise.all([load('tools/focus'),load('tools/music'),load('tools/decks')]);VLIST=a||{};const pre=focPre&&FOCUS;FOCUS={sessions:[],pomo:false,brk:10,task:'',...(f||{})};if(pre){FOCUS.sessions=pre.sessions.concat(FOCUS.sessions);FOCUS.cl=(FOCUS.cl||[]).concat(pre.cl||[])}focPre=false;focRdy=true;if(pre)focSave();
+  MUSIC={list:[],cur:null,vol:60,shuffle:false,deck:'lofi',decks:{},open:{},showVid:false,...(m||{})};
+  await weekLoad();if(typeof loadProto==='function')await loadProto();if(typeof loadLeet==='function')await loadLeet();renderTools()}
 watch('tools/music',d=>{if(!d)return;const keep={cur:MUSIC.cur,deck:MUSIC.deck};MUSIC={list:[],decks:{},open:{},...d,...keep};if(cur==='tools'&&TOOLV==='focus'&&$('mBox')&&!YTP)musicRender(false)});

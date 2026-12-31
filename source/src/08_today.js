@@ -1,7 +1,10 @@
 /* ================= TODAY ================= */
 let L=logical(),DAYK=ymd(L),DOWN=DOW[L.getDay()];
-let planKind=(DOWN==='Sat'||DOWN==='Sun')?'weekend':'weekday',planForced=false;
-let DAY={ticks:{},water:0,msg:{},dw:0};let filt='all';
+const planFor=k=>{const w=new Date(k+'T12:00').getDay();return w===0||w===6?'weekend':'weekday'};
+let planKind=planFor(DAYK);
+const dayBlank=()=>({ticks:{},water:0,msg:{},dw:0});
+/* dayRdy: today's saved document is in DAY. Until then nothing may be written over it; changes made early (dayPre) are added once it arrives */
+let DAY=dayBlank(),dayRdy=false,dayPre=false;let filt='all';
 /* injectables follow the protocols page: shown only on the days their protocol is due, hidden entirely until one exists */
 let PROTO_READY=false;
 function protoFor(i){if(!PROTO_READY)return null;const a=norm(i.item);return PROTO.list.find(c=>{const b=norm(c.name);return b&&(a===b||(Math.min(a.length,b.length)>=4&&(a.includes(b)||b.includes(a))))})||null}
@@ -83,7 +86,7 @@ function updateCounts(){
     const sb=document.querySelector(`#strip button[data-b="${b.bi}"] .fill`);if(sb)sb.style.width=(its.length?d/its.length*100:0)+'%'});
   if(typeof dashSoon==='function')dashSoon();return {done,total,p,nd,n};
 }
-function persistDay(){const {done,total,nd,n}=updateCounts();const names=visibleItems().filter(i=>DAY.ticks[i.tk]).map(i=>i.item);DAY={...DAY,done,total,nd,n,names,plan:planKind,dow:DOWN};save('days/d-'+DAYK,DAY);schedWidget()}
+function persistDay(){if(!dayRdy){dayPre=true;updateCounts();return}const {done,total,nd,n}=updateCounts();const names=visibleItems().filter(i=>DAY.ticks[i.tk]).map(i=>i.item);DAY={...DAY,done,total,nd,n,names,plan:planKind,dow:DOWN};save('days/d-'+DAYK,DAY);schedWidget()}
 function setTick(k,on){let ks=[k];const it=visibleItems().find(i=>i.tk===k);if(it&&isLinked(it))ks=visibleItems().filter(i=>lnId(i)===lnId(it)).map(i=>i.tk);
   ks.forEach(k=>{if(on)DAY.ticks[k]=1;else delete DAY.ticks[k];document.querySelectorAll(`#v-today .it[data-k="${CSS.escape(k)}"]`).forEach(el=>el.setAttribute('aria-checked',on))});persistDay();if(typeof medsOnTick==='function')ks.forEach(k=>medsOnTick(k,on))}
 function autoTick(re,ty){const c=visibleItems().filter(i=>re.test(i.item));const it=(ty&&c.find(i=>ty.test(i.type||'')))||c.find(i=>!/^\w+\s+(carbs?|meal|snack|food|drink|shake|bag|kit)\b/i.test(i.item))||c[0];if(it&&!DAY.ticks[it.tk])setTick(it.tk,true)}
@@ -111,18 +114,19 @@ $('filtSeg').onclick=e=>{const b=e.target.closest('button');if(!b)return;filt=b.
 function applyFilter(){document.querySelectorAll('#v-today .it').forEach(el=>{const c=el.dataset.cmp==='1';el.classList.toggle('flt',filt==='cmp'&&!c||filt==='rtn'&&c)})}
 function tog(id,cls,key){$(id).onclick=function(){const on=this.getAttribute('aria-pressed')!=='true';this.setAttribute('aria-pressed',on);$('v-today').classList.toggle(cls,on);LS.set(key,on)};if(LS.get(key)){$(id).setAttribute('aria-pressed',true);$('v-today').classList.add(cls)}}
 tog('hideDone','hidedone','hideDone');
-$('pWd').onclick=()=>{planKind='weekday';planForced=true;firstNow=true;renderToday();glitchAll()};
-$('pWe').onclick=()=>{planKind='weekend';planForced=true;firstNow=true;renderToday();glitchAll()};
+/* the plan picked for today is kept in the day's document, so it survives a reopen, reaches the other device and ends with the day */
+function planPick(k){planKind=k;DAY.plan=k;firstNow=true;renderToday();persistDay();glitchAll();if(typeof pushSync==='function')pushSync().catch(e=>nxErr(e,'notifications'))}
+function planAdopt(){const k=DAY.plan;if((k!=='weekday'&&k!=='weekend')||k===planKind)return false;planKind=k;firstNow=true;return true}
+$('pWd').onclick=()=>planPick('weekday');$('pWe').onclick=()=>planPick('weekend');
 let resetArm=0;$('resetDay').onclick=function(){if(Date.now()-resetArm<2500){DAY.ticks={};applyTicks();persistDay();this.textContent='reset';glitchAll();resetArm=0}else{resetArm=Date.now();this.textContent='tap again';setTimeout(()=>{this.textContent='reset'},2500)}};
 
 let lastMin=-1,firstNow=true;
-function tickNow(force){if(!M||!M.plans||!M.plans[planKind]||!M.plans[planKind].length)return;
+function tickNow(force){if(booted&&dayCheck())return;if(!M||!M.plans||!M.plans[planKind]||!M.plans[planKind].length)return;
   if(!booted||!M.plans)return;
   const n=new Date();const hm=pad(n.getHours())+':'+pad(n.getMinutes());const ce=$('clock');
   if(ce.textContent!==hm){if(!force&&FX)scramble(ce,hm,420);else ce.textContent=hm;ce.dataset.text=hm}
   $('secs').textContent=pad(n.getSeconds());
   const m=nowM();if(m===lastMin&&!force)return;lastMin=m;
-  const nl=logical();if(ymd(nl)!==DAYK){L=nl;DAYK=ymd(L);DOWN=DOW[L.getDay()];if(!planForced)planKind=(DOWN==='Sat'||DOWN==='Sun')?'weekend':'weekday';firstNow=true;loadDay();return}
   const blocks=M.plans[planKind];const cur=blocks.find(b=>m>=b.s&&m<b.e);
   const vis=visibleItems().filter(i=>i.t!==null).sort((a,b)=>a.t-b.t);
   const past=vis.filter(i=>i.t<=m);const nowT=past.length?past[past.length-1].t:null;const nowItems=vis.filter(i=>i.t===nowT);const next=vis.find(i=>i.t>m);
@@ -143,9 +147,32 @@ function tickNow(force){if(!M||!M.plans||!M.plans[planKind]||!M.plans[planKind].
   document.querySelectorAll('#blocks .it').forEach(el=>el.classList.toggle('nowit',el.dataset.t!==''&&+el.dataset.t===nowT&&!sleeping));
 }
 setInterval(()=>{if(!document.hidden)tickNow(false)},1000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)tickNow(false)});
+/* a day turns at 05:00. This is the one place that moves everything that was on "today": a section that keeps its own date adds a line here.
+   dayCheck runs every second while the app is open and first thing when it comes back. */
+function dayCheck(){const nl=logical();if(ymd(nl)===DAYK)return false;onNewDay(nl);return true}
+function onNewDay(nl){const old=DAYK,wk=WK,safe=(w,f)=>{try{f()}catch(e){nxErr(e,w)}};
+  /* finish what was being typed, under the date it was typed on */
+  safe('week',weekFlush);safe('monthly review',mrFlush);safe('notes',nFlush);
+  L=nl;DAYK=ymd(L);DOWN=DOW[L.getDay()];planKind=planFor(DAYK);DAY=dayBlank();dayRdy=dayPre=false;firstNow=true;lastMin=-1;
+  WK=isoWeek(L);if(WK!==wk){WEEK={};wkRdy='';TGA={};WRV=null}
+  if(FD===old)FD=DAYK;
+  if(AVM===old.slice(0,7)){AVM=DAYK.slice(0,7);safe('money',renderActuals)}
+  safe('journal',()=>jNewDay(old));
+  MOODD={in:[]};moodInsightsDirty=true;MRSEL=null;
+  /* let go of a box that belongs to the old week, so the page can redraw */
+  const a=document.activeElement;if(a&&a.closest&&a.closest('#wkReview,#todayWkRev,#wkMonth,#weekChange'))a.blur();
+  loadDay().then(()=>pushSync()).catch(e=>nxErr(e,'new day'));weekLoad().catch(e=>nxErr(e,'week'));
+  safe(cur,()=>{const p={week:renderWeek,food:renderFood,gym:renderGym,streaks:renderHabits,goals:renderGoals,sleep:renderSleep,stack:()=>setStackV(STACKV),journal:()=>{if(JTAB==='tasks')renderTasks();if(JTAB==='mood')return renderMood()}}[cur];const r=p&&p();if(r&&r.catch)r.catch(e=>nxErr(e,cur))});
+  schedWidget()}
+/* a copy of the day arriving from the server or another device */
+function dayPut(k,d){if(k!==DAYK||!dayRdy||!d)return;const nd={...dayBlank(),...d};if(stab(nd)===stab(DAY))return;const g=DAY.gym;DAY=nd;
+  if(planAdopt()||g!==DAY.gym)renderToday();else applyTicks();renderTools();if(cur==='streaks'&&typeof renderHabits==='function'&&!hHold)renderHabits()}
 async function loadDay(){
-  const p='days/d-'+DAYK;const d=await load(p);DAY={ticks:{},water:0,msg:{},dw:0,...(d||{})};
-  renderToday();renderTools();if(typeof moodLoad==='function')moodLoad().catch(e=>nxErr(e,'mood'));if(typeof medsLoad==='function')medsLoad(true).then(()=>renderTodayNudges()).catch(e=>nxErr(e,'meds'));if(typeof peopleLoad==='function')peopleLoad().catch(e=>nxErr(e,'people'));watch(p,dd=>{if(p!=='days/d-'+DAYK)return;DAY={ticks:{},water:0,msg:{},dw:0,...dd};applyTicks();renderTools();if(cur==='streaks'&&typeof renderHabits==='function'&&!hHold)renderHabits()});
-}
+  const k=DAYK,p='days/d-'+k;const d=await load(p);if(k!==DAYK)return;/* the day turned while this was loading */
+  const pre=dayPre&&DAY;DAY={...dayBlank(),...(d||{})};
+  if(pre){DAY.ticks={...DAY.ticks,...pre.ticks};DAY.dw=(DAY.dw||0)+(pre.dw||0);['plan','gym'].forEach(f=>{if(pre[f]!=null)DAY[f]=pre[f]})}
+  dayPre=false;dayRdy=true;planAdopt();
+  renderToday();if(pre)persistDay();renderTools();if(typeof moodLoad==='function')moodLoad().catch(e=>nxErr(e,'mood'));if(typeof medsLoad==='function')medsLoad(true).then(()=>renderTodayNudges()).catch(e=>nxErr(e,'meds'));if(typeof peopleLoad==='function')peopleLoad().catch(e=>nxErr(e,'people'));}
+watchPrefix('days/d-',(evt,path,d)=>dayPut(path.slice(7),d));
 
 

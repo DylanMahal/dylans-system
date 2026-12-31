@@ -169,6 +169,8 @@ async def run(base):
         await flow('gym set', gym_set, lambda: ((KV.get('gym/active') or {}).get('ex') or [{}])[0].get('sets', [{}])[0].get('done') is True)
         async def month_goal():
             await pg.evaluate("location.hash='#week/month'"); await pg.wait_for_timeout(3000)
+            # the first week of a month opens on last month's review; this flow is about the current one
+            await pg.evaluate("(()=>{const b=document.querySelector('#wkMonth [data-rm=\"1\"]:not([disabled])');b&&b.click()})()"); await pg.wait_for_timeout(600)
             await pg.fill('#wkMonth [data-mgf] input', 'smoke goal'); await pg.press('#wkMonth [data-mgf] input', 'Enter')
             await pg.fill('#rQ1', 'smoke answer'); await pg.fill('#weekChange [data-mgf] input', 'smoke this month'); await pg.click('#weekChange [data-mgf] button')
             await pg.click('#weekChange [data-mgt]')
