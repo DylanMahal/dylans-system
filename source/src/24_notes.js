@@ -261,7 +261,7 @@ async function renderTodayTasks(){const el=$('todayTasks');if(!el)return;
   el.innerHTML=`<div class="blk ttblk"><div class="bh static"><span class="tm">Tasks</span><span class="ti">In progress</span>
       <span class="ct">${pg.length} in progress</span><button type="button" class="ttgo" id="ttGo">Open journal</button></div>
     <div class="items">${pg.length?srt(pg).map(row).join(''):'<div class="dim tempty">Nothing in progress</div>'}</div>
-    <button type="button" class="ttdue"><span>${due?due+' due today':'Nothing due today'}</span>${od?`<span class="bad">${od} overdue</span>`:''}</button></div>`;
+    ${due||od?`<button type="button" class="ttdue">${due?`<span>${due} due today</span>`:''}${od?`<span class="bad">${od} overdue</span>`:''}</button>`:''}</div>`;
   if(!el.dataset.hold){el.dataset.hold=1;tHold(el,'[data-tte]',c=>tEdit(c.dataset.tte))}
   el.onclick=e=>{const b=e.target.closest('[data-ttc],[data-tte],.ttdue,#ttGo');if(!b)return;
     if(b.id==='ttGo'||b.classList.contains('ttdue')){JTAB='tasks';JB.f='';JB.p='all';JB.q='';jSaveV();go('journal');setJTab('tasks');return}

@@ -704,3 +704,15 @@ async def wrapped_opens_on_a_year_with_something(env):
     it = {'key': 's1', 'src': 'manual', 'id': 's1', 'title': 'Test Film', 'img': '', 'kind': 'movie', 'st': 'done', 'prog': 1, 'rating': 8, 'start': '2026-10-01', 'fin': '2026-10-01', 'log': [], 'tags': [], 'genres': [], 'upd': 'x'}
     d = await env.dev(FakeKV(seed(**{'media/movies': {'items': {'s1': it, 's2': {**it, 'key': 's2', 'id': 's2', 'title': 'Test Show', 'st': 'cur', 'start': '2026-12-01', 'fin': ''}}, 'lists': [], 's10': 1}})), at='2027-01-02T10:00:00', ls={'mediak': 'movies'}, page='body.html').open('media'); await d.tap('[data-mk=movies]'); await d.wait(300); await d.tap('[data-mv=stats]'); await d.wait(400)
     need(await d.text('.wr2-y') == '2026', f"it opens on {await d.text('.wr2-y')}"); await d.tap('[data-wy="2027"]'); await d.wait(200); need(await d.text('.wr2-y') == '2027', 'the year cannot be picked')
+@case
+async def tasks_widget_shows_what_is_in_progress(env):
+    """The home-screen widget lists the same tasks as the Today page, due date or not, and Today only talks about due dates when there are any."""
+    import os
+    from smoke import SRC
+    src = open(os.path.join(str(SRC), 'widget', 'system-widget.js'), encoding='utf-8').read(); fn = src[src.index('async function dTasks()'):]; fn = fn[:fn.index('\n}\n') + 2]
+    L = [task('a', st='prog', p=3), task('b', d=DAY0), task('c'), task('e', st='prog', p=1, d='2026-11-01'), task('f', st='prog', done='2026-11-18T08:00:00Z')]
+    kv = FakeKV(seed(**{'tasks/all': tasks(*L)})); d = await env.dev(kv, at=f'{DAY0}T10:00:00').open(); await d.wait(600)
+    page = await d.ev("[...document.querySelectorAll('#todayTasks .ttmain b')].map(x=>x.textContent)")
+    w = await d.ev("([fn,T,k])=>new Function('dayK','docs','ymd',fn+';return dTasks()')(()=>k,async()=>({'tasks/all':T}),x=>x.toISOString().slice(0,10))", [fn, kv.get('tasks/all'), DAY0])
+    need([i['n'] for i in w['items']] == page == ['task e', 'task a'] and w['open'] == 2, f"widget {w}, page {page}"); need('1 due today' in await d.text('.ttdue'), 'the line about due dates went')
+    d = await env.dev(FakeKV(seed(**{'tasks/all': tasks(task('a', st='prog'), task('c'))})), at=f'{DAY0}T10:00:00').open(); await d.wait(600); need(not await d.ev("!!document.querySelector('.ttdue')"), 'it talks about due dates when no task has one')

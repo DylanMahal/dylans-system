@@ -168,10 +168,9 @@ async function wToday() {
 /* =============================== TASKS =============================== */
 async function dTasks() {
   const k = dayK(), T = ((await docs(['tasks/all']))['tasks/all'] || {}).list || [];
-  const key = t => (t.d < k ? '0' : '1') + (t.tm || '99:99') + (9 - (+t.p || 0));
-  const open = T.filter(t => !t.done && t.d && t.d <= k).sort((a, b) => key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0);
-  const done = T.filter(t => t.done && (t.d === k || ymd(new Date(new Date(t.done) - 5 * 36e5)) === k));
-  return { k, items: [...open.map(t => ({ n: t.t, od: t.d < k, tm: t.tm || '' })), ...done.map(t => ({ n: t.t, done: 1 }))], open: open.length };
+  /* the same list as the Today page: what is in progress, with or without a due date */
+  const open = T.filter(t => !t.done && t.st === 'prog').sort((x, y) => (x.p || 4) - (y.p || 4) || ((x.tm || '99') < (y.tm || '99') ? -1 : 1));
+  return { k, items: open.map(t => ({ n: t.t, od: !!t.d && t.d < k, tm: t.tm || '' })), open: open.length };
 }
 function circ(done, od) {
   const c = ctx(22, 22);
@@ -187,7 +186,7 @@ function wTasks(d) {
   w.setPadding(14, 16, 12, 16);
   w.backgroundColor = Color.clear();
   { const h = w.addStack(); h.centerAlignContent(); sf(h, 'TASKS', Font.semiboldSystemFont(11), GREY); h.addSpacer(); const n = d.items.filter(i => !i.done).length; sf(h, n ? `${n} left` : 'Clear', Font.semiboldSystemFont(11), GREY); w.addSpacer(f === 'small' ? 8 : 10) }
-  if (!d.items.length) { w.addSpacer(); sf(w, 'All clear', Font.semiboldSystemFont(17)); sf(w, 'nothing due today', Font.systemFont(12), GREY); w.addSpacer(); return w }
+  if (!d.items.length) { w.addSpacer(); sf(w, 'All clear', Font.semiboldSystemFont(17)); sf(w, 'nothing in progress', Font.systemFont(12), GREY); w.addSpacer(); return w }
   d.items.slice(0, max).forEach((t, i) => {
     if (i) w.addSpacer(f === 'large' ? 22 : f === 'small' ? 9 : 10);
     const r = w.addStack(); r.centerAlignContent(); { const sy = SFSymbol.named(t.done ? 'checkmark.circle.fill' : 'circle'); sy.applyFont(Font.systemFont(fs + 2)); const im = r.addImage(sy.image); im.imageSize = new Size(fs + 3, fs + 3); im.tintColor = t.done ? GREY : t.od ? RED : WHITE } r.addSpacer(f === 'large' ? 14 : 11);
@@ -568,7 +567,7 @@ function cvTasks(d, f) {
   let y = P;
   cap(c, 'Tasks', P, y); T(c, open ? `${open} left` : 'Clear', W - P, y, 11, 's', K.t2, 'r');
   y += small ? 22 : 24;
-  if (!d.items.length) { T(c, 'Nothing due today', P, y + 6, 15, 's', K.t2); return c }
+  if (!d.items.length) { T(c, 'Nothing in progress', P, y + 6, 15, 's', K.t2); return c }
   const cols = 1, colW = (W - 2 * P - (cols - 1) * 14) / cols, per = f === 'medium' ? 3 : max;
   d.items.slice(0, per * cols).forEach((t, i) => {
     const col = Math.floor(i / per), r = i % per, x = P + col * (colW + 14), yy = y + r * rowH, s = small ? 15 : 17;
