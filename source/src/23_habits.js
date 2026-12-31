@@ -30,7 +30,14 @@ function hLinked(){if(!M.plans)return [];const hide=new Set(HAB.hide||[]);const 
     map.set('mg:'+g.id,{id:'mg:'+g.id,n:g.n,ic:f.ic,col:f.col,grp:f.grp,type:g.per?'week':'daily',per:g.per,names:mem.flatMap(x=>x.names),once:true,every:!!g.per,created:hFirstDay()})});
   /* the same habit from the weekday and weekend plans (or a combo of the same name) is one streak */
   const byN=new Map();for(const h of [...map.values()]){const k=norm(hName(h));const f=byN.get(k);if(!f){byN.set(k,h);continue}f.names=[...new Set([...f.names,...h.names])];f.once=f.once||h.once;f.every=f.every||h.every;map.delete(h.id)}
-  return [...map.values()].filter(h=>!hide.has(h.id))}
+  return hFold([...map.values()]).filter(h=>!hide.has(h.id))}
+/* which folder a day-plan streak sits in: the one picked in its panel (habits/list .fold), else its Stack category when
+   there is a folder of that name, else its plan type */
+const hCatL=c=>String(c||'').split(' / ')[0].trim().toLowerCase();
+const hFolders=L=>{const m=new Map();L.forEach(h=>{if(h.grp&&!m.has(h.grp))m.set(h.grp,{ic:h.ic,col:h.col})});Object.values(HL_META).forEach(([ic,col,g])=>{if(g)m.set(g,{ic,col})});return m};
+function hFold(L){const F=hFolders(L),low=new Map([...F.keys()].map(g=>[g.toLowerCase(),g])),cats=new Map((M.stack||[]).map(s=>[norm(s.name),s.cat]));
+  L.forEach(h=>{const cat=h.names.map(n=>cats.get(norm(n))).find(Boolean),g=(HAB.fold&&HAB.fold[h.id])||low.get(hCatL(cat));if(!g||g===h.grp)return;
+    const f=F.get(g);h.grp=g;if(f){h.ic=f.ic;h.col=f.col}else{const c=STACK_CATS.find(x=>hCatL(x)===g);if(c)h.col=STC[c]}});return L}
 const hName=h=>(HAB.ren&&HAB.ren[h.id])||hDisp(h.n);
 const hDisp=n=>String(n).replace(/\s*[\(\[][^\)\]]*[\)\]]/g,'').replace(/\s{2,}/g,' ').trim()||String(n);
 function hFirstDay(){const k=Object.keys(DNAMES).sort()[0];return k||DAYK}
@@ -132,9 +139,11 @@ function hDetail(id){const h=hGet(id);if(!h)return;const st=hStreak(h);
   openSheet(`${h.ic||''} ${hName(h)}`,`<div class="hstats num"><div><b style="color:${h.col}">${st.n}</b><span>current ${st.unit}s</span></div><div><b>${hBest(h)}</b><span>Best</span></div><div><b>${hRate(h,30)}%</b><span>Last 30 days</span></div><div><b>${h.link?Object.keys(DNAMES).filter(d=>hDone(h,d)).length:Object.values(HLOG.d).filter(x=>x[h.id]).length}</b><span>${h.type==='neg'?'slips':'total'}</span></div></div>
     ${hHeat(h)}<div class="dim" style="font-size:11px;margin:12px 0 6px">Last 28 days</div><div class="hdays">${hist}</div>
     <div class="dim" style="font-size:11px;margin-top:10px">${h.type==='neg'?'avoid it, hold the tile if you slipped':h.type==='week'?`${h.per||3}× a week`:h.type==='days'?'on '+(h.days||[]).map(i=>DOW[i]).join(' '):'every day'}${hTarget(h)>1?` ${hTarget(h)} ${esc(h.unit||'times')} a day`:''}${h.remind?` reminder ${h.remind}`:''}</div>
+    ${h.names?`<div class="dim" style="font-size:11px;margin:12px 0 4px">Folder</div><div class="seg mini" style="flex-wrap:wrap">${[...new Set([...hFolders(hLinked()).keys(),...STACK_CATS.map(hCatL)])].map(g=>`<button type="button" data-hfold="${esc(g)}" aria-pressed="${h.grp===g}">${esc(dn(g))}</button>`).join('')}</div>`:''}
     <div class="bigbtns" style="margin-top:14px">${h.names?`<button class="btn" type="button" id="hRn">Rename</button><button class="btn" type="button" id="hCb">${h.combo?'split':'combine'}</button><button class="btn" type="button" id="hHide">Hide</button>`:'<button class="btn" type="button" id="hEd">Edit</button>'}<span style="flex:1"></span><button class="btn p" type="button" id="hOk">Done</button></div>`);
   $('hOk').onclick=closeSheet;if($('hRn'))$('hRn').onclick=()=>hRename(h);if($('hCb'))$('hCb').onclick=()=>h.combo?hSplit(h):hCombo(h);if($('hEd'))$('hEd').onclick=()=>hEdit(h);if($('hHide'))$('hHide').onclick=()=>{HAB.hide=(HAB.hide||[]).concat(h.id);hSave();closeSheet();renderHabits()};
-  $('sheetBody').onclick=e=>{const b=e.target.closest('[data-hd]');if(!b)return;const d=b.dataset.hd;if(h.names){(d===DAYK?Promise.resolve(hTick(h)):hPast(h,d)).then(()=>{hDetail(id);renderHabits()});return}const o=HLOG.d[d]=HLOG.d[d]||{};if(h.type==='neg')o[h.id]=o[h.id]?0:1;else o[h.id]=hDone(h,d)?0:hTarget(h);if(!o[h.id])delete o[h.id];hSaveLog();hDetail(id);renderHabits()}}
+  $('sheetBody').onclick=e=>{const fo=e.target.closest('[data-hfold]');if(fo){HAB.fold={...(HAB.fold||{}),[h.id]:fo.dataset.hfold};hSave();hDetail(id);renderHabits();return}
+    const b=e.target.closest('[data-hd]');if(!b)return;const d=b.dataset.hd;if(h.names){(d===DAYK?Promise.resolve(hTick(h)):hPast(h,d)).then(()=>{hDetail(id);renderHabits()});return}const o=HLOG.d[d]=HLOG.d[d]||{};if(h.type==='neg')o[h.id]=o[h.id]?0:1;else o[h.id]=hDone(h,d)?0:hTarget(h);if(!o[h.id])delete o[h.id];hSaveLog();hDetail(id);renderHabits()}}
 function hEdit(h){const isNew=!h;h=h?clone(h):{id:rid(),n:'',ic:'💪',col:HCOLS[HAB.list.length%HCOLS.length],type:'daily',per:3,days:[1,2,3,4,5],q:1,unit:'',remind:'',created:DAYK};
   const draw=()=>{$('sheetBody').innerHTML=`<label class="fl">Habit<input class="inp" id="heN" value="${esc(h.n)}" placeholder="E.g. gym, skincare, no sugar"></label>
     <div class="dim" style="font-size:11px;margin:4px 0">Icon</div><div class="hicons">${HICONS.map(i=>`<button type="button" data-hi="${i}" class="${h.ic===i?'on':''}">${i}</button>`).join('')}</div>
