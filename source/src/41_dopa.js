@@ -1,7 +1,7 @@
 /* ================= DAILY RULES BOX (Today, above the plan) =================
    today/dopa = {title, rules:[{id, t, hab}]} dopa/log = {d:{'YYYY-MM-DD':[ruleId]}}
    A rule marked as a streak is also a habit (id 'dp-<ruleId>'), so it shows on Streaks and in the Streak widget.
-   Read-only on Today (no Edit button); the rules doc can still be changed in kv. The defaults are generic and can come from sys/lex (dopa). */
+   No Edit button on Today: hold a rule to remove it; the rules doc can still be changed in kv. The defaults are generic and can come from sys/lex (dopa). */
 let DOPA=null,DPLOG={d:{}},dopaLoaded=false;
 const DOPA_DEF=()=>({title:LW('dopat','Daily rules'),rules:LX('dopa',[]).map((t,i)=>({id:'r'+i,t,hab:LX('dopah',[]).includes(i)}))});
 async function dopaLoad(){if(dopaLoaded)return;const [a,b]=await Promise.all([load('today/dopa'),load('dopa/log')].map(p=>p.catch(()=>null)));DOPA=a&&a.rules?a:DOPA_DEF();DPLOG={d:{},...(b||{})};dopaLoaded=true}
@@ -34,3 +34,17 @@ document.addEventListener('click',async e=>{
     sb.onclick=ev=>{const x=ev.target.closest('[data-dpx]');if(x){read();DR.splice(+x.dataset.dpx,1);draw();return}
       if(ev.target.closest('#dpAdd')){read();DR.push({id:'r'+rid(),t:'',hab:false});draw();const ins=sb.querySelectorAll('[data-dpt]');ins[ins.length-1].focus();return}
       if(ev.target.closest('#dpOk')){read();DOPA={title:$('dpTi').value.trim()||'Daily rules',rules:DR.filter(x=>x.t)};save('today/dopa',DOPA);closeSheet();dpHabSync().then(renderDopa)}}}});
+/* hold a rule to remove it. Its streak habit is archived, not deleted, so the history stays */
+let dpHold=null,dpHeld=0;
+document.addEventListener('pointerdown',e=>{const b=e.target.closest('#todayDopa [data-dpr]');clearTimeout(dpHold);if(!b||e.button)return;const id=b.dataset.dpr,x=e.clientX,y=e.clientY;
+  const off=()=>{clearTimeout(dpHold);['pointerup','pointercancel'].forEach(t=>removeEventListener(t,off));removeEventListener('pointermove',mv)},mv=m=>{if(Math.hypot(m.clientX-x,m.clientY-y)>10)off()};
+  ['pointerup','pointercancel'].forEach(t=>addEventListener(t,off));addEventListener('pointermove',mv);
+  dpHold=setTimeout(()=>{dpHeld=1;dpAsk(id)},550)});
+/* the click that ends the hold must not tick the rule or close the sheet */
+document.addEventListener('pointerdown',()=>{dpHeld=0},true);
+document.addEventListener('click',e=>{if(dpHeld){dpHeld=0;e.stopPropagation();e.preventDefault()}},true);
+document.addEventListener('contextmenu',e=>{if(e.target.closest('#todayDopa [data-dpr]'))e.preventDefault()});
+function dpAsk(id){const r=DOPA.rules.find(x=>x.id===id);if(!r)return;
+  openSheet('Remove rule?',`<p>${esc(r.t)}</p><div class="bigbtns" style="margin-top:12px"><span style="flex:1"></span><button class="btn p" type="button" id="dpRm">Remove</button></div>`);
+  $('dpRm').onclick=async()=>{DOPA={...DOPA,rules:DOPA.rules.filter(x=>x.id!==id)};save('today/dopa',DOPA);closeSheet();renderDopa();
+    if(r.hab){await dpHabSync();const h=typeof HAB!=='undefined'&&HAB.list.find(x=>x.id===dpHid(r));if(h){h.arch=true;hSave();if(typeof hWidget==='function')hWidget()}}}}

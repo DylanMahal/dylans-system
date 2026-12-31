@@ -569,3 +569,6 @@ html body .meta .iconbtn{width:36px!important;height:36px!important;min-width:36
 /* full-screen calendar: solid, clear of the status bar and home indicator */
 .gcal.fs{background:#0a0a0a!important;border:0!important;margin:0!important;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)!important}
 .gcal.fs .gc-top{padding:12px 14px 10px!important}
+/* iPad: the system fade under the status bar is taller than the safe area, so start as low as the main top bar does */
+@media (min-width:700px) and (min-height:500px) and (pointer:coarse){.gcal.fs{padding-top:max(env(safe-area-inset-top),58px)!important}}
+.dp-r{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}

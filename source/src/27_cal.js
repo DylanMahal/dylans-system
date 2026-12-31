@@ -83,7 +83,7 @@ function calRender(){const el=$('gcal');if(!el)return;
     clearInterval(calTick);return}
   const n=days.length,lists=days.map(d=>{const all=calEvents(d);return {d,k:ymd(d),ad:all.filter(e=>e.ad),tm:calLay(all.filter(e=>!e.ad))}});
   const adN=Math.max(0,...lists.map(l=>l.ad.length));
-  const [h0,h1]=calSpan();const H=calH=calFS?Math.max(26,(innerHeight-(adN?150+adN*22:140))/(h1-h0)):48;
+  const [h0,h1]=calSpan();const cs=calFS?getComputedStyle(el):null,sp=cs?parseFloat(cs.paddingTop)+parseFloat(cs.paddingBottom):0;const H=calH=calFS?Math.max(26,(innerHeight-sp-(adN?150+adN*22:140))/(h1-h0)):48;
   const tz='GMT'+(()=>{const o=-now.getTimezoneOffset()/60;return o?(o>0?'+':'-')+pad(Math.abs(o)):''})();
   const cols=`grid-template-columns:${n===7&&innerWidth<700?38:52}px repeat(${n},minmax(0,1fr))`;
   el.innerHTML=top+`<div class="gc-head" style="${cols}"><span class="gc-tz">${tz}</span>${days.map(d=>`<button type="button" class="gc-dh${ymd(d)===tk?' today':''}" data-gcday="${ymd(d)}"><small>${DOW[d.getDay()].toUpperCase()}</small><b>${d.getDate()}</b></button>`).join('')}</div>
