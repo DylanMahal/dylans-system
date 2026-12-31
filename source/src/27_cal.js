@@ -53,7 +53,13 @@ function calShift(dir){if(calView==='m'){const d=calD(calK());d.setDate(1);d.set
 function calSetView(v,at){calView=v;LS.set('calView',v);if(at)calAt=at;calRender()}
 let calH=48;
 function calSpan(){let a=24,b=0;if(CAL)(CAL.ev||[]).concat(CAL.one||[]).forEach(x=>{if(calM(x).ad)return;a=Math.min(a,Math.floor(calMin(x[3])/60));b=Math.max(b,Math.ceil((calMin(x[4])||1440)/60))});if(a>=b){a=8;b=24}return [a,b]}
-function calFull(on){const el=$('gcal');if(!el)return;calFS=on==null?!calFS:on;el.classList.toggle('fs',calFS);document.body.classList.toggle('gcal-fs',calFS);calScrolled=false;calRender()}
+/* full screen lifts the calendar out to <body>: inside the page, a parent's transform or z-index traps a fixed element under the header.
+   A same-height stand-in keeps its place, so the page doesn't jump. */
+let calHold=null;
+function calFull(on){const el=$('gcal');if(!el)return;calFS=on==null?!calFS:on;
+  if(calFS&&!calHold){calHold=document.createElement('div');calHold.style.height=el.offsetHeight+'px';el.replaceWith(calHold);document.body.appendChild(el)}
+  else if(!calFS&&calHold){calHold.replaceWith(el);calHold=null}
+  el.classList.toggle('fs',calFS);document.body.classList.toggle('gcal-fs',calFS);calScrolled=false;calRender()}
 
 /* ---------- render ---------- */
 function calChip(ev,k){return `<button type="button" class="gc-chip" data-gce="${k}|${esc(calKey(ev))}" style="background:${calCol(ev)}">${esc(ev.t)}</button>`}

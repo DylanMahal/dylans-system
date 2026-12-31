@@ -14,7 +14,7 @@ $('tabs').innerHTML=NAV.map(([v,l,ic],i)=>`<button type="button" data-v="${v}" t
 $('bnav').innerHTML=NAV.map(([v,l,ic])=>`<button type="button" data-v="${v}"><i>${NVI(ic)}</i><span>${l}</span></button>`).join('')+'<span class="bnind" id="bnind"></span>';
 function bnShow(v,smooth){const b=$('bnav'),nb=b&&b.querySelector(`button[data-v="${v}"]`);if(!nb||b.scrollWidth<=b.clientWidth+2)return;const x=nb.offsetLeft-(b.clientWidth-nb.offsetWidth)/2;b.scrollTo({left:Math.max(0,x),behavior:smooth?'smooth':'auto'})}
 let cur=null,goTok=0;
-function go(v,fromHash,dirHint){if(typeof inkExitFull==="function")inkExitFull();
+function go(v,fromHash,dirHint){if(typeof inkExitFull==="function")inkExitFull();if($('gcal')&&$('gcal').classList.contains('fs'))calFull(false);
   let sub=null;if(typeof v==='string'&&v.includes('/')){const z=v.split('/');v=z[0];sub=z[1]||null}
   if(!VIEWS.some(x=>x[0]===v))v=HOME;if(v===cur){const NXS=window.NX_SUB||{};if(sub&&NXS[v])NXS[v](sub);return}
   const oi=VIEWS.findIndex(x=>x[0]===cur),ni=VIEWS.findIndex(x=>x[0]===v);const dir=dirHint||(oi<0?0:ni>oi?1:-1);cur=v;

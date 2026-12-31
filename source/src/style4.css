@@ -566,3 +566,6 @@ html body .meta .iconbtn{width:36px!important;height:36px!important;min-width:36
 
 /* small buttons: keep the .sm layout grid off them */
 .btn.sm{display:inline-flex;align-items:center;justify-content:center;gap:6px;line-height:1;grid-template-columns:none}
+/* full-screen calendar: solid, clear of the status bar and home indicator */
+.gcal.fs{background:#0a0a0a!important;border:0!important;margin:0!important;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)!important}
+.gcal.fs .gc-top{padding:12px 14px 10px!important}

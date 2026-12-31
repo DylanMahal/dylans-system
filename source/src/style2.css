@@ -760,11 +760,10 @@ body:not(.fx) .rlb{animation:none}
 /* fullscreen calendar */
 .gc-fs{margin-left:4px}
 body.gcal-fs{overflow:hidden}
-.gcal.fs{position:fixed;inset:0;z-index:70;border-radius:0;border:0;display:flex;flex-direction:column;animation:gcfs .18s ease}
+.gcal.fs{position:fixed;inset:0;z-index:54;border-radius:0;border:0;display:flex;flex-direction:column;animation:gcfs .18s ease}
 .gcal.fs .gc-scroll{max-height:none;flex:1;min-height:0}
 .gcal.fs .gc-body{min-height:100%}
 @keyframes gcfs{from{opacity:0;transform:scale(.99)}}
-@media (max-width:700px){.gcal.fs .gc-top{padding-top:max(12px,env(safe-area-inset-top))}}
 
 /* calendar: all-day row, tasks, month view, editor extras */
 .gc-adr{display:grid;border-bottom:1px solid #333537}
