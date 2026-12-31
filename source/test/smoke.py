@@ -39,6 +39,7 @@ def seed():
     S['people/log'] = {'log': [{'pid': 'p2', 'kind': 'visit', 'at': d(3) + 'T12:00:00Z', 'day': d(3)}]}
     # for the core-flow checks
     S['habits/list'] = {'list': [{'id': 'h1', 'n': 'Test habit', 'ic': '*', 'col': '#05d9e8', 'type': 'daily', 'q': 1, 'created': d(30)}]}
+    S['alter/list'] = {'egos': [{'id': 'e1', 'name': 'Test ego', 'tag': 'a test line', 'theme': 'athlete'}]}
     S['food/profile'] = {'sex': 'm', 'age': 30, 'hcm': 180, 'kg': 80, 'act': 1.4, 'rate': -0.5}
     S['gym/active'] = {'id': 'smoke-1', 'name': 'Test', 'startedAt': dk.isoformat() + 'T10:00:00Z', 'note': '',
                        'ex': [{'id': 'bench press', 'n': 'Bench Press', 'rest': 0, 'note': '', 'sets': [{'t': 'n', 'kg': '', 'r': '', 'done': False}]}]}
@@ -194,6 +195,19 @@ async def run(base):
             if info['over']: bad.append('wider than the screen (sideways scroll)')
             print(f"  {'FAIL' if bad else 'ok  '} body {v:13} {'; '.join(bad)}")
             if bad: fails.append(('body ' + v, '; '.join(bad)))
+        async def playlist():
+            await pg.evaluate("location.hash='#alter'"); await pg.wait_for_timeout(1500)
+            await pg.click('.ax-row[data-i="0"]'); await pg.wait_for_timeout(1500)
+            if os.environ.get('SHOT'): await pg.screenshot(path=os.environ['SHOT'] + '.unset.png')
+            await pg.click('#aeMus'); await pg.fill('#aeP', 'https://example.com/?list=PLbad'); await pg.click('#aeOk')
+            if await pg.input_value('#aeP'): raise Exception('accepted a link that is not a playlist')
+            await pg.fill('#aeP', 'https://music.youtube.com/playlist?list=PLsmoke_1-x&si=abc')
+            if os.environ.get('SHOT'): await pg.wait_for_timeout(600); await pg.screenshot(path=os.environ['SHOT'] + '.edit.png')
+            await pg.click('#aeOk'); await pg.wait_for_timeout(800)
+            if os.environ.get('SHOT'): await pg.screenshot(path=os.environ['SHOT'] + '.set.png')
+            h = await pg.get_attribute('#aeMus', 'href')
+            if h != 'https://music.youtube.com/playlist?list=PLsmoke_1-x': raise Exception('playlist button opens ' + str(h))
+        await flow('playlist', playlist, lambda: ((KV.get('alter/list') or {}).get('egos') or [{}])[0].get('mus') == 'PLsmoke_1-x')
         await b.close()
     return fails
 

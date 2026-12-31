@@ -1150,6 +1150,8 @@ body.vfullon{overflow:hidden}
 @media (min-width:2300px){html.is-pc{--pcz:1.35}}
 /* tiny add control on boards */
 .aeacts{display:inline-flex;gap:8px}
+.aenav .aemus{box-sizing:border-box}
+.aemus:not([target]){opacity:.5}
 .mtop{display:flex;justify-content:flex-end;margin:0 0 8px}
 .aadd{all:unset;cursor:pointer;font-size:13px;line-height:1;min-width:14px;text-align:center;padding:5px 9px;opacity:.55;border:1px solid currentColor;border-radius:999px}
 .aadd:hover{opacity:1}
