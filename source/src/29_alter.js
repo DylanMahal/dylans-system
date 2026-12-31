@@ -154,17 +154,25 @@ async function renderMotivation(){const el=$('g-motivation');if(!el)return;
   el.onclick=e=>{const p=e.target.closest('.apin');if(!p)return;const n=Date.now();
     if(lp===p&&n-lt<340){lt=0;lp=null;aPeekOpen(p,true);return}
     lt=n;lp=p;const v=p.querySelector('video');if(v)aSound(v)}}
+/* each ego's own playlist: only the list id is kept (on the ego in alter/list), the button opens it in YouTube Music */
+const aListId=u=>{const m=/[?&]list=([\w-]{2,})/.exec(u)||/\/browse\/VL([\w-]{2,})/.exec(u);return m&&/^(https?:\/\/)?([\w-]+\.)*(youtube\.com|youtu\.be)\//i.test(u)?m[1]:''};
+const aMusUrl=id=>'https://music.youtube.com/playlist?list='+encodeURIComponent(id);
+const aMusBtn=cls=>{const id=(ALTER.egos.find(e=>e.id===AE.id)||{}).mus;
+  return `<a class="${cls} aemus" id="aeMus" ${id?`href="${esc(aMusUrl(id))}" target="_blank" rel="noopener"`:'href="#"'} aria-label="${id?'open playlist':'set playlist'}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg></a>`};
 function aEdit(ego){const e=ego||{id:rid(),name:'',tag:'',theme:'ghost',notes:''};
   openSheet(ego?'edit alter ego':'new alter ego',`<div class="gc-form">
     <input id="aeN" class="gc-in big" placeholder="Name" value="${esc(e.name)}" autocomplete="off">
     <input id="aeT" class="gc-in" placeholder="One line: who is he?" value="${esc(e.tag)}" autocomplete="off">
+    <input id="aeP" class="gc-in" type="url" placeholder="YouTube Music playlist link" value="${e.mus?esc(aMusUrl(e.mus)):''}" autocomplete="off">
     <div class="athemes" id="aeTh">${Object.entries(ATHEME).map(([k,t])=>`<button type="button" data-th="${k}" class="${k===e.theme?'on':''}" style="--ac:${t.ac};--abg:${t.bg}"><i></i>${t.n}</button>`).join('')}</div>
     <div class="bigbtns"><button class="btn p" type="button" id="aeOk">${ego?'Save':'Create'}</button>${ego?'<button class="btn" type="button" id="aeDel">Delete</button>':''}</div></div>`);
   let th=e.theme;
   $('sheetBody').onclick=ev=>{const t=ev.target.closest('[data-th]');
     if(t){th=t.dataset.th;$('aeTh').querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===t));return}
-    if(ev.target.id==='aeOk'){e.name=$('aeN').value.trim()||'untitled';e.tag=$('aeT').value.trim();e.theme=th;
-      if(!ego)ALTER.egos.push(e);aSave();closeSheet();if(AEGO)aRenderEgo();else renderAlter()}
+    if(ev.target.id==='aeOk'){const pl=$('aeP').value.trim(),mus=aListId(pl);
+      if(pl&&!mus){$('aeP').value='';$('aeP').placeholder='Not a playlist link, paste it again';$('aeP').focus();return}
+      e.mus=mus;e.name=$('aeN').value.trim()||'untitled';e.tag=$('aeT').value.trim();e.theme=th;
+      if(!ego)ALTER.egos.push(e);if(AE&&AE.id===e.id)Object.assign(AE,{name:e.name,tag:e.tag,theme:e.theme});aSave();closeSheet();if(AEGO)aRenderEgo();else renderAlter()}
     if(ev.target.id==='aeDel')aDeleteEgo(e)};
   setTimeout(()=>$('aeN')&&$('aeN').focus(),60)}
 function aDeleteEgo(e){openSheet('delete '+e.name+'?',`<div class="gc-det"><p>This removes the alter ego, its writing and every pinned image and clip. It can't be undone.</p>
@@ -264,7 +272,7 @@ function aRenderEgo(){const el=$('v-alter');if(!el||!AE)return;if(CLEAN)return a
   el.className=aBase(el)+' aego fx-'+t.fx+' sk-'+sk;el.setAttribute('style',`--ac:${t.ac};--abg:${t.bg};--afg:${t.fg};--af:${t.f}`);
   const items=AE.items||[];const nm=esc(AE.name||'');
   const mini=`<span class="aemini"><b>${nm}</b><i>${esc(AE.tag||t.n)}</i></span>`;
-  const head=`<div class="aehead"><div class="aenav"><button type="button" class="aeback" id="aeBack">‹</button>${mini}<span class="aeacts"><button type="button" class="aeback" id="aeAdd" aria-label="add pics or videos">+</button><button type="button" class="aeback" id="aeEdit">Edit</button></span></div></div>`;
+  const head=`<div class="aehead"><div class="aenav"><button type="button" class="aeback" id="aeBack">‹</button>${mini}<span class="aeacts"><button type="button" class="aeback" id="aeAdd" aria-label="add pics or videos">+</button><button type="button" class="aeback" id="aeEdit">Edit</button>${aMusBtn('aeback')}</span></div></div>`;
   el.classList.add('aenter');setTimeout(()=>el.classList.remove('aenter'),620);el.innerHTML=head+
     `<div class="aenotes"><i class="aenb"></i><textarea id="aeNotes" placeholder="${esc(APH[sk]||APH.ghost)}">${esc(AE.notes||'')}</textarea><span class="aesave" id="aeSaved"></span></div>
      <div class="aboardwrap" id="aBoard">${aBoardHTML(sk,items)}</div>`;
@@ -277,7 +285,7 @@ function aRenderEgoB(el){const items=AE.items||[];const L=ALTER.egos;const ix=Ma
   el.innerHTML=`<div class="eg">
     <header class="eg-hero">
       <nav class="eg-top"><button type="button" class="eg-back" id="aeBack" aria-label="back to alter egos"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
-        <span class="eg-acts"><button type="button" id="aeAdd" aria-label="add pics or videos">Add</button><button type="button" id="aeEdit">Edit</button></span></nav>
+        <span class="eg-acts"><button type="button" id="aeAdd" aria-label="add pics or videos">Add</button><button type="button" id="aeEdit">Edit</button>${aMusBtn('eg-mus')}</span></nav>
       <div class="eg-title"><span class="eg-n">${String(ix+1).padStart(2,'0')}</span><h1 style="--n:${Math.max(4,String(AE.name||'untitled').length)}">${esc(AE.name||'untitled')}</h1>${AE.tag?`<p>${esc(AE.tag)}</p>`:''}</div>
     </header>
     <section class="eg-board"><div class="aboardwrap" id="aBoard">${items.length?`<div class="aboard eg-grid">${items.map((it,i)=>aTile(it,i)).join('')}</div>`:'<div class="eg-empty">Nothing pinned yet.</div>'}</div></section>
@@ -314,6 +322,7 @@ function aSound(v){document.querySelectorAll('video').forEach(o=>{if(o!==v&&!o.m
   else aMute(v)}
 function aBindEgo(){
   $('aeBack').onclick=aBack;
+  $('aeMus').onclick=ev=>{const e=ALTER.egos.find(x=>x.id===AEGO);if(e&&e.mus)return;ev.preventDefault();if(e){aEdit(e);$('aeP').focus()}};
   $('aeAdd').onclick=()=>{const ego=AE.id;aAddMedia(ego,$('aeAdd'),its=>{if(!AE||AE.id!==ego)return;AE.items=(AE.items||[]).concat(its);aSaveEgo();aRenderEgo()})};$('aeEdit').onclick=()=>aEdit(ALTER.egos.find(e=>e.id===AEGO));
   const ta=$('aeNotes');let tmr=null;
   if(ta)ta.oninput=()=>{AE.notes=ta.value;$('aeSaved').textContent='…';clearTimeout(tmr);tmr=setTimeout(()=>{aSaveEgo();$('aeSaved').textContent='saved';setTimeout(()=>{if($('aeSaved'))$('aeSaved').textContent=''},1500)},800)};
