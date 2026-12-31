@@ -75,7 +75,7 @@ let MOOD_DL={};
 const MOOD_FL={sleep80:'Sleep score 80+',short:'Slept under 6 h',trained:'Trained',steps8:'8k+ steps',brick2:'Bricked 2 h+',focus2:'Focus 2 h+',plan80:'Plan 80%+',screen4:'Screen time 4 h+',people:'Talked to someone close',medfocus:'Meds focus 8+'};
 function moodEffects(day){const keys=Object.keys(day).filter(k=>k>=addDays(DAYK,-90)&&day[k].m!=null);const out=[];const LB={...MOOD_DL,...MOOD_FL};
   Object.keys(LB).forEach(f=>{const yes=keys.filter(k=>day[k].f&&day[k].f[f]===true).map(k=>day[k].m),no=keys.filter(k=>day[k].f&&day[k].f[f]===false).map(k=>day[k].m);
-    if(yes.length>=5&&no.length>=5){const d=nxAvg(yes)-nxAvg(no);if(Math.abs(d)>=.3)out.push({f,l:LB[f],d,n:yes.length,a:nxAvg(yes),b:nxAvg(no)})}});
+    if(yes.length>=10&&no.length>=10){const d=nxAvg(yes)-nxAvg(no);if(Math.abs(d)>=.3)out.push({f,l:LB[f],d,n:yes.length,a:nxAvg(yes),b:nxAvg(no)})}});
   out.sort((a,b)=>Math.abs(b.d)-Math.abs(a.d));return out.filter(x=>x.d>0).slice(0,8).concat(out.filter(x=>x.d<0).slice(0,8))}
 function moodTwoLine(a,b,w=330,h=110){const pl=2,pr=22,pt=6,pb=16,W=w-pl-pr,H=h-pt-pb,X=i=>pl+i*W/Math.max(1,a.length-1),Y=v=>pt+H-v/10*H;
   let s=`<svg viewBox="0 0 ${w} ${h}" width="100%" style="display:block" role="img" aria-label="mood and energy">`;
@@ -99,7 +99,7 @@ async function renderMood(){const el=$('jPaneM');if(!el)return;
       <div class="nx-split"><span class="nx-s">Days with check-ins</span><b class="num" style="font-size:14px">${cks} of 30</b></div>
     </div></div>
   <div class="nx-card"><div class="nx-h"><span>Last 30 days</span><em><span style="color:${NXC.green}">●</span> mood &nbsp;<span style="color:${NXC.yellow}">●</span> energy</em></div>${m30.some(v=>v!=null)?moodTwoLine(m30,e30,Math.max(330,Math.min(1280,innerWidth-48)),innerWidth>700?170:110):'<div class="nx-s">No check-ins yet.</div>'}</div>
-  <div class="nx-card"><div class="nx-h"><span>What moves your mood</span><em>last 90 days</em></div>
+  <div class="nx-card"><div class="nx-h"><span>Possible links</span><em>last 90 days</em></div>
     ${eff.length?`<div style="display:grid;gap:10px">${eff.map(x=>{const pc=Math.min(Math.abs(x.d)/mx,1)*50,col=x.d>0?NXC.green:NXC.red;return `<div class="nx-hb"><span style="color:#d1d1d6;line-height:1.2">${esc(x.l)}<br><small style="color:#6e6e73;font-size:10.5px">${x.n} days ${x.a.toFixed(1)} vs ${x.b.toFixed(1)}</small></span><div><div style="position:absolute;left:50%;top:-4px;bottom:-4px;width:1px;background:rgba(255,255,255,.16)"></div><div style="position:absolute;left:${x.d>0?50:50-pc}%;width:${pc}%;top:0;bottom:0;border-radius:5px;background:${col}"></div></div><b style="text-align:right;color:${col}">${nxSign(x.d)}</b></div>`}).join('')}</div>`
       :'<div class="nx-s">Not enough check-ins yet.</div>'}
     <div class="nx-xs" style="margin-top:14px"></div></div>

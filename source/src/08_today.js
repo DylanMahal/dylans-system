@@ -59,8 +59,8 @@ function renderToday(){if(typeof renderTodayTasks==='function')renderTodayTasks(
   $('pWd').setAttribute('aria-pressed',planKind==='weekday');$('pWe').setAttribute('aria-pressed',planKind==='weekend');
   const gym=isGym();
   const tdate=L.toLocaleDateString('en-GB',{weekday:'short',day:'2-digit',month:'short'}).toUpperCase();
-  const late=mins(new Date())<300;
-  $('dateline').innerHTML=`<span class="chipy">${planKind==='weekend'?'Weekend':'Weekday'} plan</span>${gym?`<button class="chipy hot" type="button" data-go="gym">Gym day ${gymTypeFor()} <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button>`:''}${planKind==='weekday'&&!gym?'<span class="chipy">Rest day dinner 19:30</span>':''}${late?'<span class="chipy hot">after midnight still logging '+esc(DOWN)+'</span>':''}`;
+  const late=mins(new Date())<300,din=visibleItems().find(i=>i.t!=null&&/dinner/i.test(i.item||''));
+  $('dateline').innerHTML=`<span class="chipy">${planKind==='weekend'?'Weekend':'Weekday'} plan</span>${gym?`<button class="chipy hot" type="button" data-go="gym">Gym day ${gymTypeFor()} <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg></button>`:''}${planKind==='weekday'&&!gym&&din?`<span class="chipy">Rest day dinner ${fmtM(din.t)}</span>`:''}${late?'<span class="chipy hot">after midnight still logging '+esc(DOWN)+'</span>':''}`;
   $('strip').innerHTML=blocks.map(b=>`<button type="button" data-b="${b.bi}" style="flex:${Math.max(b.e-b.s,20)}"><span class="t num">${fmtM(b.s)}</span><span class="n">${esc(b.short.toLowerCase())}</span><span class="fill"></span></button>`).join('')+`<span class="nowline" id="nowline"></span>`;
   const open=new Set([...document.querySelectorAll('#blocks .blk.open')].map(e=>e.dataset.b));
   $('blocks').innerHTML=blocks.map(b=>{const its=b.items.filter(onToday).map(eff);
@@ -124,19 +124,21 @@ function tickNow(force){if(booted&&dayCheck())return;if(!M||!M.plans||!M.plans[p
   const blocks=M.plans[planKind];const cur=blocks.find(b=>m>=b.s&&m<b.e);
   const vis=visibleItems().filter(i=>i.t!==null).sort((a,b)=>a.t-b.t);
   const past=vis.filter(i=>i.t<=m);const nowT=past.length?past[past.length-1].t:null;const nowItems=vis.filter(i=>i.t===nowT);const next=vis.find(i=>i.t>m);
-  const sleeping=m>=1440||m<480;
-  $('nowBlk').textContent=cur?fmtM(cur.s)+'–'+fmtM(cur.e):(sleeping?'00:00–08:00':'');
-  const nowName=sleeping&&m>=1440?'sleep lights out was 00:00':cur?cur.short.toLowerCase():'free time';
+  /* bed and wake come from the plan: the end of its last block, and the start of the first block of the day you wake up on */
+  const first=B=>{const S=(B||[]).map(b=>b.s).filter(s=>s>=300);return S.length?Math.min(...S):480},today0=first(blocks),up=m<today0?today0:first(M.plans[planFor(addDays(DAYK,1))]),bed=blocks.length?Math.max(...blocks.map(b=>b.e)):1440;
+  const sleeping=m>=bed||m<today0;
+  $('nowBlk').textContent=cur?fmtM(cur.s)+'–'+fmtM(cur.e):(sleeping?fmtM(bed)+'–'+fmtM(up):'');
+  const nowName=sleeping&&m>=bed?'sleep lights out was '+fmtM(bed):cur?cur.short.toLowerCase():'free time';
   if($('nowItem').dataset.v!==nowName){$('nowItem').dataset.v=nowName;scramble($('nowItem'),nowName)}
-  $('nowSub').textContent=nowItems.length&&!sleeping?`${fmtM(nowT)} ${nowItems.slice(0,3).map(i=>i.item).join(', ')}${nowItems.length>3?' +'+(nowItems.length-3):''}`:(sleeping?'next up is the 08:00 wake':'');
+  $('nowSub').textContent=nowItems.length&&!sleeping?`${fmtM(nowT)} ${nowItems.slice(0,3).map(i=>i.item).join(', ')}${nowItems.length>3?' +'+(nowItems.length-3):''}`:(sleeping?`next up is the ${fmtM(up)} wake`:'');
   if(next){const dt=next.t-m;const prev=nowT??(cur?cur.s:m);const same=vis.filter(i=>i.t===next.t);const nn=same.length>1?`${next.item} +${same.length-1}`:next.item;
     if($('nextItem').dataset.v!==nn){$('nextItem').dataset.v=nn;scramble($('nextItem'),nn)}
     $('nextAt').textContent=fmtM(next.t);$('eta').textContent=dt>=60?`${Math.floor(dt/60)}h${pad(dt%60)}`:`${dt}m`;$('etaBar').style.width=Math.min(100,Math.max(2,(m-prev)/Math.max(1,next.t-prev)*100))+'%';
-  }else{$('nextItem').textContent='wake 08:00';$('nextAt').textContent='08:00';const dt=(1440+480-m)%1440;$('eta').textContent=`${Math.floor(dt/60)}h${pad(dt%60)}`;$('etaBar').style.width='100%'}
+  }else{$('nextItem').textContent='wake '+fmtM(up);$('nextAt').textContent=fmtM(up);const dt=(2880+up-m)%1440;$('eta').textContent=`${Math.floor(dt/60)}h${pad(dt%60)}`;$('etaBar').style.width='100%'}
   const btns=[...$('strip').querySelectorAll('button')];btns.forEach(b=>{const bl=blocks[+b.dataset.b];b.classList.toggle('cur',bl===cur);b.classList.toggle('past',m>=bl.e)});
   const nl2=$('nowline');if(nl2){const tot=btns.reduce((s,b)=>s+parseFloat(b.style.flex),0);let acc=0,pos=null;for(const b of btns){const bl=blocks[+b.dataset.b];const w=parseFloat(b.style.flex);if(m>=bl.s&&m<bl.e){pos=acc+(m-bl.s)/(bl.e-bl.s)*w;break}acc+=w}if(pos===null)pos=m<blocks[0].s?0:tot;const pc=tot?pos/tot*100:0;nl2.style.left=`calc(${pc}% - 1px)`;nl2.style.display=tot?'':'none';nl2.classList.toggle('atl',pc<4);nl2.classList.toggle('atr',pc>96)}
   document.querySelectorAll('#blocks .blk').forEach(el=>{const bl=blocks[+el.dataset.b];const isCur=bl===cur;el.classList.toggle('cur',isCur);if(isCur&&firstNow){el.classList.add('open');el.querySelector('.bh').setAttribute('aria-expanded',true)}});
-  if(firstNow&&!cur){if(sleeping&&m>=1440){const all=document.querySelectorAll('#blocks .blk');all.length&&all[all.length-1].classList.add('open')}else{const f=document.querySelector('#blocks .blk');f&&f.classList.add('open')}}
+  if(firstNow&&!cur){if(sleeping&&m>=bed){const all=document.querySelectorAll('#blocks .blk');all.length&&all[all.length-1].classList.add('open')}else{const f=document.querySelector('#blocks .blk');f&&f.classList.add('open')}}
   firstNow=false;
   document.querySelectorAll('#blocks .it').forEach(el=>el.classList.toggle('nowit',el.dataset.t!==''&&+el.dataset.t===nowT&&!sleeping));
 }

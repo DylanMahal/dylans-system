@@ -314,7 +314,7 @@ function mDiary(k){const rows=[];mItems(k).forEach(it=>{const lg=it.log||[],dy=m
   $('mBody').onclick=e=>{const b=e.target.closest('[data-mkey]');if(b)mEntry(k,b.dataset.mkey)}}
 /* ---- wrapped: your top 5, best episodes, year highlights ---- */
 /* an entry counts towards a year only if one of its dates falls in it (or it's being watched right now) */
-const mInYr=(it,Y)=>[it.start,it.fin,...(it.log||[]).map(l=>l.d)].some(d=>(d||'').startsWith(Y))||(it.st==='cur'&&Y===String(new Date().getFullYear()));
+const mDated=(it,Y)=>[it.start,it.fin,...(it.log||[]).map(l=>l.d)].some(d=>(d||'').startsWith(Y)),mInYr=(it,Y)=>mDated(it,Y)||(it.st==='cur'&&Y===String(new Date().getFullYear()));
 const mFinYr=(it,Y)=>(it.fin||'').startsWith(Y)?it.fin:((it.log||[]).map(l=>l.d).find(d=>(d||'').startsWith(Y))||null);
 const mFinD=it=>it.fin||((it.log||[]).map(l=>l.d).filter(Boolean).sort().pop())||null;
 const mHas=v=>v!=null&&v!=='';
@@ -338,7 +338,9 @@ function mWrapped(k,ALL,yr){const max=MK[k].stars,K=MK[k],U=k==='movies'||k==='g
    ${fins.length?`<div class="wr2-l">Finished by month</div><div class="ms-cols m12">${months.map((v,i)=>`<div class="${i===bm&&v?'hi':''}"><span class="num">${v||''}</span><i style="height:${v?Math.max(6,v/mmx*100):3}%"></i><em>${'JFMAMJJASOND'[i]}</em></div>`).join('')}</div>`:''}</div>`}
 
 function mStats(k){const all=mItems(k),K=MK[k],max=K.stars,now=new Date().getFullYear();
-  const years=[];for(let y=now;y>=2026;y--)years.push(y);if(!years.length)years.push(now);if(!years.includes(mStats.yr))mStats.yr=years[0];
+  const years=[];for(let y=now;y>=2026;y--)years.push(y);if(!years.length)years.push(now);
+  /* the year you picked, or else the last one with something in it */
+  const yr=years.includes(mStats.pick)?mStats.pick:years.find(y=>all.some(it=>mDated(it,String(y))))||years[0];
   const done=all.filter(x=>x.st==='done'),rated=all.filter(x=>mHas(x.rating)),avg=rated.length?rated.reduce((a,x)=>a+ +x.rating,0)/rated.length:null;
   const units=all.reduce((a,x)=>a+(+x.prog||0),0),hrs=mHrs(k,all);
   const buckets=max===10?[...Array(10)].map((_,i)=>i+1):[...Array(10)].map((_,i)=>(i+1)/2);
@@ -349,8 +351,8 @@ function mStats(k){const all=mItems(k),K=MK[k],max=K.stars,now=new Date().getFul
   const byYr={};done.forEach(x=>{const d=mFinD(x);if(d)byYr[d.slice(0,4)]=(byYr[d.slice(0,4)]||0)+1});const yk=Object.keys(byYr).sort().slice(-8),ymx=Math.max(1,...yk.map(y=>byYr[y]));
   const tile=(l,v,sub)=>`<div class="ms-tile"><span>${l}</span><b class="num">${v}</b>${sub?`<small>${sub}</small>`:''}</div>`;
   $('mBody').innerHTML=`<div class="ms">
-  <div class="ms-hd"><b>Wrapped</b>${years.length>1?`<div class="ms-yrs">${years.map(y=>`<button type="button" data-wy="${y}" aria-pressed="${y===mStats.yr}">${y}</button>`).join('')}</div>`:''}</div>
-  ${mWrapped(k,all,mStats.yr)}
+  <div class="ms-hd"><b>Wrapped</b>${years.length>1?`<div class="ms-yrs">${years.map(y=>`<button type="button" data-wy="${y}" aria-pressed="${y===yr}">${y}</button>`).join('')}</div>`:''}</div>
+  ${mWrapped(k,all,yr)}
   <div class="ms-hd"><b>All time</b></div>
   <div class="ms-tiles">${tile('Completed',done.length)}${tile('Mean score',avg==null?'–':kgs(Math.round(avg*100)/100),avg==null?'':max===10?'out of 10':'out of 5')}${K.unit?tile(mTitle(K.units),units.toLocaleString('en-GB')):''}${hrs!=null?tile('Days watched',(hrs/24).toFixed(1),Math.round(hrs)+' hours'):tile('In library',all.length)}</div>
   ${st.length?`<div class="ms-card"><div class="ms-ch"><b>Status</b><span>${all.length} total</span></div><div class="ms-stack">${st.map(o=>`<i style="flex:${o.n};background:${MSC[o.s]}"></i>`).join('')}</div><div class="ms-leg">${st.map(o=>`<span><i style="background:${MSC[o.s]}"></i>${esc(mTitle(o.l))}<b class="num">${o.n}</b></span>`).join('')}</div></div>`:''}
@@ -359,5 +361,5 @@ function mStats(k){const all=mItems(k),K=MK[k],max=K.stars,now=new Date().getFul
   <div class="ms-card"><div class="ms-ch"><b>Top genres</b></div>${gl.length?`<div class="ms-hbars">${gl.map(([g,v])=>`<div><span>${esc(g)}</span><div><i style="width:${v/gmx*100}%"></i></div><b class="num">${Math.round(v/gtot*100)}%</b></div>`).join('')}</div>`:`<div class="ms-none">Not enough titles yet.</div>`}</div>
   ${top.length?`<div class="ms-card ms-list"><div class="ms-ch"><b>Highest rated</b></div>${top.map((it,i)=>`<button type="button" data-mkey="${esc(it.key)}"><i class="num">${i+1}</i>${poster(it,'msp')}<span><b>${esc(it.title)}</b><small>${[it.year,it.series?'whole series':it.kind].filter(Boolean).map(esc).join(' ')}</small></span><em class="num">${max===10?kgs(it.rating):stars(it.rating,max)}</em></button>`).join('')}</div>`:''}
   </div>`;
-  $('mBody').onclick=e=>{const y=e.target.closest('[data-wy]');if(y){mStats.yr=+y.dataset.wy;mStats(k);return}const b=e.target.closest('[data-mkey]');if(b)mEntry(k,b.dataset.mkey)}}
+  $('mBody').onclick=e=>{const y=e.target.closest('[data-wy]');if(y){mStats.pick=+y.dataset.wy;mStats(k);return}const b=e.target.closest('[data-mkey]');if(b)mEntry(k,b.dataset.mkey)}}
 initMediaNav();

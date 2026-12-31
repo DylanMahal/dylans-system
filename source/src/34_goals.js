@@ -65,6 +65,7 @@ NX_SUB.goals=s=>{if(s==='review')go('week/month')};
    if-then plan for the main obstacle (implementation intentions / WOOP, Gollwitzer & Sheeran, Oettingen).
    Setup is one short sheet: what, how it's measured. */
 const G_TRACK=[['man','I’ll update it'],['weight','Bodyweight'],['waist','Waist'],['e1rm','A lift (e1RM)'],['sleep','Sleep score'],['mood','Mood'],['leet','LeetCode solved'],['apps','Applications sent']];
+const G_OLD=['leet','apps'];/* no longer offered for a new goal. A goal that has one keeps it */
 const G_AREA_OF={weight:'Body',waist:'Body',e1rm:'Strength',sleep:'Sleep',mood:'Mind',leet:'Career',apps:'Career'};
 function gCard(g){const s=gState(g),w=g.woop||{};
   let body='';
@@ -108,7 +109,7 @@ function goalEdit(id){const ex=id&&GOALS.goals.find(x=>x.id===id);
     <div class="g2-lab">Measured by</div>
     <div class="g2-ty" id="gTy">${[['num','A number'],['ms','Steps'],['bin','Done or not']].map(([k,l])=>`<button type="button" data-ty="${k}" aria-pressed="${ty===k}">${l}</button>`).join('')}</div>
     <div id="gNum" ${ty==='num'?'':'hidden'}>
-      <select class="inp" id="gS">${G_TRACK.map(([v,l])=>`<option value="${v}" ${v===g.src?'selected':''}>${l}</option>`).join('')}</select>
+      <select class="inp" id="gS">${G_TRACK.filter(([v])=>v===g.src||!G_OLD.includes(v)).map(([v,l])=>`<option value="${v}" ${v===g.src?'selected':''}>${l}</option>`).join('')}</select>
       <select class="inp" id="gK" ${g.src==='e1rm'?'':'hidden'}>${lifts.map(l=>`<option value="${esc(l.k)}" ${l.k===g.key?'selected':''}>${esc(l.n)}</option>`).join('')}</select>
       <div class="g2-nums"><label>Now<input class="inp num" id="gSt" type="number" inputmode="decimal" step="any" value="${esc(g.start)}"></label><span>→</span><label>Target<input class="inp num" id="gT" type="number" inputmode="decimal" step="any" value="${esc(g.target)}"></label><label>Unit<input class="inp" id="gU" value="${esc(g.src==='man'?g.unit||'':gUnit(g))}" placeholder="kg"></label></div>
     </div>

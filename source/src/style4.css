@@ -414,6 +414,7 @@ html body .meta .iconbtn{width:36px!important;height:36px!important;min-width:36
 #v-today .ttrow .ttmain b{line-height:22px!important}
 #v-today .ttrow .tmeta:empty{display:none}
 #v-today .ttblk .tempty{padding:12px 0 0!important}
+#v-today .ttblk .ttdue{padding:0!important}
 /* mood check-in: label, then its slider, groups evenly apart */
 #main #v-today .nx-today{margin:0!important}
 #main #v-today .nx-today>.nx-card{padding:var(--sp) 0!important}

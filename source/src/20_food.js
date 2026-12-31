@@ -8,6 +8,9 @@ const FEX=[['weights / gym',5],['walking',3.5],['incline treadmill walk',6],['ru
 let FPROF=null,FLIB={custom:[],meals:[],recent:[],fav:{}},FDAYS={},FFAST={cur:null,log:[]},FGEN=null,FV=LS.get('foodv')||'log',FD=null,foodLoaded=false;
 const fK=d=>'food/d-'+d;
 const fDay=d=>FDAYS[d]||(FDAYS[d]={m:{b:[],l:[],d:[],s:[]},ex:[],w:0,note:''});
+/* fin: when the day was marked complete, or minus when that was undone, so the later of two devices wins. The adaptive TDEE only uses complete
+   days, because a half-logged day looks like eating less. Days before F_FIN had no tick and count if anything was logged */
+const F_FIN='2027-01-01',fFin=d=>d<F_FIN||fDay(d).fin>0;
 const r1=x=>Math.round((+x||0)*10)/10;
 function fNum(e,k){if(e.quick)return +e['q'+k]||0;return (+e[k]||0)*(+e.g||0)/100}
 function fSum(list){const t={kcal:0,p:0,c:0,f:0,fi:0,su:0,na:0};list.forEach(e=>{t.kcal+=fNum(e,'k');t.p+=fNum(e,'p');t.c+=fNum(e,'c');t.f+=fNum(e,'f');t.fi+=fNum(e,'fi');t.su+=fNum(e,'su');t.na+=fNum(e,'na')});return t}
@@ -40,6 +43,7 @@ async function fSaveMerged(p,loc,fields){let rem=null,added=0;try{rem=await load
   if(rem)fields.forEach(f=>{const mine=fGet(loc,f)||[],have=new Set(mine.map(e=>e&&e.id)),base=FBASE[p+'|'+f];
     const extra=(fGet(rem,f)||[]).filter(e=>e&&e.id&&!have.has(e.id)&&!(base&&base.has(e.id)));if(extra.length){added+=extra.length;fSet(loc,f,mine.concat(extra))}});
   if(rem&&p==='food/lib'){loc.fav={...(rem.fav||{}),...(loc.fav||{})};if(rem.codes||loc.codes)loc.codes={...(rem.codes||{}),...(loc.codes||{})}}
+  if(rem&&Math.abs(rem.fin||0)>Math.abs(loc.fin||0)){loc.fin=rem.fin;added++}
   fSnap(p,loc,fields);save(p,loc);if(added&&cur==='food'&&!$('sheet').classList.contains('on'))renderFood()}
 const saveDay=d=>fSaveMerged(fK(d),fDay(d),DAYF);
 const saveLib=()=>fSaveMerged('food/lib',FLIB,LIBF);
@@ -77,9 +81,11 @@ function fLog(){const el=$('foodBody');FD=FD||DAYK;const x=fDay(FD),B=fBudget(),
   ${FMEALS.map(([m,lab])=>{const L=x.m[m]||[],s=fSum(L);return `<div class="panel fmeal"><div class="ph"><span class="tag">${lab}</span><span class="row" style="gap:6px"><span class="num fkc">${Math.round(s.kcal)} kcal</span><button class="iconbtn" type="button" data-fmenu="${m}">⋯</button></span></div><div class="pb">
     ${L.map((e,i)=>`<button type="button" class="frow" data-fe="${m}:${i}"><span><b>${esc(e.n)}</b><span class="dim">${esc(fAmt(e))}${e.b?' '+esc(e.b):''}</span></span><span class="num">${Math.round(fNum(e,'k'))}</span></button>`).join('')}
     <button class="addrow" type="button" data-fadd="${m}">+ Add food</button></div></div>`}).join('')}
+  ${FD>=F_FIN&&items.length?`<div class="panel fmeal"><div class="pb"><label class="fwk-auto fday"><input type="checkbox" class="sl-sw" id="fFin"${fFin(FD)?' checked':''}><span>Day complete</span></label></div></div>`:''}
   <div class="panel fmeal"><div class="ph"><span class="tag">Exercise</span><span class="num">${EX} kcal</span></div><div class="pb">${(x.ex||[]).map((e,i)=>`<button type="button" class="frow" data-fx="${i}"><span><b>${esc(e.n)}</b><span class="dim">${e.min?e.min+' min':''}</span></span><span class="num">${e.k}</span></button>`).join('')}<button class="addrow" type="button" id="fAddEx">+ Add exercise</button></div></div>
   <div class="panel"><div class="ph"><span class="tag">Water</span><span class="num">${x.w||0} / ${(FPROF&&FPROF.water)||2500} ml</span></div><div class="pb"><div class="fwater">${[...Array(Math.ceil(((FPROF&&FPROF.water)||2500)/250))].map((_,i)=>`<button type="button" class="${(x.w||0)>=(i+1)*250?'on':''}" data-fw="${(i+1)*250}" aria-label="${(i+1)*250} ml"></button>`).join('')}</div></div></div>
   <div class="panel"><div class="ph"><span class="tag">Notes</span></div><div class="pb"><textarea class="inp" id="fNote" rows="2" placeholder="How did today go?">${esc(x.note||'')}</textarea></div></div>`;
+  if($('fFin'))$('fFin').onchange=e=>{x.fin=e.target.checked?Date.now():-Date.now();saveDay(FD)};
   el.onclick=fLogClick;el.oninput=e=>{if(e.target.id==='fNote'){x.note=e.target.value;const fd=FD;clearTimeout(fLog.t);fLog.t=setTimeout(()=>saveDay(fd),600)}}}
 function fAutoMeal(){const h=new Date().getHours();return h>=5&&h<11?'b':h<15?'l':h>=17&&h<22?'d':'s'}
 function fAmt(e){if(e.quick)return CLEAN?'':'quick add';const q=+e.q||1;return e.u&&e.u!=='g'?`${r1(q)} × ${e.u}`:`${Math.round(e.g)} g`}
@@ -242,22 +248,22 @@ function fProgress(){const el=$('foodBody');const P=FPROF||{},B=fBudget(),T=fTar
   $('fWt').onsubmit=e=>{e.preventDefault();const kg=wtOk($('fWtIn'));if(!kg)return;WT.r.push({t:new Date().toISOString(),kg});save('body/wt',WT);if(typeof renderBody==='function')renderBody();fProgress()};
   if(!progLoaded)progLoad().then(()=>{if(FV==='progress'&&cur==='food')fProgress()}).catch(e=>console.warn(e));else progBind(el,()=>{if(FV==='progress')fProgress()});
   const ta=$('fTdeeAuto');if(ta)ta.onchange=()=>{FPROF={...(FPROF||{}),tdeeAuto:ta.checked};save('food/profile',FPROF);renderFood()}}
-/* adaptive TDEE: what you actually ate on logged days, minus the energy in the change of your 7-day average weight (7700 kcal per kg) */
+/* adaptive TDEE: what you actually ate on complete days, minus the energy in the change of your 7-day average weight (7700 kcal per kg) */
 function fAdapt(days=28){const ma=wtMA().filter(x=>x.d>=addDays(DAYK,-days)&&x.d<DAYK);
-  const ks=[];for(let i=days;i>=1;i--){const k=addDays(DAYK,-i);if(FDAYS[k]&&dayItems(k).length)ks.push(k)}
+  const ks=[];for(let i=days;i>=1;i--){const k=addDays(DAYK,-i);if(FDAYS[k]&&dayItems(k).length&&fFin(k))ks.push(k)}
   if(ks.length<10)return {need:10-ks.length,n:ks.length};if(ma.length<2||pgDays(ma[0].d,ma[ma.length-1].d)<10)return {needW:1,n:ks.length};
   const eat=avg(ks.map(k=>fSum(dayItems(k)).kcal));const tx=d=>pgDays(ma[0].d,d);const n=ma.length,mx=ma.reduce((a,p)=>a+tx(p.d),0)/n,my=ma.reduce((a,p)=>a+p.ma,0)/n;
   let sxy=0,sxx=0;ma.forEach(p=>{const dx=tx(p.d)-mx;sxy+=dx*(p.ma-my);sxx+=dx*dx});const slope=sxx?sxy/sxx:0;
   return {tdee:Math.round((eat-slope*7700)/10)*10,eat:Math.round(eat),kgwk:slope*7,n:ks.length}}
-let fAdK='',fAdV=null;function fAdaptC(){const k=DAYK+'|'+Object.keys(FDAYS).length+'|'+((typeof WT!=='undefined'&&WT.r)||[]).length;if(k!==fAdK){fAdK=k;try{fAdV=fAdapt()}catch(e){fAdV=null}}return fAdV}
+let fAdK='',fAdV=null;function fAdaptC(){const k=DAYK+'|'+Object.keys(FDAYS).length+'|'+Object.keys(FDAYS).filter(fFin).length+'|'+((typeof WT!=='undefined'&&WT.r)||[]).length;if(k!==fAdK){fAdK=k;try{fAdV=fAdapt()}catch(e){fAdV=null}}return fAdV}
 /* weeks: average calories and macros on logged days, and where the 7-day average weight ended */
 function fWeeks(){const ma=wtMA();const ad=fAdaptC();const P=FPROF||{};
   const rows=[0,1,2,3,4,5,6,7].map(o=>{const D=wrDays(-o).filter(d=>d<=DAYK);const L=D.filter(k=>FDAYS[k]&&dayItems(k).length);const t=L.map(k=>fSum(dayItems(k)));const A=f=>t.length?avg(t.map(x=>x[f])):0;
     const w=ma.filter(x=>x.d<=D[D.length-1]).pop();return {lab:new Date(D[0]+'T12:00').toLocaleDateString('en-GB',{day:'numeric',month:'short'}),n:L.length,k:A('kcal'),p:A('p'),c:A('c'),f:A('f'),w:w&&w.d>=D[0]?w.ma:null}});
   rows.forEach((r,i)=>{const nx=rows[i+1];r.dw=r.w!=null&&nx&&nx.w!=null?r.w-nx.w:null});
   return `<div class="panel"><div class="ph"><span class="tag">Weeks</span></div><div class="pb">
-    <div class="fwk-tdee">${ad&&ad.tdee?`<div><b class="num">${ad.tdee.toLocaleString('en-GB')}</b><span>adaptive TDEE<small>${ad.n} logged days ate ${ad.eat.toLocaleString('en-GB')} avg weight ${ad.kgwk>0?'+':''}${ad.kgwk.toFixed(2)} kg/wk</small></span></div>
-      <label class="fwk-auto"><input type="checkbox" class="sl-sw" id="fTdeeAuto"${P.tdeeAuto?' checked':''}><span>Use it for my budget</span></label>`:`<span class="dim" style="font-size:12px">Adaptive TDEE appears after ${ad&&ad.need?ad.need+' more logged day'+(ad.need>1?'s':''):'two weeks of weigh-ins'} in the last 4 weeks.</span>`}</div>
+    <div class="fwk-tdee">${ad&&ad.tdee?`<div><b class="num">${ad.tdee.toLocaleString('en-GB')}</b><span>adaptive TDEE<small>${ad.n} complete days ate ${ad.eat.toLocaleString('en-GB')} avg weight ${ad.kgwk>0?'+':''}${ad.kgwk.toFixed(2)} kg/wk</small></span></div>
+      <label class="fwk-auto"><input type="checkbox" class="sl-sw" id="fTdeeAuto"${P.tdeeAuto?' checked':''}><span>Use it for my budget</span></label>`:`<span class="dim" style="font-size:12px">Adaptive TDEE appears after ${ad&&ad.need?ad.need+' more complete day'+(ad.need>1?'s':''):'two weeks of weigh-ins'} in the last 4 weeks.</span>`}</div>
     <div class="fwk"><div class="fwk-h"><span>Week of</span><span>Days</span><span>kcal</span><span>P / C / F</span><span>Weight</span></div>
     ${rows.filter(r=>r.n||r.w!=null).map(r=>`<div><span>${r.lab}</span><span class="num">${r.n}/7</span><span class="num">${r.n?Math.round(r.k).toLocaleString('en-GB'):'–'}</span><span class="num">${r.n?Math.round(r.p)+' / '+Math.round(r.c)+' / '+Math.round(r.f):'–'}</span><span class="num">${r.w!=null?r.w.toFixed(1)+(r.dw!=null?` <em class="${r.dw<=0?'ok':'pink'}">${r.dw>0?'+':''}${r.dw.toFixed(1)}</em>`:''):'–'}</span></div>`).join('')||'<div class="dim">Nothing logged yet.</div>'}</div></div></div>`}
 const gbp0=n=>Math.round(n)+' kcal';

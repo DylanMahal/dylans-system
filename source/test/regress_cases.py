@@ -651,3 +651,56 @@ async def a_late_part_still_gets_the_new_version(env):
     kv = FakeKV(seed(**{'tools/protocols': {'list': [it('Item A')]}, 'tools/focus': foc(False)})); d = await env.dev(kv, at=f'{DAY0}T10:00:00', ls={'stackv': 'protocols'}).open('stack'); await d.wait(4500); need('Item A' in await d.text('#t-protocols'), 'seed'); await d.shut()
     kv.put('tools/protocols', {'list': [it('Item B')]}, f'{DAY0}T06:30:00+00:00'); kv.put('tools/focus', foc(True), f'{DAY0}T06:30:00+00:00')
     d.delay = 1.5; await d.open('stack'); await d.until("document.getElementById('t-protocols').textContent.includes('Item B')", 'the list stayed on the old copy'); await d.go('tools', 2500); need(await d.ev("document.getElementById('fPomo').checked"), 'the timer settings stayed on the old copy')
+
+# ---------------------------------------------------------------- small fixes
+@case
+async def one_week_review_on_sunday(env):
+    d = await env.dev(FakeKV(seed(**{'cal/week': {'ev': [], 'one': []}})), at='2026-11-22T10:00:00', ls={'calView': '3'}).open('week'); await d.wait(700)
+    r = await d.ev("[...document.querySelectorAll('.gc-col')].slice(0,1).flatMap(c=>[...c.querySelectorAll('.gc-ev')].map(e=>[e.textContent.replace(/\\s+/g,' ').trim(),parseFloat(e.style.top)/48]))")
+    need(len(r) == 1 and 'eview' in r[0][0] and round(r[0][1], 1) == 19, f'on Sunday: {r}')
+@case
+async def bed_wake_and_dinner_come_from_the_plan(env):
+    s = seed(); rows = s['sheet/s-weekday']['rows']; i = next(i for i, r in enumerate(rows) if 'Tidy' in r); rows.insert(i, ['18:45', 'Dinner', 'Food']); s['days/d-2026-11-19'] = dday(gym=False)
+    d = await env.dev(FakeKV(s), at='2026-11-19T01:00:00').open(); await d.wait(700); t = await d.text('#nowItem'); need('23:00' in t and '00:00' not in t, f'at 01:00: {t}')
+    need(await d.text('#nowBlk') == '23:00–08:00', await d.text('#nowBlk')); need('08:00 wake' in await d.text('#nowSub'), await d.text('#nowSub')); need('19:30' not in await d.text('#dateline'), 'a fixed dinner time')
+    await d.clock('2026-11-19T10:00:00'); await d.wait(900); need('sleep' not in await d.text('#nowItem'), 'asleep at 10:00'); a = await d.text('#dateline')
+    need('dinner 18:45' in a, f'the chips say {a}'); await d.clock('2026-11-19T23:30:00'); await d.wait(900); t = await d.text('#nowItem'); need('23:00' in t, f'at 23:30, after the last block: {t}')
+    d = await env.dev(FakeKV(seed()), at='2026-11-21T01:00:00').open(); await d.wait(700); need('09:00 wake' in await d.text('#nowSub'), f"before a weekend: {await d.text('#nowSub')}"); need('dinner' not in await d.text('#dateline'), 'a dinner that is not in the plan')
+@case
+async def new_goals_offer_what_is_used(env):
+    g = {'id': 'g1', 'name': 'Practice', 'src': 'leet', 'key': '', 'start': 0, 'target': 50, 'from': '2026-11-01', 'targets': [], 'ms': [], 'man': [], 'status': 'active', 'woop': {}, 'area': 'Career'}
+    kv = FakeKV(seed(**{'goals/list': {'goals': [g]}})); d = await env.dev(kv, at=f'{DAY0}T10:00:00').open('goals'); OPTS = "[...document.querySelectorAll('#gS option')].map(o=>o.value)"
+    await d.tap('#gNew'); await d.wait(300); o = await d.ev(OPTS); need('weight' in o and 'leet' not in o and 'apps' not in o, f'a new goal offers {o}'); await d.ev("document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}))"); await d.wait(300)
+    await d.tap('[data-gedit=g1]'); await d.wait(300); need(await d.ev("document.getElementById('gS').value") == 'leet', 'the old goal lost its measure'); need('apps' not in await d.ev(OPTS), 'the other one is offered')
+    await d.type('#gT', '60'); await d.tap('#gSave'); await d.saved(lambda: kv.get('goals/list')['goals'][0]['target'] == 60 and kv.get('goals/list')['goals'][0]['src'] == 'leet', f"saved as {kv.get('goals/list')['goals'][0]}")
+@case
+async def mood_links_need_ten_days_each(env):
+    for n, shown in ((8, False), (10, True)):
+        e = {}
+        for i in range(24): k = addd(DAY0, -i); e[f'journal/e-{k}'] = {**entry(k, 'A long enough entry to count as having written something.' if i < n else 'x'), 'mood': 8 if i < n else 5, 'energy': 5}
+        d = await env.dev(FakeKV(seed(**e)), at=f'{DAY0}T10:00:00', ls={'jtab': 'mood'}).open('journal/mood'); await d.until("/of 30/.test(document.getElementById('jPaneM').textContent)", 'the page is empty'); t = await d.text('#jPaneM')
+        need('Possible links' in t and 'moves your mood' not in t, 'the list has the old name'); need(('Wrote in the journal' in t) == shown, f'with {n} days on one side the link is {"missing" if shown else "shown"}')
+@case
+async def only_complete_days_count(env):
+    """From 2027 a day counts for the adaptive number once it is marked complete. Days before then count as they did."""
+    T = '2027-01-12'; f = lambda i: {'id': f'f{i}', 'n': 'Rice', 'quick': True, 'qk': 2000, 'qp': 100, 'qc': 200, 'qf': 60}
+    day = lambda i, **k: {'m': {'b': [f(i)], 'l': [], 'd': [], 's': []}, 'ex': [], 'w': 0, 'note': '', **k}
+    s = {f'food/d-{addd(T, -i)}': day(i, **({'fin': 5} if i == 3 else {})) for i in range(0, 24)}; wt = {'r': [{'t': f'{addd(T, -i)}T08:00:00Z', 'kg': 80} for i in range(27, 0, -1)]}
+    kv = FakeKV(seed(**s, **{'body/wt': wt, 'food/profile': {'sex': 'm', 'age': 30, 'hcm': 180, 'kg': 80, 'act': 1.4, 'rate': 0}})); d = await env.dev(kv, at=f'{T}T10:00:00', page='body.html', ls={'foodv': 'progress'}).open('food')
+    N = "(document.querySelector('.fwk-tdee')||{textContent:''}).textContent.replace(/\\s+/g,' ')"; await d.until("!!document.querySelector('.fwk-tdee b')", 'no adaptive number'); t = await d.ev(N); need('complete' in t, t)
+    n = int(re.search(r'(\d+) complete', t)[1]); need(n == 13, f'{n} days counted, wanted 12 from last year and 1 marked complete')
+    await d.tap('#foodSeg [data-fv=log]'); await d.wait(300); need(not await d.ev("document.getElementById('fFin').checked"), 'today starts as complete'); await d.shot('food-day'); await d.tap('[data-fd="-1"]'); await d.wait(300); await d.tap('#fFin')
+    await d.saved(lambda: kv.get(f'food/d-{addd(T, -1)}')['fin'] > 5, 'the tick was not saved'); await d.tap('#foodSeg [data-fv=progress]'); await d.wait(500); need('14 complete' in await d.ev(N), await d.ev(N))
+    await d.tap('#foodSeg [data-fv=log]'); await d.wait(300); await d.tap('#fFin'); await d.saved(lambda: kv.get(f'food/d-{addd(T, -1)}')['fin'] < 0, 'unticking was not saved'); need(len(kv.get(f'food/d-{addd(T, -1)}')['m']['b']) == 1, 'the food went')
+    for _ in range(13): await d.tap('[data-fd="-1"]')
+    await d.wait(300); need(not await d.ev("!!document.getElementById('fFin')"), 'a day from before the change asks for a tick')
+@case
+async def today_card_counts_what_is_due(env):
+    kv = FakeKV(seed(**{'tasks/all': tasks(task('a', st='prog'), task('b', d=DAY0), task('c', d=DAY0), task('e', d='2026-11-01'), task('f', d='2026-12-01'), task('g', d=DAY0, done='2026-11-18T08:00:00Z'))})); d = await env.dev(kv, at=f'{DAY0}T10:00:00').open(); await d.wait(600)
+    need(await d.ev("[...document.querySelectorAll('#todayTasks [data-tk]')].map(x=>x.dataset.tk)") == ['a'], 'more than what is in progress is listed'); t = await d.text('.ttdue'); need('2 due today' in t and '1 overdue' in t, f'the line says {t!r}'); await d.shot('today-tasks')
+    await d.tap('.ttdue'); await d.until("location.hash.includes('journal')&&!document.getElementById('jPaneT').hidden", 'tapping it does not open Tasks')
+@case
+async def wrapped_opens_on_a_year_with_something(env):
+    it = {'key': 's1', 'src': 'manual', 'id': 's1', 'title': 'Test Film', 'img': '', 'kind': 'movie', 'st': 'done', 'prog': 1, 'rating': 8, 'start': '2026-10-01', 'fin': '2026-10-01', 'log': [], 'tags': [], 'genres': [], 'upd': 'x'}
+    d = await env.dev(FakeKV(seed(**{'media/movies': {'items': {'s1': it, 's2': {**it, 'key': 's2', 'id': 's2', 'title': 'Test Show', 'st': 'cur', 'start': '2026-12-01', 'fin': ''}}, 'lists': [], 's10': 1}})), at='2027-01-02T10:00:00', ls={'mediak': 'movies'}, page='body.html').open('media'); await d.tap('[data-mk=movies]'); await d.wait(300); await d.tap('[data-mv=stats]'); await d.wait(400)
+    need(await d.text('.wr2-y') == '2026', f"it opens on {await d.text('.wr2-y')}"); await d.tap('[data-wy="2027"]'); await d.wait(200); need(await d.text('.wr2-y') == '2027', 'the year cannot be picked')
