@@ -1,6 +1,6 @@
 /* ================= GOALS: up to three goals measured from the app's own data Trends the monthly review =================
    goals/list = {goals:[{id,name,area,src,key,start,target,from,due,woop:{o,ob,p},targets:[],ms:[{t,done}],man:[{d,v}],status,color}]}
-   review/m-YYYY-MM = {at, q1, q2, change, mg, done, snap}. Progress = how far from start to target; no deadlines, every goal is for the year. */
+   review/m-YYYY-MM = {at, q1, q2, change, mg, done}. Progress = how far from start to target; no deadlines, every goal is for the year. */
 let GOALS={goals:[]},GSEL=null,goalsLoaded=false,GD={at:0};
 const G_AREAS=['Body','Strength','Career','Money','Mind','Sleep','Other'];
 const G_COLS={Body:'#ff2a6d',Strength:'#05d9e8',Career:'#bf5af2',Money:'#ffd60a',Mind:'#30d158',Sleep:'#7d7aff',Other:'#ff9f0a'};
@@ -175,11 +175,10 @@ NX_SUB.week=s=>{if(s!=='month')return;let n=0;const iv=setInterval(()=>{const el
   if(el&&el.firstChild&&document.querySelector('#wkReview .wr-top')){clearInterval(iv);el.scrollIntoView({behavior:'smooth',block:'start'})}},150)};
 async function renderMonth(){const el=$('wkMonth');if(!el||el.contains(document.activeElement))return;
   const mon=DAYK.slice(0,7),prevM=mShift(mon,-1);const [R1,P0]=await Promise.all([mDoc(mon),mDoc(prevM)]);await goalsLoad();await gData();
-  const st=gActive().map(g=>[g,gState(g)]);const ls=lastSunday(DAYK);
+  const ls=lastSunday(DAYK);
   /* three lines written from the data */
   const lines=[];const lifts=gLifts().slice(0,3).map(l=>{const c=tMonth(l.s,0),p=tMonth(l.s,1);return c.length&&p.length?[l.n,Math.max(...c.map(x=>x[1]))-Math.max(...p.map(x=>x[1]))]:null}).filter(Boolean).sort((a,b)=>b[1]-a[1]);
-  const hit=st.filter(([,s])=>s.status==='Done').map(([g])=>g.name);
-  if(lifts.length&&lifts[0][1]>0)lines.push(['nx-ok','Win',`${lifts[0][0]} e1RM up ${Math.round(lifts[0][1])} kg on last month.`]);else if(hit.length)lines.push(['nx-ok','Win',`${hit[0]} has hit its target.`]);
+  if(lifts.length&&lifts[0][1]>0)lines.push(['nx-ok','Win',`${lifts[0][0]} e1RM up ${Math.round(lifts[0][1])} kg on last month.`]);
   if(typeof moodData==='function'&&typeof moodEffects==='function'){try{if(!MI)MI=await moodData();const ef=moodEffects(MI).filter(x=>x.d>0)[0];if(ef)lines.push(['nx-cy','Pattern',`Your best days followed: ${ef.l.toLowerCase()} (${nxSign(ef.d)} mood).`])}catch(e){}}
   if(P0.change)lines.push(['','Last month',`Your one change was: ${P0.change}${P0.kept!=null?(P0.kept?' kept':' not kept'):''}`]);
   if(el.contains(document.activeElement))return;
@@ -187,7 +186,6 @@ async function renderMonth(){const el=$('wkMonth');if(!el||el.contains(document.
     <div class="nx-xs" style="text-transform:uppercase;letter-spacing:.06em;font-weight:600">Monthly review ${nxDate(ls)}</div><div class="nx-t1" style="font-size:22px;margin-top:4px">${mName(mon)}</div>
     <div class="nx-s" style="margin-top:4px">${R1.done?'Done for this month. You can still edit it.':DAYK<ls?`Opens properly on ${nxDate(ls)}, but you can fill it in any time. About 15 minutes.`:'About 15 minutes. The numbers are filled in, you answer a few questions.'}</div></div>
   ${mgOf(prevM).length?`<div class="nx-card"><div class="nx-h"><span>${mName(mon)} goals</span><em data-mgc="${prevM}">${mgCount(prevM)}</em></div><div data-mgl="${prevM}" data-tick="1">${mgRows(prevM,true)}</div></div>`:''}
-  ${st.length?`<div class="nx-card"><div class="nx-h"><span>Year goals</span><em>progress</em></div><div class="nx-rows">${st.map(([g,s])=>`<div class="nx-row"><span>${esc(g.name)}</span><span class="nx-pill ${gPill(s.status)}">${s.status}</span></div>`).join('')}</div></div>`:''}
   ${lines.length?`<div class="nx-card"><div class="nx-h"><span>What the data says</span></div><div style="display:grid;gap:12px">${lines.map(([c,l,t])=>`<div style="display:flex;gap:12px"><span class="nx-pill ${c}" style="height:fit-content;min-width:64px;justify-content:center">${l}</span><span style="font-size:13.5px;color:#d1d1d6">${esc(t)}</span></div>`).join('')}</div></div>`:''}
   ${P0.change&&P0.kept==null?`<div class="nx-card"><div class="nx-split"><span class="nx-t2">Did you keep last month's change?</span></div><div class="nx-s" style="margin:6px 0 10px">${esc(P0.change)}</div><div class="nx-btns"><button type="button" class="nx-btn2" data-rkept="1">Kept it</button><button type="button" class="nx-btn2" data-rkept="0">Didn't</button></div></div>`:''}
   <div class="nx-field"><label for="rQ1">What worked?</label><textarea class="nx-inp" id="rQ1" rows="3">${esc(R1.q1||'')}</textarea></div>
@@ -198,7 +196,7 @@ async function renderMonth(){const el=$('wkMonth');if(!el||el.contains(document.
   const persist=now=>{Object.assign(MDOC[mon],{q1:$('rQ1').value,q2:$('rQ2').value,change:$('rCh').value.trim(),at:new Date().toISOString()});mSave(mon,now)};
   el.oninput=e=>{if(e.target.matches('textarea')){clearTimeout(el._t);el._t=setTimeout(persist,700)}};el.onchange=e=>{if(e.target.matches('textarea')){clearTimeout(el._t);persist()}};
   el.onclick=e=>{const k=e.target.closest('[data-rkept]');if(k){MDOC[prevM].kept=k.dataset.rkept==='1';mSave(prevM);k.blur();renderMonth();return}
-    const b=e.target.closest('#rDone');if(b){clearTimeout(el._t);mgAdd(el.querySelector('[data-mgf]'));MDOC[mon].done=true;MDOC[mon].snap={goals:st.map(([g,s])=>({id:g.id,n:g.name,st:s.status,pct:Math.round(s.pct*100)}))};persist(true);
+    const b=e.target.closest('#rDone');if(b){clearTimeout(el._t);mgAdd(el.querySelector('[data-mgf]'));MDOC[mon].done=true;persist(true);
       if(typeof pushCancel==='function')pushCancel('rev:'+ls);if(typeof burstEl==='function')burstEl(b,60,true);b.blur();renderMonth()}}}
 /* Plan: this month's goals and the one change, both picked in last month's review (goals can be added here too) */
 async function renderWeekChange(){const el=$('weekChange');if(!el)return;const mon=DAYK.slice(0,7),prevM=mShift(mon,-1),P0=await mDoc(prevM);if(el.contains(document.activeElement))return mgPaint();
