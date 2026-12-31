@@ -33,12 +33,15 @@ def seed():
          'from': d(60), 'status': 'active', 'log': []},
         {'id': 'g2', 'name': 'Test milestones', 'area': 'Career', 'src': 'ms', 'ms': [{'t': 'a', 'done': True}, {'t': 'b'}],
          'from': d(30), 'status': 'active'}]}
+    S['sys/lex'] = {'dpw': 2163559427}  # hash of the word the rule tidy looks for ('sample')
+    S['today/dopa'] = {'title': 'Rules', 'rules': [{'id': 'r0', 't': 'No sample', 'hab': True}, {'id': 'r1', 't': 'Keep me', 'hab': True}]}
     S['career/apps'] = {'apps': [{'id': 'a1', 'co': 'Example Ltd', 'status': 'applied', 'applied': d(12)},
                                  {'id': 'a2', 'co': 'Sample Co', 'status': 'interview', 'applied': d(0), 'next': {'t': 'Prep', 'due': d(0)}}]}
     S['people/list'] = {'people': [{'id': 'p1', 'name': 'Person A', 'call': 7}, {'id': 'p2', 'name': 'Person B', 'visit': 14}]}
     S['people/log'] = {'log': [{'pid': 'p2', 'kind': 'visit', 'at': d(3) + 'T12:00:00Z', 'day': d(3)}]}
     # for the core-flow checks
-    S['habits/list'] = {'list': [{'id': 'h1', 'n': 'Test habit', 'ic': '*', 'col': '#05d9e8', 'type': 'daily', 'q': 1, 'created': d(30)}]}
+    S['habits/list'] = {'list': [{'id': 'h1', 'n': 'Test habit', 'ic': '*', 'col': '#05d9e8', 'type': 'daily', 'q': 1, 'created': d(30)},
+                                {'id': 'dp-r0', 'n': 'No sample', 'ic': '*', 'col': '#ff2a6d', 'type': 'daily', 'q': 1, 'created': d(30)}]}
     S['alter/list'] = {'egos': [{'id': 'e1', 'name': 'Test ego', 'tag': 'a test line', 'theme': 'athlete'}]}
     S['food/profile'] = {'sex': 'm', 'age': 30, 'hcm': 180, 'kg': 80, 'act': 1.4, 'rate': -0.5}
     S['gym/active'] = {'id': 'smoke-1', 'name': 'Test', 'startedAt': dk.isoformat() + 'T10:00:00Z', 'note': '',
@@ -137,6 +140,10 @@ async def run(base):
             if errs: bad.append(' / '.join(errs)); errs.clear()
             print(f"  {'FAIL' if bad else 'ok  '} flow: {name:12} {'; '.join(bad)}")
             if bad: fails.append(('flow ' + name, '; '.join(bad)))
+        async def tidy():
+            await pg.evaluate("location.hash='#today'"); await pg.wait_for_timeout(1000)
+        await flow('rule tidy', tidy, lambda: [r['id'] for r in KV['today/dopa']['rules']] == ['r1'] and not any(h['id'] == 'dp-r0' and not h.get('arch') for h in KV['habits/list']['list'])
+                   and any(h['id'] == 'dp-r1' for h in KV['habits/list']['list']) and any(h['id'] == 'h1' for h in KV['habits/list']['list']))
         async def tick_habit():
             await pg.evaluate("location.hash='#streaks'"); await pg.wait_for_timeout(1500); await pg.click('.hk-chk')
         await flow('habit', tick_habit, lambda: bool(((KV.get('habits/log') or {}).get('d') or {}).get(dk, {}).get('h1')))

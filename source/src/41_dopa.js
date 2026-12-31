@@ -12,8 +12,21 @@ const dpOn=(r,day=DAYK)=>r.hab&&typeof HLOG!=='undefined'&&HLOG.d&&HLOG.d[day]&&
 async function dpHabSync(){if(typeof loadHabits==='function'&&typeof habLoaded!=='undefined'&&!habLoaded){try{await loadHabits()}catch(e){}}if(typeof HAB==='undefined')return;let ch=false;
   DOPA.rules.filter(r=>r.hab).forEach(r=>{const id=dpHid(r),h=HAB.list.find(x=>x.id===id);if(!h){HAB.list.push({id,n:r.t,ic:'⛔',col:'#ff2a6d',type:'daily',q:1,created:DAYK});ch=true}else if(h.n!==r.t){h.n=r.t;ch=true}});
   if(ch){hSave();if(typeof hWidget==='function')hWidget()}}
+/* one-time tidy (today/dopa.v): takes a retired rule out of the box, its streak and the day plan. The word it looks for is kept
+   as a hash because this code is public. The habit is archived and plan rows get the editor's reversible delete.
+   Both docs are read straight from the server, so a failed load stops it instead of overwriting anything. */
+const dpHash=w=>[...w].reduce((n,c)=>(Math.imul(n,33)^c.charCodeAt(0))>>>0,5381);
+async function dpRetire(){if(!R||!ONLINE)return;const d=await KV.get('today/dopa'),doc=d&&d.rules?d:DOPA_DEF();if(doc.v>=2||!doc.rules.length)return;
+  const hd=await KV.get('habits/list');if(!habLoaded)await loadHabits();if(hd&&pend['habits/list']==null&&!busy['habits/list'])HAB={list:[],...clone(hd)};
+  const key=LX('dpw',175209476),has=s=>norm(s).split(/[^a-z]+/).some(w=>w&&dpHash(w)===key),lim=s=>has(s)&&/\brestrict|^\W*(no|avoid|limit)\b/.test(norm(s));
+  let out=doc.rules.filter(x=>lim(x.t));if(!out.length){const m=doc.rules.filter(x=>has(x.t));if(m.length===1)out=m}
+  const ids=new Set(out.map(dpHid)),habs=HAB.list.filter(h=>!h.arch&&(ids.has(h.id)||lim(h.n)));
+  const rows=['weekday','weekend'].flatMap(k=>[...((M.plans||{})[k]||[]).flatMap(b=>b.items),...Object.values((M.extra||{})[k]||{}).flat()]).filter(i=>i.key&&lim(i.item));
+  DOPA={...doc,rules:doc.rules.filter(x=>!out.includes(x)),v:2};save('today/dopa',DOPA,true);
+  if(habs.length){habs.forEach(h=>h.arch=true);hSave();hWidget()}
+  rows.forEach(i=>patch(i.key,{_del:true}));renderDopa()}
 let dpSynced=false;
-async function renderDopa(){const el=$('todayDopa');if(!el)return;if(!dopaLoaded){await dopaLoad()}if(!dpSynced&&typeof booted!=='undefined'&&booted){dpSynced=true;dpHabSync().catch(e=>nxErr(e,'rules habits'))}
+async function renderDopa(){const el=$('todayDopa');if(!el)return;if(!dopaLoaded){await dopaLoad()}if(!dpSynced&&typeof booted!=='undefined'&&booted){dpSynced=true;dpRetire().then(dpHabSync).catch(e=>nxErr(e,'rules habits'))}
   const R=DOPA.rules||[];const n=R.filter(r=>dpOn(r)).length;
   const pc=R.length?Math.round(n/R.length*100):0;
   const stk=r=>{try{const h=typeof HAB!=='undefined'&&HAB.list.find(x=>x.id===dpHid(r));return h&&typeof hStreak==='function'?hStreak(h).n:0}catch(e){return 0}};
@@ -33,7 +46,7 @@ document.addEventListener('click',async e=>{
     const sb=$('sheetBody');const read=()=>{sb.querySelectorAll('[data-dpt]').forEach(x=>DR[+x.dataset.dpt].t=x.value.trim());sb.querySelectorAll('[data-dph]').forEach(x=>DR[+x.dataset.dph].hab=x.checked)};
     sb.onclick=ev=>{const x=ev.target.closest('[data-dpx]');if(x){read();DR.splice(+x.dataset.dpx,1);draw();return}
       if(ev.target.closest('#dpAdd')){read();DR.push({id:'r'+rid(),t:'',hab:false});draw();const ins=sb.querySelectorAll('[data-dpt]');ins[ins.length-1].focus();return}
-      if(ev.target.closest('#dpOk')){read();DOPA={title:$('dpTi').value.trim()||'Daily rules',rules:DR.filter(x=>x.t)};save('today/dopa',DOPA);closeSheet();dpHabSync().then(renderDopa)}}}});
+      if(ev.target.closest('#dpOk')){read();DOPA={...DOPA,title:$('dpTi').value.trim()||'Daily rules',rules:DR.filter(x=>x.t)};save('today/dopa',DOPA);closeSheet();dpHabSync().then(renderDopa)}}}});
 /* hold a rule to remove it. Its streak habit is archived, not deleted, so the history stays */
 let dpHold=null,dpHeld=0;
 document.addEventListener('pointerdown',e=>{const b=e.target.closest('#todayDopa [data-dpr]');clearTimeout(dpHold);if(!b||e.button)return;const id=b.dataset.dpr,x=e.clientX,y=e.clientY;
