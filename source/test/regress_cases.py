@@ -361,3 +361,76 @@ async def widget_numbers_match(env):
     f = {'sex': 'm', 'age': 30, 'hcm': 180, 'kg': 80, 'act': 1.4, 'rate': 0, 'override': 2222, 'noEx': True}; kv = FakeKV(seed(**{'food/profile': f, f'mood/d-{DAY0}': {'in': [{'at': DAY0 + 'T08:00:00Z', 'm': 7, 'e': 6, 's': 10, 'es': 10}]}}))
     d = await env.dev(kv, at=f'{DAY0}T10:00:00').open(); await d.saved(lambda: kv.get('widget/life').get('cal', {}).get('budget') == 2222, 'no budget sent', 14000)
     w = kv.get('widget/life'); need(w['cal']['noEx'] is True, 'exercise setting not sent'); need(w['mood']['s'] == 10 and w['mood']['last']['m'] == 7 and w['mood']['last']['e'] == 6 and w['mood']['days'][-1][1] == 7, f"mood: {w['mood']}")
+
+# ---------------------------------------------------------------- photos, storage, signing out
+JPG = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAAA//EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AN//Z'
+PIC = __import__('base64').b64decode(JPG.split(',')[1])
+def gym_seed(): return seed(**{'gym/w-a1': {'id': 'a1', 'name': 'Push', 'date': '2026-11-10', 'startedAt': '2026-11-10T10:00:00Z', 'endedAt': '2026-11-10T11:00:00Z', 'ex': [], 'vol': 0, 'nsets': 0, 'prs': [], 'photos': 2},
+    'gym/wp-a1': {'imgs': [JPG, JPG]}, 'gym/lib': {'custom': [{'id': 'c-x', 'n': 'Own machine', 'pm': ['chest'], 'sm': [], 'eq': 'machine', 'ty': 'wr'}]}, 'gym/xp-c-x': {'img': JPG}})
+B = {'at': f'{DAY0}T10:00:00', 'page': 'body.html'}
+@case
+async def old_photos_are_copied(env):
+    kv = FakeKV(gym_seed()); d = await env.dev(kv, **B).open('gym'); m = lambda: (kv.get('gym/photos') or {'m': {}})['m']
+    await d.saved(lambda: set(m()) == {'wp-a1', 'xp-c-x'}, 'not copied', 12000); need([d.vault[p] for p in m()['wp-a1'] + m()['xp-c-x']] == [PIC] * 3, 'a copy is different')
+    need(kv.get('gym/wp-a1') == {'imgs': [JPG, JPG]} and kv.get('gym/xp-c-x') == {'img': JPG}, 'the saved documents were touched')
+    need(not await d.ev("Object.keys(localStorage).filter(k=>/gym\\/[wx]p-/.test(k)).length"), 'photos still fill this device'); await d.shut(); await d.open('gym')
+    await d.until("[...document.querySelectorAll('img.wcimg')].some(i=>i.src.includes('/gym/wp-a1-'))", 'the file is not shown')
+@case
+async def a_bad_copy_is_not_used(env):
+    kv = FakeKV(gym_seed()); d = env.dev(kv, **B); d.cut = True; await d.open('gym'); await d.wait(3000); need(not (kv.get('gym/photos') or {'m': {}})['m'], 'a damaged copy was accepted')
+@case
+async def new_photo_goes_to_the_vault(env):
+    kv = FakeKV(gym_seed()); d = await env.dev(kv, **B).open('gym'); await d.saved(lambda: len(kv.get('gym/photos')['m']) == 2, 'old ones', 12000); d.offline = True
+    await d.ev("[...document.querySelectorAll('#gymSeg [data-g]')].find(b=>/lib|exer/i.test(b.textContent)).click()"); await d.tap('#libNew'); await d.type('#cxN', 'My rack')
+    await d.pg.set_input_files('#cxLib', {'name': 'a.jpg', 'mimeType': 'image/jpeg', 'buffer': base_png()}); await d.until("!!document.querySelector('.cxphoto img')", 'no preview'); await d.tap('#cxSave'); await d.wait(800)
+    need(await d.ev("Object.keys(localStorage).filter(k=>k.startsWith('ds3:gymq:')).length") == 1, 'the photo is not kept while offline'); d.offline = False; await d.ev("dispatchEvent(new Event('online'))")
+    await d.saved(lambda: len(kv.get('gym/photos')['m']) == 3, 'not sent', 12000); need(not [p for p in kv.rows if p.startswith('gym/xp-c-') and p != 'gym/xp-c-x'], 'it was saved as text too')
+def base_png():
+    import struct, zlib
+    ch = lambda t, b: struct.pack('>I', len(b)) + t + b + struct.pack('>I', zlib.crc32(t + b)); return b'\x89PNG\r\n\x1a\n' + ch(b'IHDR', struct.pack('>IIBBBBB', 2, 2, 8, 2, 0, 0, 0)) + ch(b'IDAT', zlib.compress(b'\0' + b'\xff\0\0' * 2 + b'\0' + b'\xff\0\0' * 2)) + ch(b'IEND', b'')
+@case
+async def says_when_storage_is_full(env):
+    kv = FakeKV(gym_seed()); d = await env.dev(kv, **O).open('journal')
+    await d.ev("(()=>{let s='x'.repeat(1<<20),i=0;while(s.length){try{localStorage.setItem('fill'+i++,s)}catch(e){s=s.slice(0,s.length>>1)}}})()"); await add_task(d, 'a long enough task name to need more room'); await d.until("!!document.getElementById('lsFull')", 'nothing is said')
+    await d.saved(lambda: 'a long enough task name to need more room' in names(kv), 'the task did not reach the account'); await d.shot('full')
+async def sign_out(d): await d.ev("document.dispatchEvent(new KeyboardEvent('keydown',{key:'k',ctrlKey:true,bubbles:true}))"); await d.type('#palIn', 'sign out'); await d.wait(200); await d.ev("[...document.querySelectorAll('#palList li')].find(l=>/sign out/i.test(l.textContent)).click()")
+@case
+async def sign_out_sends_or_asks(env):
+    kv = FakeKV(seed()); d = await env.dev(kv, **O).open('journal'); await d.ev("caches.open('ds-media').then(c=>c.put('/x',new Response('private')))"); d.offline = True; await add_task(d, 'unsent'); await sign_out(d)
+    await d.until("/have not reached|has not reached/.test(document.getElementById('sheetBody').textContent)", 'it did not ask', 14000); await d.shot('signout'); await d.tap('#soNo'); need(await d.ev("!!localStorage.getItem('ds3:tasks/all')"), 'the edit was thrown away')
+    d.offline = False; await d.wait(300); await sign_out(d); await d.saved(lambda: 'unsent' in names(kv), 'the edit was not sent', 14000); await d.wait(2500)
+    need(await d.ev("caches.has('ds-media')") is False, 'private pictures are still in the cache')
+@case
+async def no_test_hooks(env):
+    d = await env.dev(FakeKV(seed()), **O).open(); await d.ev("(()=>{dispatchEvent(new CustomEvent('sys-kv',{detail:'tasks/all'}));dispatchEvent(new CustomEvent('sys-dump'));dispatchEvent(new CustomEvent('sys-patch',{detail:'{\"p\":{}}'}))})()"); await d.wait(500)
+    need(not await d.ev("['kv','dump','patched'].filter(k=>k in document.documentElement.dataset).length"), 'a page script can still read saved data')
+@case
+async def says_what_is_missing(env):
+    kv = FakeKV(seed()); d = await env.dev(kv, **O).open('money'); await d.ev("document.getElementById('addBill').click()"); await d.wait(300); await d.ev("document.getElementById('mForm').requestSubmit()"); await d.wait(300)
+    need(await d.ev("document.getElementById('modal').classList.contains('on')&&/Give it a name/.test(document.getElementById('mForm').textContent)"), 'an empty bill closed the form without a word'); await d.shot('noname')
+
+# ---------------------------------------------------------------- restore, streaks page
+@case
+async def restore_only_what_is_ticked(env):
+    kv = FakeKV(seed(**{'notes/list': {'v': 'now'}, 'mood/d-2026-11-01': {'in': [{'at': 'a', 'm': 3}]}, 'journal/e-2026-11-02': entry('2026-11-02', 'newer words')}))
+    back = [('notes/list', {'v': 'then'}), ('mood/d-2026-11-01', {'in': [{'m': 3, 'at': 'a'}]}), ('journal/e-2026-11-01', entry('2026-11-01', 'lost page')), ('journal/e-2026-11-02', entry('2026-11-02', 'older words')), ('widget/life', {'x': 1})]
+    f = lambda o: {'name': 'b.json', 'mimeType': 'application/json', 'buffer': json.dumps(o).encode()}
+    d = await env.dev(kv, **O).open(); await d.wait(500); await d.ev("document.dispatchEvent(new KeyboardEvent('keydown',{key:'k',ctrlKey:true,bubbles:true}))"); await d.type('#palIn', 'restore'); await d.wait(200); await d.ev("document.querySelector('#palList li').click()"); await d.wait(300)
+    await d.pg.set_input_files('#rsF', f({'hello': 1})); await d.until("/not a backup file/.test(document.getElementById('sheetBody').textContent)", 'a wrong file is not refused')
+    await d.pg.set_input_files('#rsF', f({'app': 'dylans-system', 'at': '2026-11-03T10:00:00Z', 'count': 5, 'rows': [{'path': p, 'data': v, 'updated_at': 'x'} for p, v in back]})); await d.until("!!document.getElementById('rsGo')", 'no comparison'); await d.shot('restore')
+    t = await d.text('#sheetBody'); need('Put back 1 missing' in t and t.count('Replace 1 different') == 2 and '1 item is the same' in t and 'idget' not in t, t); before = json.dumps({k: v for k, v in kv.rows.items() if k.split('/')[0] in ('notes', 'mood', 'journal')})
+    await d.tap('#rsGo'); await d.wait(300); need(before == json.dumps({k: v for k, v in kv.rows.items() if k.split('/')[0] in ('notes', 'mood', 'journal')}), 'something was written with nothing ticked')
+    await d.ev("document.querySelector('[data-rs=\"journal|miss\"]').click()"); await d.tap('#rsGo'); await d.saved(lambda: kv.get('journal/e-2026-11-01')['text'] == 'lost page', 'not put back')
+    need(kv.get('journal/e-2026-11-02')['text'] == 'newer words' and kv.get('notes/list') == {'v': 'now'}, 'something not ticked was replaced')
+@case
+async def replacing_asks_first(env):
+    kv = FakeKV(seed(**{'journal/e-2026-11-02': entry('2026-11-02', 'newer words')})); d = await env.dev(kv, **O).open(); await d.wait(500); await d.ev("document.dispatchEvent(new KeyboardEvent('keydown',{key:'k',ctrlKey:true,bubbles:true}))"); await d.type('#palIn', 'restore'); await d.wait(200); await d.ev("document.querySelector('#palList li').click()"); await d.wait(300)
+    await d.pg.set_input_files('#rsF', {'name': 'b.json', 'mimeType': 'application/json', 'buffer': json.dumps({'app': 'dylans-system', 'at': '2026-11-03T10:00:00Z', 'rows': [{'path': 'journal/e-2026-11-02', 'data': entry('2026-11-02', 'older words')}]}).encode()})
+    await d.tap('[data-rs="journal|diff"]'); await d.tap('#rsGo'); await d.wait(300); need(kv.get('journal/e-2026-11-02')['text'] == 'newer words', 'replaced without asking'); await d.tap('#rsGo'); await d.saved(lambda: kv.get('journal/e-2026-11-02')['text'] == 'older words', 'not replaced')
+@case
+async def streaks_redraws_one_habit(env):
+    kv = FakeKV(seed(**{'habits/list': {'list': [{'id': i, 'n': i.upper(), 'type': 'daily', 'q': 1, 'created': '2026-10-01', 'col': '#fff'} for i in ('aa', 'bb')], 'open': ['habits']}, 'habits/log': {'d': {}}})); d = await env.dev(kv, at=f'{DAY0}T10:00:00').open('streaks'); await d.wait(900)
+    need(not await d.ev("document.querySelectorAll('.hk .hheat').length"), 'every habit draws its day grid'); await d.ev("document.querySelectorAll('#habBody [data-h]').forEach(e=>e.kept=1)"); n0 = await d.text('.hk-stats b'); await d.tap('[data-hc=aa]'); await d.wait(500)
+    need(await d.ev("!!document.querySelector('[data-h=aa].ok')&&document.querySelector('[data-h=bb]').kept===1"), 'the whole page was drawn again'); need(n0.startswith('0') and (await d.text('.hk-stats b')).startswith('1'), 'the count at the top did not change')
+    await d.ev("[...document.querySelectorAll('.hk-grp [data-hc]')][0].click()"); await d.wait(600); need((await d.text('.hk-stats b')).startswith('2') and (await d.text('.hk-grp em')).startswith('1/'), 'a habit from the plan: ' + await d.text('.hk-grp em')); await d.shot('streaks')
+    await d.ev("document.querySelector('[data-h=aa]').click()"); await d.wait(300); need(await d.ev("document.querySelectorAll('#sheetBody .hheat').length") == 1, 'no day grid when opened')

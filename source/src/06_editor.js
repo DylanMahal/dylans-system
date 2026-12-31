@@ -23,6 +23,8 @@ $('mX').onclick=closeModal;$('modal').onclick=e=>{if(e.target===$('modal'))close
 $('mForm').onsubmit=e=>{e.preventDefault();if(!mCfg)return;const vals={};
   for(const f of mCfg.fields){const el=$('f_'+f.k);let v=el.value;if(f.type==='bool')v=v==='1';else if(f.type==='num'){v=v.trim();const cb=document.querySelector(`[data-cur="f_${f.k}"]`);const u=parseUsd(v);if(u!=null)v=u;else if(cb&&cb.textContent==='$'&&v!==''&&isFinite(+v))v=usd2gbp(+v);else v=v===''?null:(isFinite(+v)?+v:v)}else{v=v.trim()===''?null:v}vals[f.k]=v}
   const changed={};for(const f of mCfg.fields){if(JSON.stringify(vals[f.k]??null)!==JSON.stringify(mCfg.values[f.k]??null))changed[f.k]=vals[f.k]}
+  /* say what is missing beside the field, and keep the form open */
+  $('mForm').querySelectorAll('.fmsg').forEach(x=>x.remove());const nm=mCfg.isNew&&mCfg.fields.find(f=>(f.k==='name'||f.k==='item')&&!/optional/.test(f.label||'')&&!vals[f.k]);const bad=nm?[nm.k,'Give it a name first']:mCfg.check&&mCfg.check(vals);if(bad){fieldMsg($('f_'+bad[0]),bad[1]);return}
   const cfg=mCfg;const ex=cfg.onExtra?cfg.readExtra():null;closeModal();if(Object.keys(changed).length||cfg.isNew)cfg.onSave(vals,changed);if(cfg.onExtra)cfg.onExtra(ex);
   const sub=$('main');burst(innerWidth/2,innerHeight/3,30);glitchAll()};
 

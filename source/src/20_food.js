@@ -301,5 +301,5 @@ function fGoals(){const el=$('foodBody');const P={sex:'m',age:'',hcm:'',kg:curKg
     $('gOut').innerHTML=`<b>${b}</b><span> kcal / day</span><div class="dim" style="font-size:12px">protein ${t.p} g carbs ${t.c} g fat ${t.f} g${sum!==100?` <span class="bad">macros add to ${sum}%</span>`:''}</div>`};show();
   el.oninput=show;el.onchange=show;
   el.onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.gm){mode=b.dataset.gm;el.querySelectorAll('[data-gm]').forEach(z=>z.setAttribute('aria-pressed',z===b));macHtml();show();return}
-    if(b.id==='gSave'){const n=read();if(!n.age||!n.hcm){(!n.age?$('gAge'):$('gH')).focus();return}if($('gKg')&&$('gKg').value.trim()&&!wtOk($('gKg')))return;const kgChanged=Math.abs(n.kg-curKg())>0.05;FPROF=n;save('food/profile',FPROF);schedWidget();
+    if(b.id==='gSave'){const n=read();if(!n.age||!n.hcm){fieldMsg(!n.age?$('gAge'):$('gH'),!n.age?'Enter your age first':'Enter your height first');return}if($('gKg')&&$('gKg').value.trim()&&!wtOk($('gKg')))return;const kgChanged=Math.abs(n.kg-curKg())>0.05;FPROF=n;save('food/profile',FPROF);schedWidget();
       if(kgChanged&&typeof WT!=='undefined'){WT.r.push({t:new Date().toISOString(),kg:n.kg});save('body/wt',WT)}FV='log';LS.set('foodv',FV);renderFood()}}}

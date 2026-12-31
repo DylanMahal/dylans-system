@@ -55,10 +55,3 @@ addEventListener('error',e=>{if(e&&e.message&&!/ResizeObserver|Script error/i.te
 addEventListener('unhandledrejection',e=>{const r=e&&e.reason;if(r&&!/AbortError|NotAllowedError|Load failed|Failed to fetch/i.test(String(r&&(r.name+r.message)||r))&&typeof nxErr==='function')nxErr(r,'async')});
 setTimeout(errBadge,3000);
 
-/* ---------- full export: every document in one JSON file, straight from the app ---------- */
-async function exportAll(btn){if(!SB||!UID)return;if(btn){btn.disabled=true;btn.textContent='Exporting…'}
-  try{const rows=[];let from=0;for(;;){const {data,error}=await SB.from('kv').select('path,data,updated_at').order('path').range(from,from+999);if(error)throw error;rows.push(...data);if(data.length<1000)break;from+=1000}
-    const blob=new Blob([JSON.stringify({app:'dylans-system',at:new Date().toISOString(),count:rows.length,rows})],{type:'application/json'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='dylans-system-'+DAYK+'.json';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);
-    if(btn)btn.textContent=`Exported ${rows.length} documents`}catch(e){nxErr(e,'export');if(btn)btn.textContent='Export failed, try again'}finally{if(btn)btn.disabled=false}}
-if(typeof nxCmd==='function')nxCmd('export all data','export',()=>exportAll());
-if($('expAll'))$('expAll').onclick=e=>exportAll(e.currentTarget);

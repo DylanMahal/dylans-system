@@ -130,7 +130,7 @@ function goalEdit(id){const ex=id&&GOALS.goals.find(x=>x.id===id);
     if(!e.target.closest('#gSave'))return;
     const name=$('gN').value.trim();if(!name){$('gN').focus();return}
     g.name=name;delete g.due;g.woop={...(g.woop||{}),ob:$('gIf').value.trim(),p:$('gThen').value.trim()};
-    if(T==='ms'){const old=g.ms||[];const ms=$('gMs').value.split('\n').map(x=>x.trim()).filter(Boolean).map(t=>old.find(m=>m.t===t)||{t,done:false});if(!ms.length){$('gMs').focus();return}g.src='ms';g.ms=ms;g.start=0;g.target=ms.length}
+    if(T==='ms'){const old=g.ms||[];const ms=$('gMs').value.split('\n').map(x=>x.trim()).filter(Boolean).map(t=>old.find(m=>m.t===t)||{t,done:false});if(!ms.length){fieldMsg($('gMs'),'Write at least one step');return}g.src='ms';g.ms=ms;g.start=0;g.target=ms.length}
     else if(T==='bin'){g.src='bin';g.start=0;g.target=1}
     else{if($('gT').value===''){$('gT').focus();return}const src=$('gS').value;g.src=src;g.key=src==='e1rm'?$('gK').value:'';g.start=+$('gSt').value||0;g.target=+$('gT').value;if(src==='man')g.unit=$('gU').value.trim()}
     g.area=G_AREA_OF[g.src]||g.area||'Other';g.color=G_COLS[g.area];

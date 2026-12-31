@@ -45,8 +45,16 @@ def theme2(c):
                 (r'rgba\(\s*5\s*,\s*217\s*,\s*232\s*,','rgba(var(--acc2r),'),(r'#05d9e8(?![0-9a-f])','rgb(var(--acc2r))')):
         c=re.sub(a,b,c,flags=re.I)
     return c+chr(10)+open(f'{src}/style3.css',encoding='utf-8').read()
-T=os.environ.get('DS_TOOLS','/tmp/tools')+'/node_modules/.bin/'
+TD=os.environ.get('DS_TOOLS','/tmp/tools');T=TD+'/node_modules/.bin/'
 X='.cmd' if os.name=='nt' else ''  # npm's Windows shims are .cmd files
+# the code checker, on the joined-up code while its names are still readable: a name that doesn't exist stops the build here
+if os.path.exists(TD+'/node_modules/eslint/bin/eslint.js'):
+    _l=subprocess.run(['node',TD+'/node_modules/eslint/bin/eslint.js','-c','eslint.config.mjs','--no-ignore',f'{dist}/app.js',f'{dist}/sw.js'],env={**os.environ,'DS_TOOLS_DIR':TD},capture_output=True,text=True)
+    if _l.returncode:
+        _js=open(f'{dist}/app.js').read().split('\n')
+        print(_l.stdout+_l.stderr);[print(m.group(1)+': '+_js[int(m.group(1))-1][:120]) for m in re.finditer(r'^ +(\d+):',_l.stdout,re.M) if int(m.group(1))<=len(_js)]
+        sys.exit('CODE CHECK FAILED: nothing built')
+else: print('code check skipped: install eslint and globals in',TD)
 if os.path.exists(T+'esbuild'+X) and '--dev' not in sys.argv:
     # strip unused CSS (classes built at runtime are safelisted), then minify both bundles
     # on Windows skip the .cmd shim: cmd.exe would read the | and ^ in the pattern as shell syntax

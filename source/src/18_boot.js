@@ -72,7 +72,7 @@ async function rescueLocal(){if(!R||!ONLINE||Date.now()-rescAt<60e3)return;rescA
   const rep={at:new Date().toISOString(),uid:String(UID).slice(0,8),ua:navigator.userAgent.replace(/^.*?\(([^;)]*).*$/,'$1').slice(0,40),local:{},missing:[],up:0,app:(typeof WORKOUTS!=='undefined'?WORKOUTS.length:-1),src:typeof GYMSRC!=='undefined'?GYMSRC:''};
   try{if(!HAD)HAD=new Set(LS.get('had')||[]);const have=new Set();for(let from=0;;from+=1000){const {data,error}=await SB.from('kv').select('path').order('path').range(from,from+999);if(error)throw error;data.forEach(r=>have.add(r.path));if(data.length<1000)break}rep.server=have.size;
     const ks=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith('ds3:'))ks.push(k.slice(4))}rep.keys=ks.length;
-    let n=0;ks.forEach(p=>{if(!RESCUE_RE.test(p))return;const g=p.replace(/-.*/,'');rep.local[g]=(rep.local[g]||0)+1;if(have.has(p)){hadAdd(p);return}if(waiting(p)||HAD&&HAD.has(p)||DELD.m[p])return;const v=LS.get(p);if(v==null||v===''||(typeof v==='object'&&!Object.keys(v).length))return;if(rep.missing.length<8)rep.missing.push(p);setTimeout(()=>{if(!have.has(p)&&!waiting(p))save(p,v,true)},150*n++)});rep.up=n;
+    let n=0;ks.forEach(p=>{if(BIG.test(p)&&have.has(p)&&!waiting(p))dropLS(p);if(!RESCUE_RE.test(p))return;const g=p.replace(/-.*/,'');rep.local[g]=(rep.local[g]||0)+1;if(have.has(p)){hadAdd(p);return}if(waiting(p)||HAD&&HAD.has(p)||DELD.m[p])return;const v=LS.get(p);if(v==null||v===''||(typeof v==='object'&&!Object.keys(v).length))return;if(rep.missing.length<8)rep.missing.push(p);setTimeout(()=>{if(!have.has(p)&&!waiting(p))save(p,v,true)},150*n++)});rep.up=n;
   }catch(e){rep.err=String((e&&(e.message||e.code))||e).slice(0,200);syncErr('rescue',e)}
   try{await KV.set('diag/rescue-'+dev,rep)}catch(e){}}
 let resumeAt=0;
@@ -80,7 +80,17 @@ async function refreshAfterResume(){if(!booted)return;dayCheck();await catchUp()
 /* the app is being closed or put away: save what is still waiting on a typing pause, and send it now */
 function typingFlush(){[weekFlush,mrFlush,nFlush,flushJ].forEach(f=>{try{f()}catch(e){nxErr(e,'save on close')}});flushAll()}
 addEventListener('pagehide',typingFlush);document.addEventListener('visibilitychange',()=>{if(document.hidden)typingFlush()});
-async function signOut(){try{await SB.auth.signOut()}catch(e){}try{Object.keys(localStorage).filter(k=>k.startsWith('ds3:')).forEach(k=>localStorage.removeItem(k))}catch(e){}location.reload()}
+/* what this device holds that the account doesn't have yet (documents the app makes itself don't count) */
+const unsent=()=>[...new Set([...lsKeys('outbox:').map(k=>k.slice(7)),...Object.keys(pend).filter(p=>pend[p]!=null),...Object.keys(pendDel)])].filter(p=>!PLAIN.test(p)).concat(lsKeys('gymq:'));
+/* signing out clears this device, so everything waiting is sent first. If some of it can't be, it asks before losing it */
+async function signOut(sure){
+  if(sure!==true){typingFlush();if(R){flushOutbox();if(lsKeys('gymq:').length){if(!gymLoaded)await loadGym().catch(()=>{});gpRun()}}for(let i=0;i<40&&unsent().length;i++)await new Promise(r=>setTimeout(r,200));const n=unsent().length;
+    if(n){openSheet('Not everything is saved',`<p style="margin:0 0 14px">${n===1?'One change on this device has':n+' changes on this device have'} not reached your account yet. Signing out now would lose ${n===1?'it':'them'}. Go online and wait for the label at the top to say synced.</p><div class="bigbtns"><button class="btn d" type="button" id="soGo">Sign out and lose ${n===1?'it':'them'}</button><span style="flex:1"></span><button class="btn p" type="button" id="soNo">Stay signed in</button></div>`);
+      $('soNo').onclick=closeSheet;$('soGo').onclick=()=>signOut(true);return}}
+  LS.off=true;try{await SB.auth.signOut()}catch(e){}
+  try{Object.keys(localStorage).filter(k=>k.startsWith('ds3:')).forEach(k=>localStorage.removeItem(k))}catch(e){}
+  try{if(window.caches)await caches.delete('ds-media')}catch(e){}/* private pictures and videos kept on this device */
+  location.reload()}
 
 /* widget feed: a small summary the iPhone/iPad widgets read */
 let widgetT=null;function schedWidget(){clearTimeout(widgetT);widgetT=setTimeout(publishWidget,1500)}

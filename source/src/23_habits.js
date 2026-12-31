@@ -75,14 +75,15 @@ function hRate(h,days=30){let due=0,ok=0;for(let i=0;i<days;i++){const d=hAdd(DA
 const hAll=()=>HAB.list.filter(h=>!h.arch).concat(hLinked());
 const hGet=id=>HAB.list.find(z=>z.id===id)||hLinked().find(z=>z.id===id);
 const hLive=h=>{for(let i=0;i<7;i++)if(hItemsFor(hAdd(DAYK,i),h).length)return true;return false};
+const hSum=A=>{const due=A.filter(h=>hDue(h,DAYK)),done=due.filter(h=>hDone(h,DAYK)).length,best=Math.max(0,...A.map(h=>hStreak(h).n));
+  return {n:due.length,done,best,rate:A.length?Math.round(A.reduce((a,h)=>a+hRate(h,30),0)/A.length):0,sub:A.length?`${done}/${due.length} today ${best} best current streak`:'build streaks that stick'}};
+const hGrpN=L=>{const due=L.filter(h=>hDue(h,DAYK)),ok=due.filter(h=>hDone(h,DAYK)).length;return `${ok}/${due.length}${due.length&&ok===due.length?' ✓':''}`};
 function renderHabits(){if(!habLoaded){loadHabits();return}const el=$('habBody');const L=HAB.list.filter(h=>!h.arch);const LK=hLinked().filter(hLive);const ALL=L.concat(LK);
-  const today=ALL.filter(h=>hDue(h,DAYK));const done=today.filter(h=>hDone(h,DAYK)).length;const best=Math.max(0,...ALL.map(h=>hStreak(h).n));
-  const rate=ALL.length?Math.round(ALL.reduce((a,h)=>a+hRate(h,30),0)/ALL.length):0;
-  $('habSub').textContent=ALL.length?`${done}/${today.length} today ${best} best current streak`:'build streaks that stick';
+  const {done,n:nDue,best,rate,sub}=hSum(ALL);$('habSub').textContent=sub;
   const grps=[];LK.forEach(h=>{let g=grps.find(x=>x.n===h.grp);if(!g)grps.push(g={n:h.grp,col:h.col,L:[]});g.L.push(h)});L.forEach(h=>{const g=h.grp&&grps.find(x=>x.n===h.grp);if(g)g.L.push(h)});
-  const gh=grps.map(g=>{const due=g.L.filter(h=>hDue(h,DAYK));const ok=due.filter(h=>hDone(h,DAYK)).length;const open=(HAB.open||[]).includes(g.n);
-    return `<div class="hk-grp${open?' open':''}"><button type="button" class="hk-gh" data-hg="${esc(g.n)}"><i style="background:${g.col}"></i><span>${esc(dn(g.n))}</span><em class="num">${ok}/${due.length}${due.length&&ok===due.length?' ✓':''}</em><b>${open?'▾':'▸'}</b></button>${open?`<div class="hk-list">${g.L.sort((a,b)=>hDue(b,DAYK)-hDue(a,DAYK)).map(hTile).join('')}</div>`:''}</div>`}).join('');
-  el.innerHTML=`<div class="hk-hero"><div class="hk-stats num"><div><b>${done}<small>/${today.length}</small></b><span>today</span></div><div><b>${best}</b><span>best streak</span></div><div><b>${rate}<small>%</small></b><span>last 30 days</span></div></div>
+  const gh=grps.map(g=>{const open=(HAB.open||[]).includes(g.n);
+    return `<div class="hk-grp${open?' open':''}"><button type="button" class="hk-gh" data-hg="${esc(g.n)}"><i style="background:${g.col}"></i><span>${esc(dn(g.n))}</span><em class="num">${hGrpN(g.L)}</em><b>${open?'▾':'▸'}</b></button>${open?`<div class="hk-list">${g.L.sort((a,b)=>hDue(b,DAYK)-hDue(a,DAYK)).map(hTile).join('')}</div>`:''}</div>`}).join('');
+  el.innerHTML=`<div class="hk-hero"><div class="hk-stats num"><div><b>${done}<small>/${nDue}</small></b><span>today</span></div><div><b>${best}</b><span>best streak</span></div><div><b>${rate}<small>%</small></b><span>last 30 days</span></div></div>
       <div class="hk-yr" id="hkYr">${hHeat(null,52)}</div><div class="hk-leg"><span>Less</span>${[.12,.35,.6,.85,1].map(o=>`<i style="opacity:${o}"></i>`).join('')}<span>More</span></div></div>
     <div class="hk-list">${L.filter(h=>!(h.grp&&grps.some(g=>g.n===h.grp))).map(hTile).join('')}</div>
     <button type="button" class="hk-new" id="hNew">＋ New habit</button>
@@ -93,8 +94,13 @@ function renderHabits(){if(!habLoaded){loadHabits();return}const el=$('habBody')
 function hTile(h){const c=hCnt(h,DAYK),t=hTarget(h),due=hDue(h,DAYK),ok=hDone(h,DAYK);const st=hStreak(h);const col=h.col||HCOLS[0];
   return `<div class="hk${ok?' ok':''}${due?'':' off'}${h.type==='neg'?' neg':''}" data-h="${h.id}" style="--hc:${col}">
     <div class="hk-top"><span class="hk-ic">${esc(h.ic||'⭐')}</span><span class="hk-t"><b>${esc(dn(hName(h)))}</b><small class="num">${st.n?`🔥 ${st.n} ${st.unit}${st.n>1?'s':''}`:h.type==='week'?`${hWeekCount(h,DAYK)}/${h.per||3} this week`:due?'start today':'rest day'}${t>1&&h.type!=='neg'?` ${c}/${t}`:''}</small></span>
-    <button type="button" class="hk-chk" data-hc="${h.id}" aria-pressed="${ok}" aria-label="${ok?'Undo':'Complete'} ${esc(hName(h))}">${ok?'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>':t>1&&h.type!=='neg'?`<span class="num">${c}</span>`:''}</button></div>
-    ${hHeat(h,20,true)}</div>`}
+    <button type="button" class="hk-chk" data-hc="${h.id}" aria-pressed="${ok}" aria-label="${ok?'Undo':'Complete'} ${esc(hName(h))}">${ok?'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>':t>1&&h.type!=='neg'?`<span class="num">${c}</span>`:''}</button></div></div>`}
+/* after a tick: draw that habit again, its folder's count and the figures at the top. The rest of the page stays as it is */
+function hRedraw(h){const el=$('habBody'),t=el&&[...el.querySelectorAll('[data-h]')].find(x=>x.dataset.h===h.id);if(cur!=='streaks'||!t)return renderHabits();
+  t.outerHTML=hTile(hGet(h.id)||h);const L=HAB.list.filter(x=>!x.arch),LK=hLinked().filter(hLive),S=hSum(L.concat(LK)),b=el.querySelectorAll('.hk-stats b');$('habSub').textContent=S.sub;
+  if(b[0])b[0].innerHTML=S.done+`<small>/${S.n}</small>`;if(b[1])b[1].textContent=S.best;if(b[2])b[2].innerHTML=S.rate+'<small>%</small>';
+  const g=[...el.querySelectorAll('[data-hg]')].find(x=>x.dataset.hg===h.grp),em=g&&g.querySelector('em');if(em)em.textContent=hGrpN(L.concat(LK).filter(x=>x.grp===h.grp));
+  const td=el.querySelector('#hkYr i.td'),n=document.createElement('div');if(td){n.innerHTML=hHeat(null,1);const x=n.querySelector('i.td');if(x)td.replaceWith(x)}}
 let hHold=null,hFired=0;
 function hBind(){const el=$('habBody');
   el.onclick=e=>{if(e.target.closest('#hNew'))return hEdit(null);const g=e.target.closest('[data-hg]');if(g){const n=g.dataset.hg;const o=new Set(HAB.open||[]);o.has(n)?o.delete(n):o.add(n);HAB.open=[...o];hSave();renderHabits();return}
@@ -106,12 +112,12 @@ function hTick(h,tile){const fx=()=>{try{navigator.vibrate&&navigator.vibrate(hD
     if(!its.length){const d=HLOG.d[DAYK]=HLOG.d[DAYK]||{};if(d[h.id])delete d[h.id];else d[h.id]=hTarget(h);hSaveLog()}
     else{const done=hDone(h,DAYK);const nx=its.find(i=>!DAY.ticks[i.tk]);
       if(!done&&nx)setTick(nx.tk,true);else{its.forEach(i=>{delete DAY.ticks[i.tk]});const m=HLOG.d[DAYK];if(m&&m[h.id]){delete m[h.id];hSaveLog()}persistDay();applyTicks()}}
-    fx();renderHabits();hWidget();return}
+    fx();hRedraw(h);hWidget();return}
   const d=HLOG.d[DAYK]=HLOG.d[DAYK]||{};const t=hTarget(h);
   if(h.type==='neg'){d[h.id]=(d[h.id]||0)?0:1}else{const c=d[h.id]||0;d[h.id]=c>=t?0:c+1}
   if(!d[h.id])delete d[h.id];hSaveLog();try{navigator.vibrate&&navigator.vibrate(hDone(h,DAYK)?[20,40,20]:10)}catch(e){}
   if(hDone(h,DAYK)&&h.type!=='neg'){const r=tile.getBoundingClientRect();burst(r.left+r.width/2,r.top+r.height/2,40,true)}
-  renderHabits();if(typeof pushSync==='function')pushSync()}
+  hRedraw(h);if(typeof pushSync==='function')pushSync()}
 /* GitHub-style grid: one column per week, Monday on top. h=null → every habit together */
 function hHeat(h,weeks=12,mini){const s=hAdd(hWeekStart(DAYK),-7*(weeks-1));const L=h?[h]:hAll();let cells='',mon='';let lastM=-1;
   for(let w=0;w<weeks;w++){const d0=hAdd(s,w*7),m=new Date(d0+'T12:00').getMonth();mon+=`<span>${!mini&&m!==lastM&&w<weeks-1?new Date(d0+'T12:00').toLocaleDateString('en-GB',{month:'short'}):''}</span>`;lastM=m;
@@ -165,7 +171,7 @@ function hEdit(h){const isNew=!h;h=h?clone(h):{id:rid(),n:'',ic:'💪',col:HCOLS
   $('sheetBody').onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
     if(d.hi||d.hc||d.ht||d.hw||d.hf!==undefined){read();if(d.hf!==undefined){h.grp=d.hf;const g=hLinked().find(x=>x.grp===d.hf);h.col=g?g.col:HCOLS[0]}if(d.hi)h.ic=d.hi;if(d.hc)h.col=d.hc;if(d.ht)h.type=d.ht;if(d.hw){const i=+d.hw;h.days=(h.days||[]).includes(i)?h.days.filter(x=>x!==i):(h.days||[]).concat(i)}draw();return}
     if(b.id==='heDel'){if(!b.dataset.arm){b.dataset.arm=1;b.textContent='tap again';return}HAB.list=HAB.list.filter(x=>x.id!==h.id);hSave();closeSheet();renderHabits();return}
-    if(b.id==='heOk'){read();if(!h.n){$('heN').focus();return}const i=HAB.list.findIndex(x=>x.id===h.id);if(i>=0)HAB.list[i]=h;else HAB.list.push(h);hSave();hWidget();closeSheet();renderHabits();if(typeof pushSync==='function')pushSync()}}}
+    if(b.id==='heOk'){read();if(!h.n){fieldMsg($('heN'),'Give it a name first');return}const i=HAB.list.findIndex(x=>x.id===h.id);if(i>=0)HAB.list[i]=h;else HAB.list.push(h);hSave();hWidget();closeSheet();renderHabits();if(typeof pushSync==='function')pushSync()}}}
 /* widget feed: a small summary doc any future widget can read */
 let hWLast='';function hWidget(){if(!habLoaded)return;const L=hAll(),s0=hAdd(hWeekStart(DAYK),-77);
   /* g: 84 days from a Monday 11 weeks back — 1 done, 0 missed, . not due, f future */

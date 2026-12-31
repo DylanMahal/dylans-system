@@ -87,8 +87,8 @@ async function remoteWrite(p){
       /* the app still holds what it sent. If the server ended up with more, that is handed over, unless another edit is already waiting */
       HAVE[p]={at:r.merged?null:r.at,raw};
       if(pend[p]!=null){setBase(p);continue}
-      if(r.merged){dropLS('outbox:'+p);dropLS('base:'+p);LS.set(p,r.data);busy[p]=false;hand('MERGE',p,r.data,r.at);if(pend[p]!=null&&!busy[p])busy[p]=true}}
-    if(pend[p]==null){dropLS('outbox:'+p);dropLS('base:'+p)}{const k=p.replace(/-.*/,'');if(SYNCERR[p]||!SYNCOK[k]){SYNCOK[k]=new Date().toISOString().slice(11,16);syncErr(p,null)}}const ne=Object.keys(SYNCERR).length;setSync(ne?'':'on',ne?ne+' not saving':'synced');
+      if(r.merged){dropLS('outbox:'+p);dropLS('base:'+p);keep(p,r.data);busy[p]=false;hand('MERGE',p,r.data,r.at);if(pend[p]!=null&&!busy[p])busy[p]=true}}
+    if(pend[p]==null){dropLS('outbox:'+p);dropLS('base:'+p);if(BIG.test(p))dropLS(p)}{const k=p.replace(/-.*/,'');if(SYNCERR[p]||!SYNCOK[k]){SYNCOK[k]=new Date().toISOString().slice(11,16);syncErr(p,null)}}const ne=Object.keys(SYNCERR).length;setSync(ne?'':'on',ne?ne+' not saving':'synced');
   }finally{busy[p]=false;if(pendDel[p])removeRemote(p)}
 }
 /* writes the server refuses are listed in diag/sync (written directly, so a failing path can't block it) and keep the sync label off 'synced' until they go through */
@@ -129,8 +129,10 @@ function applyDeleted(d){DELD={m:{},...(d||{})};let kept=false;for(const [p,at] 
 /* key-order-independent JSON: Postgres jsonb reorders keys, so a plain stringify never matched our own echoes */
 const stab=v=>JSON.stringify(v,(k,x)=>x&&typeof x==='object'&&!Array.isArray(x)?Object.keys(x).sort().reduce((o,k2)=>(o[k2]=x[k2],o),{}):x);
 const clone=o=>o==null?o:JSON.parse(JSON.stringify(o));
+/* older photos are text inside these documents and fill this device. Once the server has them they are not kept here as well */
+const BIG=/^gym\/[wx]p-/;const keep=(p,data)=>{if(BIG.test(p))dropLS(p);else LS.set(p,data)};
 /* a copy just read from the server. If another part of the app already holds an older one, it gets this too */
-function took(p,data,at){const h=HAVE[p];if(h&&tms(h.at)===tms(at)){if(rawLS(p)==null)LS.set(p,data);return}LS.set(p,data);HAVE[p]={at,raw:JSON.stringify(data)};delete LATE[p];if(h&&(subs[p]||psubs.some(([pre])=>p.startsWith(pre))))queueHand('UPDATE',p,data,at)}
+function took(p,data,at){const h=HAVE[p];if(h&&tms(h.at)===tms(at)){if(rawLS(p)==null)keep(p,data);return}keep(p,data);HAVE[p]={at,raw:JSON.stringify(data)};delete LATE[p];if(h&&(subs[p]||psubs.some(([pre])=>p.startsWith(pre))))queueHand('UPDATE',p,data,at)}
 /* this device's own copy: right while an edit is waiting, and all there is without signal */
 function own(p){const v=LS.get(p);if(v!=null&&!HAVE[p])HAVE[p]={at:null,raw:rawLS(p)};return v}
 async function load(p){if(R&&ONLINE&&!waiting(p)&&!pendDel[p]){try{const r=await KV.row(p);if(waiting(p)||pendDel[p])return own(p);if(r){took(p,r.data,r.updated_at);return clone(r.data)}if(DELD.m[p])dropLS(p)}catch(e){}}return own(p)}
@@ -150,7 +152,7 @@ const rq=new Map();let rqT=null,rqAt=0;
 function onRemote(evt,path,data,at){
   if(waiting(path)||pendDel[path])return;/* this device's edit goes out against the old version, so the two get put together */
   const h=HAVE[path];
-  if(evt!=='DELETE'){if(h&&h.at&&tms(at)<=tms(h.at))return;const same=stab(LS.get(path))===stab(data);if(same&&h&&!LATE[path]&&!rq.has(path)){h.at=at;return}LS.set(path,data);if(same&&!h)return}
+  if(evt!=='DELETE'){if(h&&h.at&&tms(at)<=tms(h.at))return;const same=stab(LS.get(path))===stab(data);if(same&&h&&!LATE[path]&&!rq.has(path)){h.at=at;return}keep(path,data);if(same&&!h)return}
   else dropLS(path);
   queueHand(evt,path,data,at)}
 function queueHand(evt,path,data,at){if(!rq.size)rqAt=Date.now();rq.delete(path);rq.set(path,[evt,data,at]);clearTimeout(rqT);rqT=setTimeout(flushRemote,Date.now()-rqAt>1500?0:350)}

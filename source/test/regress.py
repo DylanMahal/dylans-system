@@ -28,7 +28,7 @@ class Device:
     def __init__(self, env, kv, at=None, page='index.html', size=(390, 844), ls=None, vault=None):
         self.env, self.kv, self.at, self.page, self.size = env, kv, at, page, size
         self.ls = ls or {}; self.vault = vault if vault is not None else {}
-        self.offline = False; self.delay = 0.0; self.errs = []; self.ctx = self.pg = self.ws = None
+        self.offline = False; self.cut = False; self.delay = 0.0; self.errs = []; self.ctx = self.pg = self.ws = None
     async def open(self, hash='today', wait=True):
         if not self.ctx: await self._ctx()
         self.pg = await self.ctx.new_page()
@@ -69,7 +69,11 @@ class Device:
     async def _vault(self, r, q, u):
         path = urllib.parse.unquote(urllib.parse.urlparse(u).path)
         if '/object/vault/' in path and q.method in ('POST', 'PUT'):
-            k = path.split('/object/vault/')[1]; self.vault[k] = q.post_data_buffer or b''
+            k = path.split('/object/vault/')[1]; body = q.post_data_buffer or b''; ct = (await q.all_headers()).get('content-type', '')
+            if 'boundary=' in ct:  # a form: keep only the file part
+                parts = [x for x in body.split(b'--' + ct.split('boundary=')[1].encode()) if b'\r\n\r\n' in x and b'name="cacheControl"' not in x]
+                body = parts[-1].split(b'\r\n\r\n', 1)[1][:-2]
+            self.vault[k] = body[:-1] if self.cut else body
             return await r.fulfill(status=200, content_type='application/json', body=json.dumps({'Key': 'vault/' + k, 'Id': 'x'}))
         if '/object/sign/vault' in path and q.method == 'POST':
             b = json.loads(q.post_data or '{}')

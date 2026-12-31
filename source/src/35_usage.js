@@ -49,10 +49,10 @@ async function openSystem(){openSheet('system','<div class="nx" style="padding:0
     <div class="nx-card"><div class="nx-h"><span>Backups</span></div><div class="nx-rows">
       <div class="nx-row"><span class="nx-s" style="color:#d1d1d6">Nightly to OneDrive</span><span class="nx-pill ${bk&&Date.now()-new Date(bk.at)<36*36e5?'nx-ok':'nx-mid2'}">${bk?nxDate(String(bk.at).slice(0,10))+' '+bk.count+' docs':'needs the new laptop agent'}</span></div>
       <div class="nx-row"><span class="nx-s" style="color:#d1d1d6">Last export from this device</span><span class="nx-pill">${lx?nxDate(String(lx.at).slice(0,10)):'never'}</span></div></div>
-      <button type="button" class="nx-btn2" id="sysExport" style="margin-top:12px">Export all data</button></div>
+      <button type="button" class="nx-btn2" id="sysExport" style="margin-top:12px">Export all data</button><button type="button" class="nx-btn2" id="sysRestore" style="margin-top:8px">Restore from file</button></div>
     ${NXERR.length?`<div class="nx-card"><div class="nx-h"><span>Recent errors</span><em>${NXERR.length}</em></div><div class="nx-rows">${NXERR.slice(0,6).map(x=>`<div class="nx-row" style="padding:8px 0;align-items:flex-start"><span class="nx-xs" style="flex:none">${nxDate(x.t.slice(0,10))} ${nxClock(x.t)}</span><span class="nx-xs" style="color:#d1d1d6;text-align:right">${esc(x.m)}</span></div>`).join('')}</div><button type="button" class="nx-btn2" id="sysErrClr" style="margin-top:10px">Clear</button></div>`:''}
   </div>`;
-  $('sheetBody').onclick=e=>{if(e.target.closest('#sysExport')){nxExport(e.target.closest('#sysExport'));return}
+  $('sheetBody').onclick=e=>{if(e.target.closest('#sysRestore')){nxRestore();return}if(e.target.closest('#sysExport')){nxExport(e.target.closest('#sysExport'));return}
     if(e.target.closest('#sysOrder')){LS.set('nx/taborder',order);save('sys/taborder',{order,at:new Date().toISOString()});e.target.closest('#sysOrder').textContent='Saved. Reload to apply';return}
     if(e.target.closest('#sysOrderReset')){try{localStorage.removeItem('ds3:nx/taborder')}catch(_){}save('sys/taborder',{order:null});e.target.closest('#sysOrderReset').textContent='Reset. Reload to apply';return}
     if(e.target.closest('#sysErrClr')){NXERR=[];LS.set('diag/errs',[]);save('diag/errors',{list:[]});openSystem()}}}

@@ -3027,4 +3027,9 @@ body.mdragging,body.mdragging *{cursor:grabbing!important}
 #fBrickS{font-variant-numeric:tabular-nums}
 
 /* the line under a field that needs attention (fieldMsg) */
-.fmsg{font-size:12px;line-height:1.4;color:#ff6b6b;margin:6px 0 2px}
+.fmsg{grid-column:1/-1;font-size:12px;line-height:1.4;color:#ff6b6b;margin:6px 0 2px}
+/* this device's storage is full */
+.lsfull{position:fixed;left:12px;right:12px;bottom:calc(96px + env(safe-area-inset-bottom));z-index:9000;display:flex;gap:12px;align-items:center;max-width:520px;margin:0 auto;padding:12px 14px;border:1px solid rgba(255,107,107,.45);border-radius:12px;background:#161011;color:#f2f2f2;font-size:13px;line-height:1.4}
+.lsfull span{flex:1}.lsfull button{flex:none;min-height:36px;padding:0 14px;border:0;border-radius:9px;background:rgba(255,255,255,.12);color:inherit;font:inherit;cursor:pointer}
+/* restore from a backup file */
+.rst{padding:10px 0;border-top:1px solid rgba(255,255,255,.08)}.rst label{display:flex;gap:10px;align-items:center;min-height:40px}.rst input{width:20px;height:20px;flex:none;accent-color:#ff2a6d}
