@@ -266,7 +266,7 @@ async def past_day_not_blanked(env):
 O = {'at': f'{DAY0}T10:00:00', 'ls': {'jtab': 'tasks', 'tjira': {'v': 'list', 'p': 'all', 'f': ''}}}
 async def tick(d, i, n=2):
     """The status button on the board: to do, in progress, done, and round again."""
-    for _ in range(n): await d.ev(f"document.querySelector('#jPaneT [data-cyc={i}]').click()"); await d.wait(700)
+    for _ in range(n): await d.ev(f"document.querySelector('#jPaneT [data-cyc=\"{i}\"]').click()"); await d.wait(700)
 @case
 async def typing_makes_no_projects(env):
     kv = FakeKV(seed(**{'tasks/all': {'list': [], 'projects': [{'id': 'home', 'n': 'home', 'col': '#fff'}]}})); d = await env.dev(kv, **O).open('journal')
@@ -508,3 +508,74 @@ async def tv_episodes_tick_rate_and_date(env):
     await d.tap('[data-mkey=s1]'); await d.wait(300); await d.tap('[data-ept="1x3"]')
     await d.saved(lambda: it()['st'] == 'done' and it()['fin'] == DAY0, 'the last episode did not finish the show')
     await d.tap('[data-ept="1x3"]'); await d.saved(lambda: it()['st'] == 'cur' and not it()['fin'], 'unticking the last episode left it completed')
+
+# ---------------------------------------------------------------- the same words changed on two devices
+@case
+async def tick_helper_takes_any_id(env):
+    """Made-up ids can start with a digit, which only works quoted."""
+    kv = FakeKV(seed(**{'tasks/all': tasks(task('7ab'))})); d = await env.dev(kv, **O).open('journal'); await d.wait(400); await tick(d, '7ab')
+    await d.saved(lambda: kv.get('tasks/all')['list'][0]['done'], 'not ticked')
+MARK = '\n\nFrom your other device:\n'
+def copies(kv): return [kv.get(p) for p in kv.rows if p.startswith('notes/n-') and p != 'notes/n-a']
+async def sent_twice(d, p, kv, check):
+    """Put this device back to just before it heard the answer, as if the app was closed at that moment, and let it send again."""
+    old = await d.ev("p=>['','base:','outbox:'].map(x=>['ds3:'+x+p,localStorage.getItem('ds3:'+x+p)])", p)
+    d.offline = False; await d.ev("dispatchEvent(new Event('online'))"); await check(); await d.wait(700); now = json.dumps(kv.get(p)); n = len(kv.rows)
+    await d.shut(); await d.open('today'); await d.ev("o=>o.forEach(([k,v])=>v!=null&&localStorage.setItem(k,v))", old); await d.shut(); await d.open('journal'); await d.wait(2500)
+    need(not await d.ev("p=>localStorage.getItem('ds3:outbox:'+p)", p), 'the second send never finished')
+    need(json.dumps(kv.get(p)) == now, f'sending twice changed it: {kv.get(p)}'); need(len([k for k in kv.rows if k.startswith(('notes/n-', 'journal/e-'))]) <= n, 'sending twice made another document')
+async def _note_both(env, late):
+    """late: the device without signal made the later edit."""
+    kv = FakeKV(seed(**{'notes/n-a': note('a', 'Trip')})); ls = {'jtab': 'notes'}; ta, tb = ('10:30', '10:00') if late else ('10:00', '10:30')
+    A = await env.dev(kv, at=f'{DAY0}T{ta}:00', ls=ls).open('journal'); B = await env.dev(kv, at=f'{DAY0}T{tb}:00', ls=ls).open('journal')
+    await A.tap('[data-n=a]'); await A.wait(200); A.offline = True; await A.type('#nEd', '<h2>Trip</h2><div>pack the tent</div>'); await A.wait(1500)
+    await B.tap('[data-n=a]'); await B.wait(200); await B.type('#nEd', '<h2>Trip</h2><div>book the train</div>'); await B.saved(lambda: 'train' in kv.get('notes/n-a')['html'], 'the online edit was not saved')
+    win, lose = ('tent', 'train') if late else ('train', 'tent')
+    async def check():
+        await A.saved(lambda: len(copies(kv)) == 1 and win in kv.get('notes/n-a')['html'], f"after both: {kv.get('notes/n-a')['html']} and {[c['html'] for c in copies(kv)]}")
+        c = copies(kv)[0]; need(lose in c['html'] and win not in c['html'], f"the copy holds {c['html']}"); need('Trip (other copy)' in c['html'], f"the copy is called {c['html']}")
+        need(kv.get('notes/n-' + c['id']) == c, 'the copy has the wrong id')
+        await A.until("document.getElementById('jPaneN').textContent.includes('Trip (other copy)')", 'the copy is not in the list')
+    await sent_twice(A, 'notes/n-a', kv, check); need(len(copies(kv)) == 1, 'a second copy was made')
+@case
+async def note_changed_on_both_offline_first(env): await _note_both(env, False)
+@case
+async def note_changed_on_both_offline_last(env): await _note_both(env, True)
+@case
+async def note_longer_version_needs_no_copy(env):
+    for late in (False, True):
+        kv = FakeKV(seed(**{'notes/n-a': note('a', 'Trip')})); d = await env.dev(kv, at=f'{DAY0}T10:00:00', ls={'jtab': 'notes'}).open('journal'); await d.tap('[data-n=a]'); await d.wait(200)
+        d.offline = True; await d.type('#nEd', '<h2>Trip</h2><div>pack</div>'); await d.wait(900)
+        kv.put('notes/n-a', {**note('a', 'Trip'), 'html': '<h2>Trip</h2><div>pack the tent</div>'}, f"{DAY0}T{'09:50' if late else '10:30'}:00+00:00"); d.offline = False; await d.ev("dispatchEvent(new Event('online'))")
+        await d.wait(2000); need('pack the tent' in kv.get('notes/n-a')['html'], f"the longer one was dropped: {kv.get('notes/n-a')['html']}"); need(not copies(kv), 'a copy nobody needs')
+@case
+async def open_note_takes_the_other_devices_words(env):
+    """Open but not being typed in: what the other device wrote shows up, and typing on doesn't wipe it."""
+    kv = FakeKV(seed(**{'notes/n-a': note('a', 'Trip')})); d = await env.dev(kv, at=f'{DAY0}T10:00:00', ls={'jtab': 'notes'}).open('journal'); await d.tap('[data-n=a]'); await d.wait(300)
+    await d.ev("document.activeElement.blur()"); await d.hide(); kv.put('notes/n-a', {**note('a', 'Trip'), 'html': '<h2>Trip</h2><div>from the laptop</div>'}, f'{DAY0}T10:30:00+00:00'); await d.clock(f'{DAY0}T11:00:00'); await d.show(2000)
+    need('from the laptop' in await d.text('#nEd'), 'the open note still shows the old words')
+async def _journal_both(env, late):
+    p = f'journal/e-{DAY0}'; kv = FakeKV(seed(**{p: entry(DAY0, 'Morning.')})); ls = {'jtab': 'journal'}; ta, tb = ('10:30', '10:00') if late else ('10:00', '10:30')
+    A = await env.dev(kv, at=f'{DAY0}T{ta}:00', ls=ls).open('journal'); B = await env.dev(kv, at=f'{DAY0}T{tb}:00', ls=ls).open('journal')
+    A.offline = True; await A.type('#jText', 'Morning. Swam.'); await A.wait(1500); await B.type('#jText', 'Morning. Read.'); await B.saved(lambda: 'Read' in kv.get(p)['text'], 'the online edit was not saved')
+    want = 'Morning. Swam.' + MARK + 'Morning. Read.' if late else 'Morning. Read.' + MARK + 'Morning. Swam.'
+    async def check(): await A.saved(lambda: kv.get(p)['text'] == want, f"after both: {kv.get(p)['text']!r}"); await A.until("document.getElementById('jText').value.includes('From your other device:')", 'the page does not show both')
+    await sent_twice(A, p, kv, check)
+    # both go on writing: nothing is repeated
+    await B.hide(); await B.clock(f'{DAY0}T12:00:00'); await B.show(2000); B.offline = True; await B.type('#jText', want + ' One.'); await B.wait(1500)
+    await A.type('#jText', 'Early. ' + want); await A.saved(lambda: 'Early' in kv.get(p)['text'], 'not saved'); B.offline = False; await B.ev("dispatchEvent(new Event('online'))"); await B.wait(2500)
+    t = kv.get(p)['text']; need('Early' in t and 'One.' in t and t.count('Swam') <= 2 and t.count('Read') <= 2, f'after going on: {t!r}')
+@case
+async def journal_changed_on_both_offline_first(env): await _journal_both(env, False)
+@case
+async def journal_changed_on_both_offline_last(env): await _journal_both(env, True)
+
+# ---------------------------------------------------------------- the date above the title
+async def _head_date(env, page, view, sel):
+    d = await env.dev(FakeKV(seed()), at='2026-11-19T01:00:00', page=page).open(view); await d.wait(500)
+    need('Wednesday 18 November' in (await d.text(sel)).replace(',', ''), f'at 01:00 it says {await d.text(sel)}')
+    await d.clock('2026-11-19T04:59:58'); await d.wait(4500); need('Thursday 19 November' in (await d.text(sel)).replace(',', ''), f'after 05:00 it says {await d.text(sel)}')
+@case
+async def title_date_is_the_app_day(env): await _head_date(env, 'index.html', 'today', '#v-today .eyebrow')
+@case
+async def title_date_is_the_app_day_egos(env): await _head_date(env, 'body.html', 'alter', '#v-alter .eyebrow')

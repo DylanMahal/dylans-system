@@ -12,6 +12,9 @@ const addDays=(s,n)=>{const d=new Date(s+'T12:00');d.setDate(d.getDate()+n);retu
 const appDay=t=>ymd(logical(new Date(t)));
 /* a date outside this year says which year it is */
 const otherY=s=>String(s).slice(0,4)!==String(logical().getFullYear())?{year:'numeric'}:{};
+/* the date above a page title: the app day, not the clock's */
+const headDate=()=>new Date(DAYK+'T12:00').toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'});
+const headDates=()=>document.querySelectorAll('.bover .eyebrow').forEach(e=>e.textContent=headDate());
 const nice=s=>new Date(s+'T12:00').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',...otherY(s)});
 
 

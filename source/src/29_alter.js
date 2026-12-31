@@ -109,7 +109,7 @@ function apRender(el){const L=csList();
     ?`<li><button type="button" class="ax-row ax-new" data-i="${i}"><span class="ax-n">+</span><span class="ax-name">New</span></button></li>`
     :`<li><button type="button" class="ax-row" data-i="${i}"><span class="ax-n">${String(i+1).padStart(2,'0')}</span><span class="ax-name" style="--n:${Math.max(4,String(e.name||'untitled').length)}">${esc(e.name||'untitled')}</span><span class="ax-go">Enter</span></button>${e.tag?`<p class="ax-tag">${esc(e.tag)}</p>`:''}</li>`;
   el.innerHTML=`<div class="ax" id="apRoot"><div class="ax-bg" id="axBg"></div>
-    <div class="banner"><div class="bover"><span class="eyebrow">${new Date().toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long'})}</span><h2>Alter egos</h2></div></div>
+    <div class="banner"><div class="bover"><span class="eyebrow">${headDate()}</span><h2>Alter egos</h2></div></div>
     <ol class="ax-list" id="axList">${L.map(row).join('')}</ol></div>`;
   $('axList').onclick=e=>{const b=e.target.closest('.ax-row');if(!b)return;const i=+b.dataset.i;const it=L[i];
     if(it.id==='__new')return aEdit(null);if(i!==API)return apSet(i);apPick()};

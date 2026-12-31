@@ -148,7 +148,7 @@ function onNewDay(nl){const old=DAYK,wk=WK,safe=(w,f)=>{try{f()}catch(e){nxErr(e
   /* finish what was being typed, under the date it was typed on */
   safe('week',weekFlush);safe('monthly review',mrFlush);safe('notes',nFlush);
   if(DAY.plan)DPLAN[old]=DAY.plan;
-  L=nl;DAYK=ymd(L);DOWN=DOW[L.getDay()];planKind=planFor(DAYK);DAY=dayBlank();dayRdy=dayPre=false;firstNow=true;lastMin=-1;
+  L=nl;DAYK=ymd(L);DOWN=DOW[L.getDay()];planKind=planFor(DAYK);DAY=dayBlank();dayRdy=dayPre=false;firstNow=true;lastMin=-1;headDates();
   WK=isoWeek(L);if(WK!==wk){WEEK={};wkRdy='';TGA={};WRV=null}
   if(FD===old)FD=DAYK;
   if(AVM===old.slice(0,7)){AVM=DAYK.slice(0,7);safe('money',renderActuals)}

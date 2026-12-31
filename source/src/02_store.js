@@ -62,6 +62,30 @@ function merge3(b,m,t,mine,key){const M=stab(m),T=stab(t);if(M===T)return m;cons
     Z.forEach((k,i)=>{if(!inA.has(k)){ord.splice(i?ord.indexOf(Z[i-1])+1:0,0,k);inA.add(k)}});
     return ord.filter(k=>out.has(k)).map(k=>out.get(k))}
   return last}
+/* ---------- the same words changed on two devices ----------
+   merge3 can only pick one version of a text. For a note or a journal entry the other version is kept as well: a note gets a second note,
+   a journal entry gets it underneath. Nothing is added when one version already holds the other, so sending twice adds it once. */
+const OTHERD='\n\nFrom your other device:\n';
+/* a holds b, starting at the start of a word ("ok" is not inside "look") */
+function holdsText(a,b){b=b.trim();if(!b)return true;for(let i=a.indexOf(b);i>=0;i=a.indexOf(b,i+1))if(!i||!/[\p{L}\p{N}]/u.test(a[i-1]))return true;return false}
+/* b: what both started from (undefined = unknown). Text added under an entry earlier is compared piece by piece, so it is never added again */
+function bothTexts(b,m,t,mine){if(m===t||b===t)return m;if(b===m)return t;if(holdsText(m,t))return m;if(holdsText(t,m))return t;
+  const cut=s=>(s||'').split(OTHERD).map(x=>x.trimEnd()),[bh,...bb]=cut(b),[mh,...mm]=cut(m),[th,...tt]=cut(t),known=b!==undefined;let h,low=[];
+  if(known&&mh===bh)h=th;else if(known&&th===bh)h=mh;else if(holdsText(mh,th))h=mh;else if(holdsText(th,mh))h=th;else{h=mine?mh:th;low=[mine?th:mh]}
+  [...tt,...mm].forEach(x=>{if(!(bb.includes(x)&&!(mm.includes(x)&&tt.includes(x))))low.push(x)});
+  const out=[h];low.forEach(x=>{if(!out.some(o=>holdsText(o,x)))out.push(x)});return out.join(OTHERD)}
+const holdsNote=(a,b)=>{const pics=(b.match(/<img[^>]*>/g)||[]);return a.includes(b)||pics.every(x=>a.includes(x))&&holdsText(nText(a),nText(b))};
+/* the id comes from the words, so the same version never makes two notes */
+const textId=s=>{let h=2166136261;for(let i=0;i<s.length;i++)h=Math.imul(h^s.charCodeAt(i),16777619);return (h>>>0).toString(36)};
+async function keepOtherNote(n){const id=n.id+'c'+textId(n.html),p='notes/n-'+id;if(DELD.m[p]||pendDel[p]||waiting(p)||rawLS(p)!=null||await KV.row(p))return;
+  const d=document.createElement('div');d.innerHTML=n.html;const first=[...d.childNodes].find(x=>x.textContent.trim()),t=first?first.textContent.trim():'note';
+  if(first&&t.length<=60)first.nodeType===1?first.append(' (other copy)'):first.after(' (other copy)');else{const h=document.createElement('h2');h.textContent=t.slice(0,60)+' (other copy)';d.prepend(h)}
+  const c={...n,id,html:d.innerHTML,pin:false};delete c.ink;save(p,c,true);if(notesLoaded){NOTES[id]=c;if(cur==='journal'&&JTAB==='notes')renderNotes(true)}}
+async function keepBoth(p,b,m,t,mine,v){if(!isMap(m)||!isMap(t)||!isMap(v)||b!==undefined&&!isMap(b))return v;const S=x=>typeof x==='string'?x:'';
+  if(p.startsWith('journal/e-')){const text=bothTexts(b&&S(b.text),S(m.text),S(t.text),mine);return text===S(v.text)?v:{...v,text}}
+  if(p.startsWith('notes/n-')){const M=S(m.html),T=S(t.html);if(M===T||b&&(M===b.html||T===b.html))return v;const [win,lose]=mine?[m,t]:[t,m],W=S(win.html),O=S(lose.html);
+    if(holdsNote(W,O))return {...v,html:W};if(holdsNote(O,W))return {...v,html:O};await keepOtherNote(lose);return {...v,html:W}}
+  return v}
 /* hand a copy that came from the server to the parts of the app that show it. One that is being typed in answers false and is offered it again later */
 function hand(evt,path,data,at){let took=false,any=false;const run=f=>{any=true;try{if(f()!==false)took=true}catch(e){took=true;console.error(e)}};
   if(evt!=='DELETE')(subs[path]||[]).forEach(cb=>run(()=>cb(clone(data),evt)));
@@ -69,15 +93,15 @@ function hand(evt,path,data,at){let took=false,any=false;const run=f=>{any=true;
   if(evt==='DELETE'){delete HAVE[path];delete LATE[path]}else if(took){HAVE[path]={at,raw:JSON.stringify(data)};delete LATE[path]}else if(any)LATE[path]={data,at};return took}
 addEventListener('focusout',()=>setTimeout(()=>Object.keys(LATE).forEach(p=>{const l=LATE[p];if(!waiting(p))hand('UPDATE',p,l.data,l.at)}),50));
 /* one waiting edit to the server. Answers what the server now holds */
-const MB={},TRY={},SENT=new Set();/* MB: outbox mark and base for a document this device had no room to keep. TRY: the last thing sent, in case only the answer was lost */
+const MB={},TRY={},SENT=new Set();/* MB: outbox mark and base for a document this device had no room to keep. TRY: the last thing sent (s) and this device's own version then (m), in case only the answer was lost */
 async function sendDoc(p,mineRaw){const mine=JSON.parse(mineRaw);if(PLAIN.test(p)){await KV.set(p,mine);return {at:null,data:mine}}
   const mb=MB[p],ob=mb||LS.get('outbox:'+p)||{},baseRaw=mb?mb.raw:rawLS('base:'+p);let base;if(baseRaw!=null)try{base=JSON.parse(baseRaw)}catch(e){}
   let v=mine,at=ob.v||null;
   for(let i=0;i<6;i++){if(p!==DELP&&DELD.m[p])return null;/* deleted here while this was on its way */
-    const sent=TRY[p];TRY[p]=stab(v);if(at){const n=await KV.cas(p,v,at);if(n)return {at:n,data:v,merged:v!==mine}}
-    const r=await KV.row(p);if(r&&sent&&stab(r.data)===sent)base=r.data;
+    const sent=TRY[p];TRY[p]={s:stab(v),m:mine};if(at){const n=await KV.cas(p,v,at);if(n)return {at:n,data:v,merged:v!==mine}}
+    const r=await KV.row(p);if(r&&sent&&stab(r.data)===sent.s)base=sent.m;
     if(!r){const n=await KV.add(p,v);if(n)return {at:n,data:v,merged:v!==mine};at=null;continue}
-    v=merge3(base,mine,r.data,(ob===2?0:ob.t||Date.now())>=tms(r.updated_at));at=r.updated_at;
+    const later=(ob===2?0:ob.t||Date.now())>=tms(r.updated_at);v=await keepBoth(p,base,mine,r.data,later,merge3(base,mine,r.data,later));at=r.updated_at;
     if(stab(v)===stab(r.data))return {at,data:r.data,merged:stab(v)!==stab(mine)}}
   throw new Error('changed too often, will retry')}
 async function remoteWrite(p){
