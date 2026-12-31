@@ -15,10 +15,12 @@ function b64u(s){const p='='.repeat((4-s.length%4)%4);const b=atob((s+p).replace
 async function nSubscribe(){if(APP==='body')return 'Turn notifications on in the main System app.';if(!('serviceWorker' in navigator)||!('PushManager' in window))return 'This device can\'t do web notifications here. On iPhone/iPad they work in the home-screen app (iOS 16.4+).';
   const p=await Notification.requestPermission();if(p!=='granted')return 'Notifications are blocked, allow them in Settings → Notifications → Dylan\'s System.';
   const reg=await navigator.serviceWorker.ready;let sub=await reg.pushManager.getSubscription();if(!sub)sub=await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:b64u(VAPID_PUB)});
-  const cur=(await load('push/subs'))||{list:[]};const j=sub.toJSON();const dev=/iPad/.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1)?'iPad':/iPhone/.test(navigator.userAgent)?'iPhone':/Windows/.test(navigator.userAgent)?'laptop':'device';
-  cur.list=(cur.list||[]).filter(s=>s.sub.endpoint!==j.endpoint&&(dev==='device'||s.dev!==dev)).concat({sub:j,dev,at:new Date().toISOString()});save('push/subs',cur,true);NSET.on=true;LS.set('notify',NSET);pushSync();return null}
+  const cur=(await load('push/subs'))||{list:[]};const j=sub.toJSON();const dev=nDev();
+  cur.list=(cur.list||[]).filter(s=>s.sub.endpoint!==j.endpoint&&(dev==='device'||s.dev!==dev)).concat({sub:j,dev,at:new Date().toISOString()});save('push/subs',cur,true);NSET.on=true;LS.set('notify',NSET);NHEALED=Date.now();/* just registered: the repair check must not run before this save lands */pushSync();return null}
 /* queue */
 let NQ=null;
+/* another device (or the sender) changed the queue: re-read it before the next write, or a stale copy would wipe a rest alert */
+watch('push/q',()=>{NQ=null});
 async function nQueue(){if(NQ)return NQ;NQ=(await load('push/q'))||{items:[]};return NQ}
 async function pushOne(tag,at,title,body,url){if(!await nBodyOn())return;const q=await nQueue();q.items=q.items.filter(i=>i.tag!==tag);if(at&&at>Date.now()+3000)q.items.push({id:rid()+rid(),tag,at:new Date(at).toISOString(),title,body:tag==='rest'?(body||''):'',url:url||'./'});save('push/q',q,true)}
 /* notification copy: title only, no body. Minimal by design (Dylan's call). */
@@ -29,9 +31,15 @@ const nLead=m=>!m?'Now':m>=60?'In '+(m/60)+' hr':'In '+m+' min';
 const nJoin=(...a)=>a.filter(Boolean).map(String).map(x=>x.trim()).filter(Boolean).join(' ');
 async function pushCancel(tag){if(!await nBodyOn())return;const q=await nQueue();const n=q.items.length;q.items=q.items.filter(i=>i.tag!==tag);if(q.items.length!==n)save('push/q',q,true)}
 /* self-repair: if this device thinks it's on but its subscription is missing from push/subs (Apple expired it and push-tick dropped it), register it again silently */
-let NHEALED=false;
-async function nHeal(){if(APP==='body')return;if(NHEALED||!NSET.on||typeof Notification==='undefined'||Notification.permission!=='granted'||!('serviceWorker' in navigator)||!('PushManager' in window))return;NHEALED=true;
-  try{const reg=await navigator.serviceWorker.ready;const sub=await reg.pushManager.getSubscription();const cur=(await load('push/subs'))||{list:[]};const me=(cur.list||[]).find(s=>s.sub.endpoint===(sub&&sub.endpoint));if(me&&!(cur.list||[]).some(s=>s!==me&&s.dev===me.dev&&me.dev!=='device'))return;await nSubscribe()}catch(e){NHEALED=false}}
+let NHEALED=0;
+async function nHeal(){if(APP==='body')return;if(Date.now()-NHEALED<6e5||!R||!ONLINE||!NSET.on||typeof Notification==='undefined'||Notification.permission!=='granted'||!('serviceWorker' in navigator)||!('PushManager' in window))return;NHEALED=Date.now();
+  try{const reg=await navigator.serviceWorker.ready;const sub=await reg.pushManager.getSubscription();const cur=(await KV.get('push/subs'))||{list:[]};const me=(cur.list||[]).find(s=>s.sub.endpoint===(sub&&sub.endpoint));if(me&&!(cur.list||[]).some(s=>s!==me&&s.dev===me.dev&&me.dev!=='device'))return;
+    /* still held here but gone from the list: Apple rejected it, so registering the same one again would stay silent. Get a new one */
+    if(sub&&!me)await sub.unsubscribe();await nSubscribe()}catch(e){NHEALED=0}}
+/* the Body app relies on the main app's registration: say so when this device has none, instead of silently never alerting */
+const nDev=()=>/iPad/.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1)?'iPad':/iPhone/.test(navigator.userAgent)?'iPhone':/Windows/.test(navigator.userAgent)?'laptop':'device';
+async function nDevOn(){try{const d=await KV.get('push/subs');return !!(d&&(d.list||[]).some(s=>s.dev===nDev()))}catch(e){return null}}
+async function nBodyWarn(){if(APP!=='body')return;const ok=await nDevOn(),t=document.querySelector('#restDock .tag');if(t&&ok!=null)t.textContent=ok?'Rest':'No alert'}
 async function pushSync(){if(!NSET.on||APP==='body')return;nHeal();const q=await nQueue();const now=Date.now(),H=now+36*36e5;const keep=q.items.filter(i=>!/^(plan|item|dose|bed|leet|water|habit|task|cal|mood|ppl|rev):/.test(i.tag)&&new Date(i.at)>now-60e3);const add=[];
   const push=(tag,at,title,body,url)=>{if(at>now+5000&&at<H)add.push({id:rid()+rid(),tag,at:new Date(at).toISOString(),title,body:body||'',url:url||'./'})};
   const days=[DAYK,ymd(new Date(new Date(DAYK+'T12:00').getTime()+864e5))];
@@ -49,7 +57,7 @@ async function pushSync(){if(!NSET.on||APP==='body')return;nHeal();const q=await
   if(nOn('cal')&&typeof calEnsure==='function'&&await calEnsure())days.forEach(dk=>{const base=new Date(dk+'T00:00').getTime();calEvents(new Date(dk+'T12:00')).forEach(ev=>{if(ev.ad||ev.rm<0)return;const lead=ev.rm==null?10:ev.rm;
     push('cal:'+dk+':'+ev.id,base+(ev.s-lead)*60e3,nT(ev.t)||'Event',nRange(ev.s,ev.e),'./#week')})});
   q.items=keep.concat(add).sort((a,b)=>a.at<b.at?-1:1).slice(0,200);save('push/q',q,true)}
-function openNotify(){if(APP==='body'){openSheet('notifications',`<div class="dim" style="font-size:13px;line-height:1.5">Notifications are managed in the main app.</div><div class="bigbtns" style="margin-top:12px"><span style="flex:1"></span><button class="btn p" type="button" id="nOk">Done</button></div>`);$('nOk').onclick=closeSheet;return}
+function openNotify(){if(APP==='body'){openSheet('notifications',`<div class="dim" style="font-size:13px;line-height:1.5">Notifications are managed in the main app.</div><div id="nBst" style="font-size:13px;margin-top:8px"></div><div class="bigbtns" style="margin-top:12px"><span style="flex:1"></span><button class="btn p" type="button" id="nOk">Done</button></div>`);$('nOk').onclick=closeSheet;nDevOn().then(ok=>{const el=$('nBst');if(el&&ok!=null)el.textContent=ok?'This '+nDev()+' is registered.':'This '+nDev()+' is not registered, so alerts can\'t reach it. Open the main System app here and turn notifications on.'});return}
   const sup=('serviceWorker' in navigator)&&('PushManager' in window);const perm=typeof Notification!=='undefined'?Notification.permission:'unsupported';
   openSheet('notifications',`<div class="row" style="justify-content:space-between;align-items:center"><div><b>${NSET.on&&perm==='granted'?'on for this device':'off'}</b><div class="dim" style="font-size:11px">${sup?'arrive even when the app is closed':'not supported in this browser'}</div></div><button class="btn ${NSET.on&&perm==='granted'?'':'p'}" type="button" id="nTog">${NSET.on&&perm==='granted'?'turn off':'turn on'}</button></div>
   <div class="dim" id="nMsg" style="font-size:12px;margin:8px 0"></div>

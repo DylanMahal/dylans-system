@@ -4,8 +4,14 @@
 function restLift(){const d=$('restDock'),n=document.querySelector('.bnav');if(!d)return;const cs=n&&getComputedStyle(n);
   /* the bar's own CSS gap from the screen bottom plus its height: iOS home-screen apps report a short viewport, so never measure against that */
   const nb=cs&&cs.display!=='none'&&cs.position==='fixed'?(parseFloat(cs.bottom)||0)+n.offsetHeight:0;
-  d.style.bottom=nb?Math.round(nb+10)+'px':'';document.body.classList.toggle('resting',d.classList.contains('on'))}
+  d.style.bottom=nb?Math.round(nb+10)+'px':'';document.body.classList.toggle('resting',d.classList.contains('on'));
+  /* iOS draws the keyboard over the page without shrinking it, which hid the timer while typing a set: sit on top of the keyboard instead.
+     offsetTop ignores the slide-in transform, so this is right mid-animation too */
+  const vv=window.visualViewport;if(!vv||!typingInGym()||!d.classList.contains('on'))return;
+  const over=d.offsetTop+d.offsetHeight-(vv.offsetTop+vv.height-8);if(over>0)d.style.bottom=Math.round((parseFloat(getComputedStyle(d).bottom)||0)+over)+'px'}
 addEventListener('resize',()=>restLift());
+if(window.visualViewport)['resize','scroll'].forEach(k=>visualViewport.addEventListener(k,()=>{if(restEnd)restLift()}));
+['focusin','focusout'].forEach(k=>$('g-workout').addEventListener(k,()=>setTimeout(()=>{if(restEnd)restLift()},60)));
 
 /* ---------- reorder ---------- */
 function exReorder(){if(!ACTIVE||ACTIVE.ex.length<2){closeSheet();return}
