@@ -92,12 +92,12 @@ header.bar{background:transparent;border-bottom:0;-webkit-backdrop-filter:none;b
 
 /* ---------------------------------------------------------------- controls */
 /* segmented controls become underline tabs */
-.seg{display:flex;gap:22px;padding:0;border:0;border-bottom:1px solid var(--hair);border-radius:0;background:none;overflow-x:auto;scrollbar-width:none;-webkit-mask-image:none;mask-image:none}
+.seg{display:flex;gap:22px;padding:0;border:0;border-bottom:1px solid var(--hair);border-radius:0;background:none;overflow-x:auto;overflow-y:hidden!important;overscroll-behavior-x:contain;scrollbar-width:none;-webkit-mask-image:none;mask-image:none}
 .seg::-webkit-scrollbar{display:none}
 .seg button{position:relative;flex:0 0 auto;min-height:0;padding:2px 0 12px;border:0;border-radius:0;background:none!important;box-shadow:none!important;
   font:500 11.5px/1.2 var(--cap);letter-spacing:.13em;text-transform:uppercase;color:#6e6e6e}
 .seg button[aria-pressed="true"]{color:#fff}
-.seg button[aria-pressed="true"]::after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:2px;background:#fff}
+.seg button[aria-pressed="true"]::after{content:"";position:absolute;left:0;right:0;bottom:0;height:2px;background:#fff}
 .seg button:hover:not([aria-pressed="true"]){color:#bdbdbd}
 .seg.mini{border-bottom:0;gap:16px}.seg.mini button{font-size:10.5px;padding-bottom:8px}
 .gseg,#jTabs,#foodSeg,#sleepSeg,#mSeg{display:flex!important;width:100%;margin:0 0 22px;overflow-x:auto}
@@ -641,3 +641,6 @@ html body main{max-width:none}
   #v-gym .statcards:has(>div:nth-child(5):last-child)>div:nth-child(4){padding-left:0!important}
 }
 @media (min-width:1100px){#g-stats .e1grid:has(>:nth-child(4)){grid-template-columns:repeat(4,minmax(0,1fr))!important}}
+
+/* the page header's .bar rule leaks a right-aligned flex onto these: fill from the left */
+.fh2-mac .bar{display:block!important}

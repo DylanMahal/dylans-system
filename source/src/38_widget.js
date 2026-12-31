@@ -13,10 +13,12 @@ async function nxWidget(){if(NXW.busy||!R)return;NXW.busy=true;try{
   /* mood: today's check-ins live, the previous 13 days read once a day */
   if(typeof MOODD!=='undefined'){
     if(NXW.md!==DAYK){const ds=Array.from({length:13},(_,i)=>addDays(DAYK,i-13));const docs=await Promise.all(ds.map(d=>load('mood/d-'+d).catch(()=>null)));
-      NXW.mdays=ds.map((d,i)=>{const a=((docs[i]||{}).in||[]).filter(x=>x.m!=null).map(x=>moodV(x)/2);return [d,a.length?Math.round(a.reduce((s,v)=>s+v,0)/a.length*10)/10:null]});NXW.md=DAYK}
-    const t=MOODD.in.filter(x=>x.m!=null).map(x=>moodV(x)/2),last=MOODD.in[MOODD.in.length-1],s=moodSlot();
-    w.mood={days:[...NXW.mdays,[DAYK,t.length?Math.round(t.reduce((a,v)=>a+v,0)/t.length*10)/10:null]],
-      last:last&&last.m!=null?{m:mood5(moodV(last)),e:last.e==null?null:+last.e,at:last.at}:null,n:MOODD.in.length,due:null}}
+      NXW.mdays=ds.map((d,i)=>{const a=((docs[i]||{}).in||[]).filter(x=>x.m!=null).map(moodV);return [d,a.length?Math.round(a.reduce((s,v)=>s+v,0)/a.length*10)/10:null]});NXW.md=DAYK}
+    const t=MOODD.in.filter(x=>x.m!=null).map(moodV),last=MOODD.in[MOODD.in.length-1],s=moodSlot();
+    w.mood={s:10,days:[...NXW.mdays,[DAYK,t.length?Math.round(t.reduce((a,v)=>a+v,0)/t.length*10)/10:null]],
+      last:last&&last.m!=null?{m:moodV(last),e:eV(last),at:last.at}:null,n:MOODD.in.length,due:null}}
+  /* calories: the budget the Food page shows. The adaptive one needs every logged day, so it is only sent once those are in */
+  if(FPROF&&(!FPROF.tdeeAuto||foodLoaded||fAdaptC()&&fAdaptC().tdee))NXW.cal={d:DAYK,budget:fBudget(),noEx:!!FPROF.noEx};if(NXW.cal)w.cal=NXW.cal;
   /* career: this week's applications and practice, the funnel, and what to do next */
   if(typeof carLoad==='function'){await carLoad();const apps=CAR.apps,sent=apps.filter(a=>a.status!=='saved');
     const acts=apps.filter(a=>a.status!=='closed'&&a.next&&a.next.t).map(a=>({co:a.co||'',t:a.next.t,due:a.next.due||''}));

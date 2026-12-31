@@ -19,6 +19,7 @@ async function loadSleep(){if(sleepLoaded){renderSleep();return}
   rows.forEach(r=>{if(r.data)SNIGHTS[r.path.slice(8)]=r.data});sleepLoaded=true;renderSleep()}
 watchPrefix('health/d-',(evt,path,data)=>{const k=path.slice(9);if(evt==='DELETE')delete SHEALTH[k];else if(data)SHEALTH[k]=data;if(cur==='sleep'&&SV!=='setup')renderSleep()});
 watchPrefix('sleep/w-',(evt,path,data)=>{const k=path.slice(8);if(evt==='DELETE')delete SNIGHTS[k];else if(data)SNIGHTS[k]=data;if(cur==='sleep'&&!$('sheet').classList.contains('on'))renderSleep()});
+watch('sleep/settings',d=>{if(!d)return;if(!SSET)return false;SSET={...SSET,...d};if(cur==='sleep'&&!$('sheet').classList.contains('on')&&!(document.activeElement&&document.activeElement.closest('#sleepBody')))renderSleep()});
 const saveSS=()=>save('sleep/settings',SSET);
 /* Sleep score 0–100, modelled on Oura / Fitbit / Apple: amounts (not %) of sleep dominate, so a short night can't score well.
    duration 40 deep 15 REM 15 efficiency 10 awake/restfulness 10 timing 10. */
@@ -46,11 +47,11 @@ function sWakes(n){const g=sNorm(n.segs);const sl=g.filter(x=>x[2]!=='awake');if
   const t0=sl[0][0],t1=sl[sl.length-1][1];let c=0,end=-1;g.forEach(([a,b,st])=>{if(st!=='awake'||a<t0||b>t1)return;if(a-end>6e4)c++;end=b});return c}
 document.addEventListener('change',e=>{const t=e.target;if(!t.matches('[data-wmood]'))return;const k=t.dataset.k;const n=k&&SNIGHTS[k];if(!n)return;n.mood=r10(t.value);n.ms=10;save('sleep/w-'+k,n)});
 function sQ(n){const b=sQB(n);return b?b.score:0}
-function renderSleep(){if(!sleepLoaded){loadSleep();return}if(SV==='setup'&&!document.querySelector('#sleepSeg [data-sv=setup]')&&!window.__sSetupLink)SV='sleep';window.__sSetupLink=false;
+function renderSleep(){if(!sleepLoaded){loadSleep();return}
   document.querySelectorAll('#sleepSeg [data-sv]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.sv===SV));
   const last=Object.keys(SNIGHTS).sort().pop();$('sleepSub').textContent=last?`${esc(nice(last))} ${fmtHM(SNIGHTS[last].asleep)} ${sQ(SNIGHTS[last])}%`:'apple watch sleep + wake-up missions';
   ({sleep:sMain,stats:sTrends,setup:sSetup}[SV]||sMain)()}
-document.addEventListener('click',e=>{const b=e.target.closest('#sleepSeg [data-sv]');if(!b)return;SV=b.dataset.sv;LS.set('sleepv',SV);renderSleep()});
+document.addEventListener('click',e=>{const b=e.target.closest('#sleepSeg [data-sv]');if(!b)return;SV=b.dataset.sv;if(SV!=='setup')LS.set('sleepv',SV);renderSleep()});
 
 /* ---------- shared UI pieces ---------- */
 const SLC={awake:'#ff7a6b',rem:'#5ac8fa',core:'#4f7cff',deep:'#8e5cff'},SLN={awake:'Awake',rem:'REM',core:'Core',deep:'Deep'};
@@ -59,7 +60,7 @@ const sT=d=>{const x=new Date(d);return pad(x.getHours())+':'+pad(x.getMinutes()
 const sRing=(v,col,size,sw,inner)=>{const r=50-sw/2;return `<div class="sl-ring" style="width:${size}px;height:${size}px"><svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="${r}" class="tr" stroke-width="${sw}"/>${v>0?`<circle cx="50" cy="50" r="${r}" class="fl" stroke="${col}" stroke-width="${sw}" pathLength="100" stroke-dasharray="${Math.min(100,v).toFixed(1)} 100"/>`:''}</svg><div class="in">${inner}</div></div>`};
 const sStBar=n=>`<div class="sl-stbar">${['awake','rem','core','deep'].map(s=>`<i style="flex:${Math.max(0,n[s]||0)};background:${SLC[s]}"></i>`).join('')}</div>`;
 const sEmpty=(t,d,btn)=>`<div class="sl-card sl-empty"><svg viewBox="0 0 24 24" width="34" height="34"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg><b>${t}</b><p>${d}</p>${btn?`<button class="btn p" type="button" data-go="setup">${btn}</button>`:''}</div>`;
-const sGoSetup=el=>{el.onclick=e=>{if(e.target.closest('[data-go]')){SV='setup';window.__sSetupLink=true;renderSleep()}}};
+const sGoSetup=el=>{el.onclick=e=>{if(e.target.closest('[data-go]')){SV='setup';renderSleep()}}};
 
 /* hypnogram from watch stages */
 function sHyp(n,h=120){const segs=n.segs||[];if(!segs.length)return '<div class="sl-note">No stage data for this night</div>';const t0=+new Date(n.start),t1=+new Date(n.end),W=1000,L={awake:0,rem:1,core:2,deep:3};
@@ -172,31 +173,30 @@ function sAlarmStop(){if(SAL){clearInterval(SAL.t);try{SAL.g.disconnect()}catch(
 
 /* missions: alarm keeps going until it's solved */
 function sMission(test){const o=$('sleepNight');o.hidden=false;document.body.classList.add('sleeping');const S=SSET;const done=()=>{sAlarmStop();sShake.on=false;if(test==='check'||test===true){o.hidden=true;document.body.classList.remove('sleeping');return}sAwake()};
-  const snz='';
   const head=`<div class="smhead"><span class="tag pink">${test===true?'mission test':'wake up'}</span><b class="num">${pad(new Date().getHours())}:${pad(new Date().getMinutes())}</b></div>`;
   if(test===true)sAlarmStop();
   if(S.miss==='math'){const mk=()=>{const d=S.diff;const r=n=>Math.floor(Math.random()*n);let a,b,c,q,ans;if(d===1){a=10+r(40);b=10+r(40);q=`${a} + ${b}`;ans=a+b}else if(d===2){a=12+r(30);b=3+r(9);c=10+r(90);q=`${a} × ${b} + ${c}`;ans=a*b+c}else{a=13+r(40);b=12+r(20);c=100+r(400);q=`${a} × ${b} − ${c}`;ans=a*b-c}return {q,ans}};
-    let left=3,cur=mk();const draw=()=>{o.innerHTML=head+`<div class="smq num">${cur.q} =</div><input class="smin num" id="smA" inputmode="none" readonly autocomplete="off"><div class="dim">${left} to go</div><div class="smkp">${[1,2,3,4,5,6,7,8,9,'−',0,'⌫'].map(k=>`<button type="button" data-k="${k}">${k}</button>`).join('')}</div><button class="btn p" type="button" id="smOk">Submit</button>${snz}`;bind()};
+    let left=3,cur=mk();const draw=()=>{o.innerHTML=head+`<div class="smq num">${cur.q} =</div><input class="smin num" id="smA" inputmode="none" readonly autocomplete="off"><div class="dim">${left} to go</div><div class="smkp">${[1,2,3,4,5,6,7,8,9,'−',0,'⌫'].map(k=>`<button type="button" data-k="${k}">${k}</button>`).join('')}</div><button class="btn p" type="button" id="smOk">Submit</button>`;bind()};
     const bind=()=>{o.onclick=e=>{const b=e.target.closest('button');if(!b)return;const i=$('smA');if(b.dataset.k!=null){const k=b.dataset.k;i.value=k==='⌫'?i.value.slice(0,-1):k==='−'?(i.value.startsWith('-')?i.value.slice(1):'-'+i.value):i.value+k;return}
-      if(b.id==='smOk'){if(+i.value===cur.ans&&i.value!==''){left--;if(!left)return done();cur=mk();draw()}else{i.value='';i.classList.add('bad');setTimeout(()=>i.classList.remove('bad'),400)}}if(b.id==='smSnz')sSnooze()}};draw()}
-  else if(S.miss==='shake'){sShake.on=true;addEventListener('devicemotion',sMotion);sShake.n=0;const need=S.shakes;o.innerHTML=head+`<div class="smq">Shake it</div><div class="smshake num" id="smN">0 / ${need}</div><div class="smbar"><i id="smBar"></i></div>${snz}<div class="dim" style="font-size:11px">no motion sensor? <button class="iconbtn" type="button" id="smAlt">Switch to maths</button></div>`;
+      if(b.id==='smOk'){if(+i.value===cur.ans&&i.value!==''){left--;if(!left)return done();cur=mk();draw()}else{i.value='';i.classList.add('bad');setTimeout(()=>i.classList.remove('bad'),400)}}}};draw()}
+  else if(S.miss==='shake'){sShake.on=true;addEventListener('devicemotion',sMotion);sShake.n=0;const need=S.shakes;o.innerHTML=head+`<div class="smq">Shake it</div><div class="smshake num" id="smN">0 / ${need}</div><div class="smbar"><i id="smBar"></i></div><div class="dim" style="font-size:11px">no motion sensor? <button class="iconbtn" type="button" id="smAlt">Switch to maths</button></div>`;
     sShake.cb=()=>{$('smN').textContent=sShake.n+' / '+need;$('smBar').style.width=Math.min(100,sShake.n/need*100)+'%';if(sShake.n>=need){sShake.cb=null;done()}};
-    o.onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.id==='smSnz')sSnooze();if(b.id==='smAlt'){sShake.on=false;const m=S.miss;S.miss='math';sMission(test);S.miss=m}}}
-  else if(S.miss==='type'){const ph=SPHRASE[Math.floor(Math.random()*SPHRASE.length)];o.innerHTML=head+`<div class="smq" style="font-size:20px">type exactly:</div><div class="smph">${esc(ph)}</div><input class="smin" id="smT" autocomplete="off" autocapitalize="off" spellcheck="false">${snz}`;
-    $('smT').oninput=e=>{if(e.target.value.trim().toLowerCase()===ph.toLowerCase())done()};o.onclick=e=>{if(e.target.id==='smSnz')sSnooze()}}
+    o.onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.id==='smAlt'){sShake.on=false;const m=S.miss;S.miss='math';sMission(test);S.miss=m}}}
+  else if(S.miss==='type'){const ph=SPHRASE[Math.floor(Math.random()*SPHRASE.length)];o.innerHTML=head+`<div class="smq" style="font-size:20px">type exactly:</div><div class="smph">${esc(ph)}</div><input class="smin" id="smT" autocomplete="off" autocapitalize="off" spellcheck="false">`;
+    $('smT').oninput=e=>{if(e.target.value.trim().toLowerCase()===ph.toLowerCase())done()};o.onclick=null}
   else{if(!S.code){const m=S.miss;S.miss='math';sMission(test);S.miss=m;return}
-    o.innerHTML=head+`<div class="smq" style="font-size:20px">Scan your barcode</div><div class="fscan"><video id="smV" playsinline muted></video><i class="fsline"></i></div><div class="dim" id="smMsg">Find it and point the camera at it</div>${snz}`;
-    sScanner($('smV'),code=>{if(code===S.code){sScanStop();done();return true}$('smMsg').textContent='wrong barcode, that\'s not the one';return false});o.onclick=e=>{if(e.target.id==='smSnz'){sScanStop();sSnooze()}}}}
+    o.innerHTML=head+`<div class="smq" style="font-size:20px">Scan your barcode</div><div class="fscan"><video id="smV" playsinline muted></video><i class="fsline"></i></div><div class="dim" id="smMsg">Find it and point the camera at it</div>`;
+    sScanner($('smV'),code=>{if(code===S.code){sScanStop();done();return true}$('smMsg').textContent='wrong barcode, that\'s not the one';return false});o.onclick=null}}
 
 let SSC=null;
 async function sScanner(v,cb){sScanStop();try{
   if('BarcodeDetector' in window){const st=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});SSC={st};v.srcObject=st;await v.play();const det=new BarcodeDetector({formats:['ean_13','ean_8','upc_a','upc_e','code_128']});
     const loop=async()=>{if(!SSC||!v.isConnected)return sScanStop();try{const r=await det.detect(v);if(r[0]&&cb(r[0].rawValue))return}catch(e){}setTimeout(loop,250)};loop()}
   else{if(!window.ZXing)await new Promise((res,rej)=>{const s=document.createElement('script');s.src='vendor/zxing.min.js';s.onload=res;s.onerror=rej;document.head.appendChild(s)});
-    const zx=new ZXing.BrowserMultiFormatReader();SSC={zx};zx.decodeFromConstraints({video:{facingMode:'environment'}},v,res=>{if(res&&SSC&&cb(res.getText()))sScanStop()})}}catch(e){}}
+    const zx=new ZXing.BrowserMultiFormatReader();SSC={zx};await zx.decodeFromConstraints({video:{facingMode:'environment'}},v,res=>{if(res&&SSC&&cb(res.getText()))sScanStop()})}}catch(e){}}
 function sScanStop(){if(!SSC)return;try{SSC.zx&&SSC.zx.reset()}catch(e){}if(SSC.st)SSC.st.getTracks().forEach(t=>t.stop());SSC=null}
 function sRegister(){openSheet('register barcode',`<div class="dim" style="margin-bottom:8px">Scan something in another room</div><div class="fscan"><video id="srV" playsinline muted></video><i class="fsline"></i></div><div class="row" style="gap:6px;margin-top:8px"><input class="inp num" id="srC" placeholder="Or type the number" style="flex:1"><button class="btn p" type="button" id="srOk">Save</button></div>`);
-  const saveC=c=>{SSET.code=c;saveSS();sScanStop();closeSheet();sTonight()};sScanner($('srV'),c=>{saveC(c);return true});$('srOk').onclick=()=>{const c=$('srC').value.replace(/\s/g,'');if(c)saveC(c)};$('sheetX')&&$('sheetX').addEventListener('click',sScanStop,{once:true})}
+  const saveC=c=>{SSET.code=c;saveSS();sScanStop();closeSheet();renderSleep()};sScanner($('srV'),c=>{saveC(c);return true});$('srOk').onclick=()=>{const c=$('srC').value.replace(/\s/g,'');if(c)saveC(c)};$('sheetX')&&$('sheetX').addEventListener('click',sScanStop,{once:true})}
 
 
 /* ---------- recovery / strain (Whoop-style) ---------- */

@@ -28,13 +28,15 @@ function calEnsure(){if(CAL)return Promise.resolve(CAL);
   if(!calP)calP=load('cal/week').then(d=>{if(d==null&&!R){calP=null;return null}if(!CAL){CAL=d||{ev:[],one:[]};if(calNorm())save('cal/week',CAL,true)}return CAL}).catch(()=>{calP=null;return null});
   return calP}
 function calSave(){calNorm();CAL.local=true;save('cal/week',CAL,true);if(typeof pushSync==='function')pushSync();renderTodayCal()}
-function calEvents(d){const k=ymd(d),dow=String((d.getDay()+6)%7+1),out=[];
+/* an end time earlier than the start is on the next day. Such an event has e past 1440, and with spill the next day also gets its morning part (cont) */
+function calEvents(d,spill){const k=ymd(d),dow=String((d.getDay()+6)%7+1),out=[];
   if(CAL){const ex=CAL.ex||{};
-    const mk=(x,one)=>{const m=calM(x);return {t:x[0],c:x[1],s:m.ad?0:calMin(x[3]),e:m.ad?1440:(calMin(x[4])||1440),d:x[5]||'',one:!!one,id:x[6],kind:one?'one':'ev',days:one?'':String(x[2]),date:k,ad:!!m.ad,from:m.from||'',until:m.until||'',rm:m.rm,nth:m.nth||0,pop:!!m.pop}};
+    const mk=(x,one)=>{const m=calM(x),s0=calMin(x[3]),e0=calMin(x[4])||1440;return {t:x[0],c:x[1],s:m.ad?0:s0,e:m.ad?1440:e0<s0?e0+1440:e0,d:x[5]||'',one:!!one,id:x[6],kind:one?'one':'ev',days:one?'':String(x[2]),date:k,ad:!!m.ad,from:m.from||'',until:m.until||'',rm:m.rm,nth:m.nth||0,pop:!!m.pop}};
     (CAL.ev||[]).forEach(x=>{const m=calM(x);if(String(x[2]).includes(dow)&&(!m.nth||Math.ceil(+k.slice(8)/7)===+m.nth)&&(!m.from||k>=m.from)&&(!m.until||k<=m.until)&&!(ex[x[6]]||[]).includes(k))out.push(mk(x))});
     (CAL.one||[]).forEach(x=>{if(x[2]===k)out.push(mk(x,1))})}
   if(dow==='7')out.push({t:'Gym review',c:'gym',s:19*60+30,e:20*60,d:"This week's lifting recap",one:true,id:'gymrev',kind:'virt',virt:true,days:'',date:k,ad:false,from:'',until:'',rm:-1});
   if(dow==='7')out.push({t:'Week review',c:'other',s:19*60+30,e:20*60,d:"What worked, what didn't, next week",one:true,id:'wkrev',kind:'virt',virt:true,days:'',date:k,ad:false,from:'',until:'',rm:-1});
+  if(spill)calEvents(calD(addDays(k,-1))).forEach(ev=>{if(ev.e>1440)out.push({...ev,s:0,e:ev.e-1440,s0:ev.s,e0:ev.e,cont:1})});
   return out}
 function calLay(evs){evs.sort((x,y)=>x.s-y.s||y.e-x.e);let grp=[],gEnd=-1;
   const flush=()=>{const cols=[];grp.forEach(ev=>{let c=cols.findIndex(end=>end<=ev.s);if(c<0){c=cols.length;cols.push(0)}cols[c]=ev.e;ev.col=c});
@@ -52,7 +54,7 @@ function calDays(){const a=calD(calK());
 function calShift(dir){if(calView==='m'){const d=calD(calK());d.setDate(1);d.setMonth(d.getMonth()+dir);calAt=ymd(d)}else calAt=addDays(calK(),dir*+calView);calRender()}
 function calSetView(v,at){calView=v;LS.set('calView',v);if(at)calAt=at;calRender()}
 let calH=48;
-function calSpan(){let a=24,b=0;if(CAL)(CAL.ev||[]).concat(CAL.one||[]).forEach(x=>{if(calM(x).ad)return;a=Math.min(a,Math.floor(calMin(x[3])/60));b=Math.max(b,Math.ceil((calMin(x[4])||1440)/60))});if(a>=b){a=8;b=24}return [a,b]}
+function calSpan(){let a=24,b=0;if(CAL)(CAL.ev||[]).concat(CAL.one||[]).forEach(x=>{if(calM(x).ad)return;const s=calMin(x[3]),e=calMin(x[4])||1440;if(e<s){a=0;b=24;return}a=Math.min(a,Math.floor(s/60));b=Math.max(b,Math.ceil(e/60))});if(a>=b){a=8;b=24}return [a,b]}
 /* full screen lifts the calendar out to <body>: inside the page, a parent's transform or z-index traps a fixed element under the header.
    A same-height stand-in keeps its place, so the page doesn't jump. */
 let calHold=null;
@@ -77,11 +79,11 @@ function calRender(){const el=$('gcal');if(!el)return;
   el._days=days;el.classList.toggle('gc-mview',month);
   if(month){const max=innerWidth<700?2:3;
     el.innerHTML=top+`<div class="gc-mhead">${CAL_DN.map(x=>`<span>${x.toUpperCase()}</span>`).join('')}</div>
-      <div class="gc-month" style="grid-template-rows:repeat(${days.length/7},minmax(0,1fr))">${days.map(d=>{const k=ymd(d);const evs=calEvents(d).sort((x,y)=>(y.ad-x.ad)||x.s-y.s);const show=evs.length>max+1?evs.slice(0,max):evs;
+      <div class="gc-month" style="grid-template-rows:repeat(${days.length/7},minmax(0,1fr))">${days.map(d=>{const k=ymd(d);const evs=calEvents(d,1).sort((x,y)=>(y.ad-x.ad)||x.s-y.s);const show=evs.length>max+1?evs.slice(0,max):evs;
         return `<div class="gc-mc${d.getMonth()!==anchor.getMonth()?' out':''}${k===tk?' today':''}" data-gcm="${k}"><button type="button" class="gc-md" data-gcday="${k}">${d.getDate()===1?d.toLocaleDateString('en-GB',{day:'numeric',month:'short'}):d.getDate()}</button>${show.map(ev=>ev.ad?calChip(ev,k)
-          :`<button type="button" class="gc-mt" data-gce="${k}|${esc(calKey(ev))}"><i style="background:${calCol(ev)}"></i><span>${calT1(ev.s)}</span> <b>${esc(ev.t)}</b></button>`).join('')}${evs.length>show.length?`<button type="button" class="gc-more" data-gcday="${k}">${evs.length-show.length} more</button>`:''}</div>`}).join('')}</div>`;
+          :`<button type="button" class="gc-mt" data-gce="${ev.date}|${esc(calKey(ev))}"><i style="background:${calCol(ev)}"></i><span>${ev.cont?'to '+calT1(ev.e):calT1(ev.s)}</span> <b>${esc(ev.t)}</b></button>`).join('')}${evs.length>show.length?`<button type="button" class="gc-more" data-gcday="${k}">${evs.length-show.length} more</button>`:''}</div>`}).join('')}</div>`;
     clearInterval(calTick);return}
-  const n=days.length,lists=days.map(d=>{const all=calEvents(d);return {d,k:ymd(d),ad:all.filter(e=>e.ad),tm:calLay(all.filter(e=>!e.ad))}});
+  const n=days.length,lists=days.map(d=>{const all=calEvents(d,1);return {d,k:ymd(d),ad:all.filter(e=>e.ad),tm:calLay(all.filter(e=>!e.ad))}});
   const adN=Math.max(0,...lists.map(l=>l.ad.length));
   const [h0,h1]=calSpan();const cs=calFS?getComputedStyle(el):null,sp=cs?parseFloat(cs.paddingTop)+parseFloat(cs.paddingBottom):0;const H=calH=calFS?Math.max(26,(innerHeight-sp-(adN?150+adN*22:140))/(h1-h0)):48;
   const tz='GMT'+(()=>{const o=-now.getTimezoneOffset()/60;return o?(o>0?'+':'-')+pad(Math.abs(o)):''})();
@@ -90,8 +92,8 @@ function calRender(){const el=$('gcal');if(!el)return;
     <div class="gc-adr" style="${cols}"><span class="gc-adl">${adN?'all day':''}</span>${lists.map(l=>`<div class="gc-adc" data-gcad="${l.k}">${l.ad.map(ev=>calChip(ev,l.k)).join('')}</div>`).join('')}</div>
     <div class="gc-scroll" style="--gh:${H}px"><div class="gc-body" style="${cols};height:${24*H}px">
       <div class="gc-gut">${Array.from({length:23},(_,i)=>`<span style="top:${(i+1)*H}px">${(i+1)%12||12} ${i+1<12?'AM':'PM'}</span>`).join('')}</div>
-      ${lists.map(({k,tm})=>`<div class="gc-col">${tm.map(ev=>{const h=Math.max(11,(ev.e-ev.s)/60*H-2),sm=ev.e-ev.s<=30;
-          return `<button type="button" class="gc-ev${sm?' sm':''}" data-gce="${k}|${esc(calKey(ev))}" style="top:${ev.s/60*H}px;height:${h}px;left:${ev.l*100}%;width:calc(${ev.w*100}% - ${ev.l+ev.w>=.99?8:1}px);z-index:${ev.z};background:${calCol(ev)}"><b>${esc(dn(ev.t))}</b>${sm?`<i>, ${calFmt(ev.s,ev.e).split(' – ')[0]}</i>`:`<i>${calFmt(ev.s,ev.e)}</i>`}</button>`}).join('')}
+      ${lists.map(({k,tm})=>`<div class="gc-col">${tm.map(ev=>{const h=Math.max(11,(Math.min(1440,ev.e)-ev.s)/60*H-2),sm=ev.e-ev.s<=30;
+          return `<button type="button" class="gc-ev${sm?' sm':''}" data-gce="${ev.date}|${esc(calKey(ev))}"${ev.cont?' data-cont="1"':''} style="top:${ev.s/60*H}px;height:${h}px;left:${ev.l*100}%;width:calc(${ev.w*100}% - ${ev.l+ev.w>=.99?8:1}px);z-index:${ev.z};background:${calCol(ev)}"><b>${esc(dn(ev.t))}</b>${sm?`<i>, ${calFmt(ev.s,ev.e).split(' – ')[0]}</i>`:`<i>${ev.cont?calFmt(ev.s0,ev.e0):calFmt(ev.s,ev.e)}</i>`}</button>`}).join('')}
           ${k===tk?`<div class="gc-now" style="top:${(now.getHours()*60+now.getMinutes())/60*H}px"></div>`:''}</div>`).join('')}
     </div></div>`;
   const sc=el.querySelector('.gc-scroll');if(keep!=null&&calScrolled)sc.scrollTop=keep;else{sc.scrollTop=calFS?h0*H:Math.max(0,(Math.min(now.getHours(),17)-1.5)*H);calScrolled=true}
@@ -100,7 +102,7 @@ function calRender(){const el=$('gcal');if(!el)return;
 /* ---------- editing (create / edit / move / delete — "this", "this and following", "all") ---------- */
 let calDrag=null,calSupp=0,calPT='mouse',calLP=null,calSw=null;
 function calRow(n,k,id,from){const m={};if(n.ad)m.ad=1;if(n.rm!=null&&n.rm!==10)m.rm=n.rm;if(from)m.from=from;if(n.until)m.until=n.until;if(n.nth)m.nth=n.nth;if(n.pop)m.pop=1;
-  return [n.t.trim()||'(No title)',n.c,k,n.ad?'00:00':calHM(n.s),n.ad?'24:00':calHM(n.e),n.d||'',id||''].concat(Object.keys(m).length?[m]:[])}
+  return [n.t.trim()||'(No title)',n.c,k,n.ad?'00:00':calHM(n.s),n.ad?'24:00':calHM(n.e>1440?n.e-1440:n.e),n.d||'',id||''].concat(Object.keys(m).length?[m]:[])}
 /* orig = existing event (or null), n = new values (or null to delete), scope = 'one' | 'following' | 'all' */
 function calCommit(orig,n,scope){let keepId='',from='';if(n&&orig){if(n.nth==null)n.nth=orig.nth;if(n.pop==null)n.pop=orig.pop}
   if(orig){const ser=orig.kind==='ev'?CAL.ev.find(x=>x[6]===orig.id):null;
@@ -121,6 +123,7 @@ function calEdit(o,orig){let c=o.c||'other';const rk=calRepKind(o.rep,o.date),wd
   openSheet(orig?'edit event':'new event',`<div class="gc-form"><input id="ceT" class="gc-in big" placeholder="Add title" value="${esc(o.t||'')}" autocomplete="off" enterkeyhint="done">
     <label class="gc-chk"><input type="checkbox" id="ceA"${o.ad?' checked':''}> All day</label>
     <div class="gc-row"><input id="ceD" class="gc-in" type="date" value="${o.date}"><span class="gc-tms" id="ceTm"><input id="ceS" class="gc-in" type="time" step="300" value="${calHM(o.s%1440)}"><span class="gc-end" id="ceEw"><span>–</span><input id="ceE" class="gc-in" type="time" step="300" value="${calHM(o.e%1440)}"></span></span></div>
+    <div class="dim gc-hide" id="ceNx" style="font-size:12px">Ends the next day</div>
     <div id="ceEv" class="gc-form">
       <select id="ceR" class="gc-in">${[['','Does not repeat'],['daily','Daily'],['weekly',''],['wd','Every weekday (Mon–Fri)'],['custom','Custom…']].map(([v,l])=>`<option value="${v}"${v===rk?' selected':''}>${l}</option>`).join('')}</select>
       <div class="gc-dows" id="ceW">${CAL_DN.map((d,i)=>`<button type="button" data-cw="${i+1}" class="${wd.includes(String(i+1))?'on':''}" aria-label="${d}">${d[0]}</button>`).join('')}</div>
@@ -131,11 +134,11 @@ function calEdit(o,orig){let c=o.c||'other';const rk=calRepKind(o.rep,o.date),wd
     <textarea id="ceN" class="gc-in" rows="3" placeholder="Add description">${esc(o.d||'')}</textarea>
     <div class="bigbtns"><button class="btn p" type="button" id="ceOk">Save</button>${orig?'<button class="btn" type="button" id="ceDel">Delete</button>':''}</div></div>`);
   const upd=()=>{const ad=$('ceA').checked,r=$('ceR').value;
-    $('ceTm').classList.toggle('gc-hide',ad);
+    $('ceTm').classList.toggle('gc-hide',ad);$('ceNx').classList.toggle('gc-hide',ad||!$('ceE').value||$('ceE').value==='00:00'||$('ceE').value>=$('ceS').value);
     $('ceW').classList.toggle('gc-hide',r!=='custom');$('ceU').classList.toggle('gc-hide',!r);$('ceUd').classList.toggle('gc-hide',$('ceUs').value!=='on');
     $('ceR').options[2].textContent=calRepLabel(calDow($('ceD').value||o.date))};
   upd();if(!orig&&calPT==='mouse')setTimeout(()=>$('ceT')&&$('ceT').focus(),60);
-  const read=()=>{const ad=$('ceA').checked,date=$('ceD').value||o.date,rv=$('ceR').value;const s=calMin($('ceS').value||'09:00');let e=calMin($('ceE').value||'10:00');if(e<=s)e=e===0?1440:Math.min(1440,s+60);
+  const read=()=>{const ad=$('ceA').checked,date=$('ceD').value||o.date,rv=$('ceR').value;const s=calMin($('ceS').value||'09:00');let e=calMin($('ceE').value||'10:00');if(e<=s)e=e===0?1440:e===s?Math.min(1440,s+60):e+1440;
     const rep=rv===''?'':rv==='daily'?'1234567':rv==='wd'?'12345':rv==='weekly'?calDow(date):[...$('ceW').querySelectorAll('.on')].map(b=>b.dataset.cw).join('')||calDow(date);
     return {t:$('ceT').value,c,date,s,e,d:$('ceN').value,ad,rep,until:rep&&$('ceUs').value==='on'?$('ceUd').value:'',rm:+$('ceRm').value}};
   const sb=$('sheetBody');sb.onchange=upd;
@@ -163,14 +166,14 @@ function calNew(col,s,e){const i=[...col.parentNode.querySelectorAll('.gc-col')]
 /* when any sheet closes (saved or cancelled) redraw so nothing is left half-dragged */
 new MutationObserver(()=>{if(sheetOn())return;const ae=document.activeElement;if(ae&&$('sheet').contains(ae))ae.blur();if($('gcDraft'))$('gcDraft').remove();if(cur==='week'&&!calDrag)calRender()}).observe($('sheet'),{attributes:true,attributeFilter:['class']});
 function calStart(x,ev,col,cx,cy,touch){const r=x.getBoundingClientRect();
-  calDrag={mode:cy>r.bottom-(touch?12:7)?'resize':'move',x,ev,col,y0:cy,x0:cx,off:calY(col,cy,1)-ev.s,s:ev.s,e:ev.e,moved:touch,touch};if(touch)x.classList.add('drag')}
+  calDrag={mode:ev.e<=1440&&cy>r.bottom-(touch?12:7)?'resize':'move',x,ev,col,y0:cy,x0:cx,off:calY(col,cy,1)-ev.s,s:ev.s,e:ev.e,moved:touch,touch};if(touch)x.classList.add('drag')}
 $('gcal').addEventListener('pointerdown',e=>{calPT=e.pointerType;const col=e.target.closest('.gc-col'),x=e.target.closest('.gc-col [data-gce]');
   if(e.pointerType!=='mouse'){calSw={x:e.clientX,y:e.clientY,t:Date.now()};
-    if(x&&col){const ev=calEvOf(x);if(!ev||ev.virt)return;if(calLP)clearTimeout(calLP.t);const cx=e.clientX,cy=e.clientY;
+    if(x&&col){const ev=calEvOf(x);if(!ev||ev.virt||x.dataset.cont)return;if(calLP)clearTimeout(calLP.t);const cx=e.clientX,cy=e.clientY;
       calLP={x:cx,y:cy,t:setTimeout(()=>{calLP=null;calSw=null;calStart(x,ev,col,cx,cy,true);try{navigator.vibrate&&navigator.vibrate(10)}catch(_){}},380)}}
     return}
   if(e.button!==0||!col)return;
-  if(x){const ev=calEvOf(x);if(!ev||ev.virt)return;calStart(x,ev,col,e.clientX,e.clientY,false)}
+  if(x){const ev=calEvOf(x);if(!ev||ev.virt||x.dataset.cont)return;calStart(x,ev,col,e.clientX,e.clientY,false)}
   else{const s=Math.floor(calY(col,e.clientY,1)/15)*15;calDrag={mode:'new',col,a:s,s,e:s+15,y0:e.clientY,moved:false}}
   e.preventDefault()});
 /* while a touch-drag is live, stop the page from scrolling under the finger */
@@ -180,8 +183,8 @@ addEventListener('pointermove',e=>{if(calLP&&Math.abs(e.clientX-calLP.x)+Math.ab
   const g=calDrag;if(!g)return;if(!g.moved&&Math.abs(e.clientY-g.y0)+Math.abs(e.clientX-(g.x0||e.clientX))<5)return;g.moved=true;
   if(g.mode==='new'){const y=calY(g.col,e.clientY,15);g.s=Math.min(g.a,y);g.e=Math.max(g.a+15,y);if(y<g.a)g.e=g.a+15;calDraft(g.col,g.s,g.e);return}
   if(g.mode==='resize'){g.e=Math.max(g.s+15,calY(g.col,e.clientY,15))}
-  else{const c=calColAt(e.clientX)||g.col;g.col=c;const len=g.ev.e-g.ev.s;g.s=Math.max(0,Math.min(1440-len,calY(c,e.clientY,1)-g.off));g.s=Math.round(g.s/15)*15;g.e=g.s+len;if(g.x.parentNode!==c)c.appendChild(g.x)}
-  g.x.classList.add('drag');g.x.style.top=g.s/60*calH+'px';g.x.style.height=Math.max(11,(g.e-g.s)/60*calH-2)+'px';g.x.style.left='0';g.x.style.width='calc(100% - 8px)';g.x.style.zIndex=95;
+  else{const c=calColAt(e.clientX)||g.col;g.col=c;const len=g.ev.e-g.ev.s;g.s=Math.max(0,Math.min(g.ev.e>1440?1425:1440-len,calY(c,e.clientY,1)-g.off));g.s=Math.round(g.s/15)*15;g.e=g.s+len;if(g.x.parentNode!==c)c.appendChild(g.x)}
+  g.x.classList.add('drag');g.x.style.top=g.s/60*calH+'px';g.x.style.height=Math.max(11,(Math.min(1440,g.e)-g.s)/60*calH-2)+'px';g.x.style.left='0';g.x.style.width='calc(100% - 8px)';g.x.style.zIndex=95;
   const t=g.x.querySelector('i');if(t)t.textContent=calFmt(g.s,g.e)});
 addEventListener('pointerup',e=>{if(calLP){clearTimeout(calLP.t);calLP=null}
   const sw=calSw;calSw=null;
@@ -218,7 +221,7 @@ function calPop(){if(!CAL||sheetOn())return;const d=new Date(),k=ymd(d);const ev
   openSheet('today',evs.map(e=>`<div style="margin:0 0 12px"><b style="font-size:20px;display:block">${esc(e.t)}</b><span class="dim">${e.ad?'All day':calFmt(e.s,e.e)}</span>${e.d?`<p>${esc(e.d)}</p>`:''}</div>`).join('')+'<button type="button" class="btn p" id="cpopOk" style="width:100%;margin-top:6px">Got it</button>');$('sheetBody').onclick=ev=>{if(ev.target.closest('#cpopOk'))closeSheet()}}
 let calPopT=0;
 function renderTodayCal(){const el=$('todayCal');if(!el)return;if(!CAL){calEnsure().then(c=>{if(c)renderTodayCal()});return}if(!calPopT)calPopT=setTimeout(calPop,2500);
-  const now=new Date(),m=now.getHours()*60+now.getMinutes();const evs=calEvents(now).sort((a,b)=>(b.ad-a.ad)||a.s-b.s);
+  const now=new Date(),m=now.getHours()*60+now.getMinutes();const evs=calEvents(now,1).sort((a,b)=>(b.ad-a.ad)||a.s-b.s);
   if(!evs.length){el.innerHTML='';return}
   const nowEv=evs.filter(ev=>!ev.ad&&ev.s<=m&&ev.e>m).sort((a,b)=>(b.s-a.s)||((a.e-a.s)-(b.e-b.s)))[0];
   el.innerHTML=`<div class="blk ttblk tcblk"><div class="bh static"><span class="tm">Calendar</span><span class="ti">Today</span><span class="ct">${evs.length} event${evs.length>1?'s':''}</span><button type="button" class="ttgo" id="tcGo">Open calendar</button></div>

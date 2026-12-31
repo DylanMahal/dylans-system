@@ -22,8 +22,12 @@ function burstEl(el,n,big){const r=el.getBoundingClientRect();burst(r.left+r.wid
 function stepP(){const r=devicePixelRatio;px.clearRect(0,0,pc.width,pc.height);parts=parts.filter(p=>p.life>0);for(const p of parts){p.x+=p.vx;p.y+=p.vy;p.vy+=.18;p.vx*=.98;p.life-=.022;px.globalAlpha=Math.max(p.life,0);px.fillStyle=p.c;px.fillRect(Math.round(p.x*r),Math.round(p.y*r),p.sz*r,p.sz*r)}praf=parts.length?requestAnimationFrame(stepP):0}
 function glitchAll(){if(!FX||CLEAN)return;const m=$('main');m.classList.remove('glitchall');void m.offsetWidth;m.classList.add('glitchall')}
 function shake(){if(!FX||CLEAN)return;document.body.classList.remove('shake');void document.body.offsetWidth;document.body.classList.add('shake')}
-function flash(t){return; /* no pop-ups: everything happens quietly in the background */
-  if(!FX)return;$('flashTxt').textContent=t;const f=$('flash');f.classList.remove('on');void f.offsetWidth;f.classList.add('on')}
+/* a short line under the field that needs attention. It goes when the field is changed */
+function fieldMsg(el,t){if(!el)return;const f=el.closest('form'),at=f&&f.querySelectorAll('input,select,textarea').length<4?f:el.closest('.row,.fl,.bigbtns')||el,o=at.nextElementSibling;if(o&&o.classList.contains('fmsg'))o.remove();
+  const m=document.createElement('div');m.className='fmsg';m.setAttribute('role','alert');m.textContent=t;at.after(m);const off=()=>m.remove();
+  if(/INPUT|TEXTAREA|SELECT/.test(el.tagName)){el.focus();el.addEventListener('input',off,{once:true})}else setTimeout(off,5000)}
+/* no pop-ups: things that worked stay quiet, and anything that needs attention uses fieldMsg */
+function flash(){}
 /* domPatch(el,html): update a container in place instead of replacing it, so focus, the keyboard,
    scroll, images and running animations survive a re-render (no flicker, no reloaded thumbs) */
 function domPatch(el,html){const t=document.createElement(el.tagName==='TBODY'?'tbody':'div');t.innerHTML=html;morphKids(el,t)}

@@ -49,6 +49,9 @@ from Git Bash. It puts the build tools in `source/.tools` (gitignored) and finds
   against an in-memory fake kv (never the real account), and fails on JS errors, blank pages or sideways
   overflow. Run it for new logic or layout work, not copy or small CSS. Needs `pip install playwright` once;
   it uses the installed Chrome. A new tab or sub-route goes in its `SUBS` list or the bottom bar it reads.
+- **Regression tests:** `python source/test/regress.py [name…]` covers saving, offline use, two devices, date changes and the bugs
+  fixed so far (cases in `regress_cases.py`, fake account in `fakekv.py`, shared with smoke). A bug fix starts with a case that fails.
+  `deploy.sh` runs both, and `build.py` runs ESLint first: a name that doesn't exist stops the build.
 - Before `deploy.sh`, run the `reviewer` subagent (`.claude/agents/reviewer.md`) for anything beyond copy or
   small CSS changes, and fix what it fails.
 - Ship with `deploy.sh`; don't poll GitHub Pages afterwards (the container can't reach it anyway).
@@ -58,8 +61,12 @@ Module map (`source/src/`): 00 sheet parser · 01 fx · 02 store/kv/realtime (`w
 02b banner art · 03 dates · 04–07 Excel edits/editor/edit mode · 08 today · 09 gym (also `openSheet`)
 · 10 body · 11 tools · 11b journal · 11c protocols · 11d leetcode · 12 Plan page (view id `week`; its monthly goals + monthly review are in 34) · 13 stack · 14 money
 · 15 excel sync · 16 router (`go`) · 17 command palette + keys · 18 boot/sign-in · 19 media · 20 food ·
-21 sleep · 22 push notifications · 23 streaks/habits · 24 notes + tasks · 26 ranks · 27 calendar
-(`cal/week`) · 28 brick · 29 alter egos · 30 ascend. Boot screen: `bootfx.html` (+ `.bfx-*` in style2).
+21 sleep · 22 push notifications · 23 streaks/habits · 24 notes + tasks · 24b handwriting on notes · 26 ranks · 27 calendar
+(`cal/week`) · 28 brick · 28b keys (encrypted on the device) · 29 alter egos · 30 ascend · 31 shared drawing helpers, error badge,
+export + restore · 32 mood · 33 meds · 34 goals + monthly review · 35 usage (System sheet) · 36 career · 37 people (retired) ·
+38 data for the home-screen widgets · 39 looks · 40 Today dashboard · 41 daily rules box · 42 word of the day.
+Also 10b weight trend, measurements and photos · 12b week in review. Styles: `style.css` then `style2.css` are shared, `style3.css` is
+only for the Body app, `style4.css` only for the main app. Boot screen: `bootfx.html` (+ `.bfx-*` in style2).
 Page markup: `body.html` (sections `#v-<view>`).
 
 ## Things that have cost hours — read before debugging

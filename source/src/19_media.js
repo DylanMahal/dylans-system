@@ -253,7 +253,7 @@ function mEntry(k,key,fresh){const it=MEDIA[k].items[key];if(!it)return;const ma
     if(b.id==='meDel'){if(!b.dataset.arm){b.dataset.arm=1;b.classList.add('arm');b.textContent='Tap again to remove';return}delete MEDIA[k].items[key];(MEDIA[k].lists||[]).forEach(l=>l.keys=l.keys.filter(x=>x!==key));saveMedia(k);closeSheet();renderMedia();return}
     if(b.dataset.epo){const ep=(it.eps||{})[b.dataset.epo]||{};$('meEpN').value=b.dataset.epo;rateSync(sb.querySelector('[data-rc="meEpR"]'),ep.r==null||ep.r===''?null:+ep.r);$('meEpNote').value=ep.note||'';$('meEpN').scrollIntoView({block:'center',behavior:'smooth'});return}
     if(b.dataset.epd){if(!b.dataset.arm){b.dataset.arm=1;b.classList.add('arm');return}delete it.eps[b.dataset.epd];persist();mEntry(k,key);return}
-    if(b.id==='meEpSave'){const n=parseInt($('meEpN').value);if(!(n>0)){flash('which_'+EPU(k));return}const r=rateVal(sb.querySelector('[data-rc="meEpR"]')),note=$('meEpNote').value.trim();
+    if(b.id==='meEpSave'){const n=parseInt($('meEpN').value);if(!(n>0)){fieldMsg($('meEpN'),'Enter a number first');return}const r=rateVal(sb.querySelector('[data-rc="meEpR"]')),note=$('meEpNote').value.trim();
       it.eps={...(it.eps||{}),[n]:{r,note,d:((it.eps||{})[n]||{}).d||DAYK}};if(K.unit&&(+it.prog||0)<n&&(!it.total||n<=it.total)){it.prog=n;if(it.st==='plan'||!it.st){it.st='cur'}}persist();flash(EPU(k)+'_'+n+'_saved');mEntry(k,key);setTimeout(()=>{const el=$('meEpList');el&&el.scrollIntoView({block:'center'})},60);return}
     const D=b.dataset;
     if(D.snx){mEntry.sn=mEntry.sn===+D.snx?null:+D.snx;mEntry.ep=null;mEntry(k,key);return}

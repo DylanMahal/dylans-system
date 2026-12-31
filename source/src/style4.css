@@ -583,20 +583,3 @@ button.mg-t{cursor:pointer}
 .mg-add .btn{flex:none;min-height:44px}
 .mg-ch{display:flex;gap:12px;align-items:center;margin-top:16px;font:400 14px/1.4 var(--sf);color:#d1d1d6}
 .mg-ch .nx-pill{flex:none}
-/* TV seasons in the media sheet */
-.me .tv-sn{padding:0}
-.me .tv-h{appearance:none;border:0;background:none;color:#eee;width:100%;min-height:56px;padding:8px 14px;display:flex;align-items:center;gap:12px;text-align:left;cursor:pointer}
-.me .tv-t{flex:1;min-width:0;display:grid;gap:2px}.me .tv-t b{font:600 15px var(--sf)}.me .tv-t small{font:12px var(--sf);color:#8e8e93}
-.me .tv-h svg{width:16px;height:16px;color:#777;flex:none;transition:transform .2s}.me .tv-h[aria-expanded="true"] svg{transform:rotate(90deg)}
-.me .tv-ep{display:flex;align-items:center;border-top:1px solid rgba(255,255,255,.05)}
-.me .tv-tick{appearance:none;border:0;background:none;width:50px;height:46px;flex:none;display:grid;place-items:center;padding:0;cursor:pointer}
-.me .tv-tick svg{box-sizing:border-box;width:24px;height:24px;padding:4px;border-radius:50%;border:1.5px solid rgba(255,255,255,.28);color:transparent;stroke-width:3}
-.me .tv-ep.seen .tv-tick svg{background:#fff;border-color:#fff;color:#000}
-.me .tv-m{appearance:none;border:0;background:none;color:#eee;flex:1;min-width:0;min-height:46px;padding:0 14px 0 0;display:flex;align-items:center;gap:10px;text-align:left;font:14px var(--sf);cursor:pointer}
-.me .tv-m b{min-width:18px;color:#8e8e93;font-weight:500}.me .tv-n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.me .tv-note{color:#777;font-size:12px}.me .tv-r{font:600 13px var(--sf);color:#ffcf3f;flex:none}
-.me .tv-ed{padding:12px 14px 4px;background:rgba(255,255,255,.03)}.me .tv-ed .me-ta{padding:10px 0;min-height:56px}.me .tv-ed .me-row{padding:0}
-.me .tv-x{appearance:none;border:0;border-top:1px solid rgba(255,255,255,.05);background:none;color:#aaa;width:100%;min-height:46px;padding:0 14px;text-align:left;font:500 13.5px var(--sf);cursor:pointer}
-.me .tv-ed .tv-x{padding:0}
-.me .tv-sr{padding:12px 14px;border-top:1px solid rgba(255,255,255,.05)}.me .tv-sr>span{display:block;margin-bottom:4px;font:12px var(--sf);color:#8e8e93}
-.me .me-hint{padding:14px;font:14px var(--sf);color:#8e8e93}

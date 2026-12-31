@@ -1,0 +1,510 @@
+"""The cases for regress.py, in the order the bugs were fixed. Data is generic on purpose: this repo is public."""
+import asyncio, json
+import datetime, re
+def addd(k, n): return (datetime.date.fromisoformat(k) + datetime.timedelta(days=n)).isoformat()
+from regress import case, need, seed, FakeKV, Fail, ms
+
+DAY0 = '2026-11-18'                      # a Wednesday
+def sess(n, day='2026-11-10'): return [{'d': day, 'at': f'{day}T{8 + i // 6:02d}:{i % 6}0:00.000Z', 'min': 25, 'task': '', 'tasks': []} for i in range(n)]
+
+# ---------------------------------------------------------------- focus timer
+async def _timer(env, delay):
+    kv = FakeKV(seed(**{'tools/focus': {'sessions': sess(20), 'pomo': False, 'brk': 10, 'task': ''}, f'days/d-{DAY0}': {'ticks': {'wd|08:15|Read': 1}, 'water': 3, 'msg': {}, 'dw': 40}}))
+    d = env.dev(kv, at=f'{DAY0}T14:00:00', ls={'timer': {'len': 25, 'end': ms(f'{DAY0}T13:50:00'), 'left': 1500, 'phase': 'focus'}}); d.delay = delay
+    await d.open(); await d.wait(1500 + delay * 3000)
+    f = kv.get('tools/focus'); day = kv.get(f'days/d-{DAY0}')
+    need(len(f['sessions']) == 21, f"20 sessions became {len(f['sessions'])}")
+    need(day['ticks'].get('wd|08:15|Read') and day.get('water') == 3, 'the day lost its ticks')
+    need(day.get('dw') == 65, f"minutes counted wrong: {day.get('dw')} (wanted 65)")
+@case
+async def timer_ends_closed_fast(env): await _timer(env, .05)
+@case
+async def timer_ends_closed_slow(env): await _timer(env, .35)
+@case
+async def timer_ends_closed_slowest(env): await _timer(env, .8)
+@case
+async def timer_logs_to_its_own_day(env):
+    """Finished last night with the app closed: the minutes belong to last night."""
+    kv = FakeKV(seed(**{'tools/focus': {'sessions': sess(3), 'pomo': False, 'brk': 10}, f'days/d-{DAY0}': {'ticks': {'wd|21:00|Tidy': 1}, 'water': 1, 'msg': {}, 'dw': 10}}))
+    d = await env.dev(kv, at='2026-11-19T09:00:00', ls={'timer': {'len': 25, 'end': ms(f'{DAY0}T22:00:00'), 'left': 1500, 'phase': 'focus'}}).open(); await d.wait(1500)
+    f = kv.get('tools/focus')['sessions']; y = kv.get(f'days/d-{DAY0}')
+    need(len(f) == 4 and f[0]['d'] == DAY0, f"logged to {f[0]['d']}, {len(f)} sessions")
+    need(y['dw'] == 35 and y['ticks'].get('wd|21:00|Tidy'), f'last night is {y}')
+    need(not (kv.get('days/d-2026-11-19') or {}).get('dw'), 'also counted today')
+
+# ---------------------------------------------------------------- the day and the week turning over
+@case
+async def new_week_after_sleep(env):
+    """Left open on Sunday 3 January, picked up on Monday: this is a new week in a new year."""
+    old = {'rev': {'worked': 'old words', 'at': 'x'}, 'tc': {'wx:11': 2}}
+    kv = FakeKV(seed(**{'weeks/w-2026-W53': old, 'days/d-2027-01-03': {'ticks': {'we|09:15|Read': 1}, 'water': 2, 'msg': {}, 'dw': 0}, 'food/profile': {'sex': 'm', 'age': 30, 'hcm': 180, 'kg': 80, 'act': 1.4, 'rate': 0}}))
+    d = await env.dev(kv, at='2027-01-03T22:00:00').open('food'); await d.wait(600); await d.go('journal'); await d.go('week', 2500)
+    before = json.dumps(kv.get('weeks/w-2026-W53').get('rev'))
+    await d.hide(); await d.clock('2027-01-04T08:00:00'); await d.show(2500)
+    need('2027-W01' in await d.text('#wkReview'), 'the review still shows last week')
+    await d.type('#wkReview [data-wrf=worked]', 'new words')
+    await d.saved(lambda: kv.get('weeks/w-2027-W01')['rev']['worked'] == 'new words', 'Monday\'s words did not land in 2027-W01')
+    need(json.dumps(kv.get('weeks/w-2026-W53').get('rev')) == before and kv.get('weeks/w-2026-W53')['tc'] == {'wx:11': 2}, 'last week was changed')
+    need(not kv.get('weeks/w-2027-W01').get('tc'), 'last week\'s counts were copied into the new week')
+    await d.go('today', 1200); await d.tap('#v-today .it .box')
+    await d.saved(lambda: kv.get('days/d-2027-01-04')['ticks'], 'the tick did not land on Monday')
+    need(list(kv.get('days/d-2027-01-03')['ticks']) == ['we|09:15|Read'] and list(kv.get('days/d-2027-01-04')['ticks']) == ['wd|08:15|Read'], 'ticks mixed between the days')
+    await d.go('journal', 1200); await d.type('#jText', 'monday entry')
+    await d.saved(lambda: kv.get('journal/e-2027-01-04')['text'] == 'monday entry', 'journal still on Sunday')
+    await d.go('food', 1200); await d.tap('[data-fadd]'); await d.wait(500); await d.tap('#fQuick'); await d.wait(300); await d.type('#qaK', '450'); await d.tap('#qaOk')
+    await d.saved(lambda: kv.get('food/d-2027-01-04')['m'], 'food went on the wrong day')
+    need(not kv.get('food/d-2027-01-03'), 'food was also put on Sunday')
+@case
+async def pending_words_stay_in_old_week(env):
+    """Words typed a moment before 5am still belong to the week they were typed in."""
+    kv = FakeKV(seed(**{'weeks/w-2026-W53': {'rev': {'worked': 'a', 'at': 'x'}}, 'journal/e-2027-01-03': {'date': '2027-01-03', 'text': 'sun', 'mood': None, 'tags': []}}))
+    d = await env.dev(kv, at='2027-01-04T04:50:00').open('journal'); await d.go('week', 2500)
+    await d.type('#wkReview [data-wrf=worked]', 'a and more'); await d.ev('document.activeElement.blur()'); await d.hide(); await d.clock('2027-01-04T08:00:00'); await d.show(2500)
+    need(kv.get('weeks/w-2026-W53')['rev']['worked'] == 'a and more', 'the last words were lost')
+    need('a and more' not in json.dumps(kv.get('weeks/w-2027-W01') or {}), 'last week\'s words were copied into the new week')
+@case
+async def new_day_without_a_plan(env):
+    """The day has to turn over even when no plan is loaded."""
+    kv = FakeKV({'days/d-2026-12-31': {'ticks': {}, 'water': 4, 'msg': {}, 'dw': 50}})
+    d = await env.dev(kv, at='2026-12-31T23:00:00').open('tools'); need('50m today' in await d.text('#tcFocus'), 'seed: ' + await d.ev("document.getElementById('tcFocus').textContent+'|'+location.hash"))
+    await d.hide(); await d.clock('2027-01-01T09:00:00'); await d.show(2500)
+    need('0h 00m today' in await d.text('#tcFocus'), 'still showing yesterday: ' + await d.text('#tcFocus'))
+    need('1 jan' in (await d.text('#toolsSub')).lower(), 'date is ' + await d.text('#toolsSub'))
+@case
+async def new_day_while_open(env):
+    """The app is on screen as 5am passes."""
+    kv = FakeKV(seed(**{'days/d-2027-01-03': {'ticks': {'we|09:15|Read': 1}, 'water': 0, 'msg': {}, 'dw': 0}}))
+    d = await env.dev(kv, at='2027-01-04T04:58:00').open(); await d.clock('2027-01-04T05:00:30'); await d.wait(2500)
+    need('Weekday' in await d.text('#dateline'), 'still on the weekend plan')
+    need(not await d.ev("!!document.querySelector('#v-today .it[aria-checked=true]')"), 'yesterday\'s ticks are still showing')
+
+# ---------------------------------------------------------------- the plan picked for today
+@case
+async def plan_choice_is_kept(env):
+    kv = FakeKV(seed(**{'habits/list': {'list': [], 'open': ['habits']}})); d = await env.dev(kv, at=f'{DAY0}T10:00:00').open(); await d.tap('#pWe')
+    await d.saved(lambda: kv.get(f'days/d-{DAY0}')['plan'] == 'weekend', 'the choice was not saved'); await d.shut()
+    await d.open(); need(await d.ev("document.getElementById('pWe').getAttribute('aria-pressed')") == 'true', 'the plan went back to weekday')
+    need('Long walk' in await d.ev("document.getElementById('blocks').textContent"), 'weekday items are listed')
+    await d.go('streaks', 1500); due = await d.ev("[...document.querySelectorAll('#habBody .hk:not(.off)')].map(e=>e.dataset.h)")
+    need('tl:long walk' in due and 'tl:stretch' not in due, f'streaks ignore the chosen plan: {due}')
+    await d.go('today'); await d.tap('#pWd'); await d.saved(lambda: kv.get(f'days/d-{DAY0}')['plan'] == 'weekday', 'could not switch back')
+
+# ---------------------------------------------------------------- monthly review
+@case
+async def month_review_in_january(env):
+    kv = FakeKV(seed(**{'review/m-2026-12': {'q1': 'half written', 'q2': '', 'change': ''}, 'review/m-2026-11': {'q1': 'nov', 'done': True, 'change': 'earlier nights'}}))
+    d = await env.dev(kv, at='2027-01-01T10:00:00').open('week'); await d.until("document.querySelector('#rQ1')", 'no review')
+    need('December' in await d.text('#wkMonth'), 'on 1 January it does not open December')
+    need(await d.ev("document.querySelector('#rQ1').value") == 'half written', 'December\'s words are not there')
+    need('27 Dec' in await d.text('#wkMonth'), 'the review date is not December\'s: ' + (await d.text('#wkMonth'))[:60])
+    await d.type('#rQ2', 'more words'); await d.tap('#wkMonth [data-rm="1"]'); await d.wait(700)
+    need('January' in await d.text('#wkMonth') and await d.ev("document.querySelector('#rQ1').value") == '', 'next month did not open empty')
+    await d.saved(lambda: kv.get('review/m-2026-12')['q2'] == 'more words', 'words typed just before switching were lost')
+    need(not (kv.get('review/m-2027-01') or {}).get('q2'), 'words went into January')
+    need(await d.ev("document.querySelector('#wkMonth [data-rm=\"1\"]').disabled"), 'can go past this month')
+    await d.tap('#wkMonth [data-rm="-1"]'); await d.wait(500); await d.tap('#wkMonth [data-rm="-1"]'); await d.wait(700)
+    need('November' in await d.text('#wkMonth') and await d.ev("document.querySelector('#rQ1').value") == 'nov', 'could not go back to November')
+    await d.tap('#wkMonth [data-rm="1"]'); await d.wait(700); await d.tap('#rDone')
+    await d.saved(lambda: kv.get('review/m-2026-12').get('done') is True, 'finishing did not save to December')
+    need(not (kv.get('review/m-2027-01') or {}).get('done'), 'January was marked done')
+@case
+async def month_review_over_new_year(env):
+    kv = FakeKV(seed(**{'review/m-2026-11': {'done': True}}))
+    d = await env.dev(kv, at='2026-12-31T22:00:00').open('week'); await d.until("document.querySelector('#rQ1')", 'no review')
+    need('December' in await d.text('#wkMonth'), 'not on December'); await d.type('#rQ1', 'year end words')
+    await d.hide(); await d.clock('2027-01-01T09:00:00'); await d.show(2500)
+    await d.saved(lambda: kv.get('review/m-2026-12')['q1'] == 'year end words', 'the words were lost')
+    need('December' in await d.text('#wkMonth'), 'moved off December while it is half written')
+    need('year end' not in json.dumps(kv.get('review/m-2027-01') or {}), 'December\'s words were put in January')
+@case
+async def month_review_mid_month(env):
+    kv = FakeKV(seed()); d = await env.dev(kv, at='2027-01-12T10:00:00').open('week'); await d.until("document.querySelector('#rQ1')", 'no review')
+    need('January' in await d.text('#wkMonth'), 'after the first week it should show this month')
+
+# ---------------------------------------------------------------- notes
+def note(i, t): return {'id': i, 'html': f'<h2>{t}</h2>', 'folder': 'notes', 'pin': False, 'created': '2026-11-01T10:00:00Z', 'upd': '2026-11-01T10:00:00Z'}
+@case
+async def note_switch_keeps_words(env):
+    kv = FakeKV(seed(**{'notes/n-a': note('a', 'first'), 'notes/n-b': note('b', 'second')}))
+    d = await env.dev(kv, at=f'{DAY0}T10:00:00', ls={'jtab': 'notes'}).open('journal'); await d.tap('[data-n=a]'); await d.wait(200)
+    await d.type('#nEd', '<h2>first</h2><div>last words</div>'); await d.tap('[data-n=b]')
+    await d.saved(lambda: 'last words' in kv.get('notes/n-a')['html'], 'opening another note lost the last words', 2500)
+    await d.wait(200); await d.type('#nEd', '<h2>second</h2><div>more</div>'); await d.tap('#nNew')
+    await d.saved(lambda: 'more' in kv.get('notes/n-b')['html'], 'a new note lost the last words', 2500)
+    need('last words' not in kv.get('notes/n-b')['html'], 'notes got mixed up')
+@case
+async def note_kept_when_app_goes_away(env):
+    kv = FakeKV(seed(**{'notes/n-a': note('a', 'first')}))
+    d = await env.dev(kv, at=f'{DAY0}T10:00:00', ls={'jtab': 'notes'}).open('journal'); await d.tap('[data-n=a]'); await d.wait(200)
+    await d.type('#nEd', '<h2>first</h2><div>gone?</div>'); await d.hide(); await d.wait(300); await d.shut(); d2 = await d.open('journal')
+    await d2.saved(lambda: 'gone?' in kv.get('notes/n-a')['html'], 'the last words were lost when the app was swiped away')
+
+# ---------------------------------------------------------------- journal
+def entry(day, t): return {'date': day, 'text': t, 'mood': None, 'energy': None, 'tags': [], 'updatedAt': day + 'T20:00:00Z'}
+@case
+async def journal_delete_stays_deleted(env):
+    kv = FakeKV(seed(**{'journal/e-2026-11-17': entry('2026-11-17', 'old text'), f'journal/e-{DAY0}': entry(DAY0, 'today text')}))
+    d = await env.dev(kv, at=f'{DAY0}T10:00:00', ls={'jtab': 'journal'}).open('journal'); await d.type('#jText', 'today text x')
+    await d.tap('#jDel'); await d.tap('#jDel'); await d.wait(300); await d.tap('[data-jd="2026-11-17"]'); await d.wait(1500)
+    need(kv.get(f'journal/e-{DAY0}') is None, 'the deleted entry came back')
+    need(kv.get('journal/e-2026-11-17')['text'] == 'old text', 'another day was changed')
+@case
+async def journal_kept_when_app_goes_away(env):
+    kv = FakeKV(seed()); d = await env.dev(kv, at=f'{DAY0}T10:00:00', ls={'jtab': 'journal'}).open('journal'); await d.type('#jText', 'typed then closed')
+    await d.hide(); await d.shut(); await d.open('today')
+    await d.saved(lambda: kv.get(f'journal/e-{DAY0}')['text'] == 'typed then closed', 'the last words were lost')
+@case
+async def journal_no_empty_entries(env):
+    kv = FakeKV(seed()); d = await env.dev(kv, at=f'{DAY0}T10:00:00', ls={'jtab': 'journal'}).open('journal')
+    await d.type('#jText', 'a'); await d.type('#jText', ''); await d.tap('#jPrev'); await d.wait(1500)
+    need(kv.get(f'journal/e-{DAY0}') is None, 'an empty entry was saved')
+
+# ---------------------------------------------------------------- item tracker, sleep, report wording
+@case
+async def tracker_has_no_calculator(env):
+    it = {'id': 'x1', 'name': 'Item A', 'dose': 250, 'unit': 'mcg', 'route': 'oral', 'times': ['08:00'], 'active': True, 'color': '#05d9e8', 'rotate': False, 'sites': [],
+          'sched': {'type': 'daily'}, 'inv': {'v': 5, 'w': 2, 's': 100, 'remainMg': 4, 'stock': 1}}
+    lex = {'px': {'f': {'v': 'v', 'w': 'w', 's': 's', 'h': 'h'}, 'routes': ['oral']}}
+    kv = FakeKV(seed(**{'tools/protocols': {'list': [it]}, 'tools/protolog': {'logs': []}, 'sys/lex': lex}))
+    d = await env.dev(kv, at=f'{DAY0}T10:00:00', ls={'sys/lex': lex, 'stackv': 'protocols'}).open('stack'); await d.wait(800)
+    t = await d.ev("document.getElementById('t-protocols').textContent"); need('Item A' in t, 'seed not shown: ' + t[:80])
+    need(not await d.ev("!!document.getElementById('prCalc')"), 'the calculator is still there'); need(' units' not in t, 'a units line is still shown')
+    await d.ev("document.querySelector('#t-protocols [data-cid]').click()"); await d.wait(600)
+    s = await d.ev("document.getElementById('sheetBody').textContent"); need(' units' not in s and 'mg/ml' not in s, 'the item sheet still shows an amount to draw')
+    await d.shot('tracker')
+@case
+async def sleep_settings_open(env):
+    kv = FakeKV(seed(**{'sleep/settings': {'miss': 'scan'}, 'sleep/w-2026-11-17': {'start': '2026-11-16T23:00:00Z', 'end': '2026-11-17T07:00:00Z', 'asleep': 450, 'deep': 60, 'rem': 90, 'core': 300, 'awake': 20, 'segs': []}}))
+    d = await env.dev(kv, at=f'{DAY0}T10:00:00', page='body.html').open('sleep'); await d.wait(800); await d.tap('#sleepSet'); await d.wait(500)
+    need('Apple Watch sync' in await d.ev("document.getElementById('sleepBody').textContent"), 'settings did not open'); await d.shot('sleep')
+    await d.ev("document.getElementById('slReg').click()"); await d.wait(400)
+    await d.type('#srC', '12345'); await d.tap('#srOk'); await d.wait(900)
+    need((kv.get('sleep/settings') or {}).get('code') == '12345', 'the barcode was not saved')
+@case
+async def report_says_ten(env):
+    kv = FakeKV(seed(**{'meds/list': {'meds': [{'id': 'm1', 'name': 'Item B', 'unit': 'mg', 'dose': 10, 'kind': 'titrate', 'active': True, 'peak': 2}]}, 'meds/log-2026-11': {'doses': [{'med': 'm1', 'dose': 10, 'day': '2026-11-17', 'at': '2026-11-17T08:00:00Z'}], 'checks': [{'id': 'k1', 'med': 'm1', 'dose': 10, 'focus': 7, 'mood': 6, 's': 10, 'day': '2026-11-17', 'at': '2026-11-17T11:00:00Z'}]}}))
+    d = await env.dev(kv, at=f'{DAY0}T10:00:00', ls={'stackv': 'meds'}).open('stack'); await d.wait(900)
+    if await d.ev("!!document.querySelector('[data-medv=report]')"): await d.tap('[data-medv=report]'); await d.wait(600)
+    t = await d.ev("document.getElementById('stackPaneM').textContent"); need('1 (low) to 10 (high)' in t, 'wording: ' + t[-200:])
+
+# ---------------------------------------------------------------- two devices, no signal, deletes
+def task(i, **k): return {'id': i, 't': 'task ' + i, 'p': '', 'pr': 0, 'done': False, 'at': 1, **k}
+def ids(kv): return sorted(t['id'] for t in kv.get('tasks/all')['list'])
+def tasks(*a): return {'list': list(a), 'projects': []}
+async def add_task(d, text): await d.ev("document.getElementById('tAdd').value=''"); await d.type('#tAdd', text); await d.pg.press('#tAdd', 'Enter')
+def names(kv): return sorted(t['t'] for t in kv.get('tasks/all')['list'])
+@case
+async def two_devices_keep_both(env):
+    """One adds while the other is asleep; the other then adds without ever hearing about it."""
+    kv = FakeKV(seed(**{'tasks/all': tasks(task('a'))})); A = await env.dev(kv, at=f'{DAY0}T10:00:00', ls={'jtab': 'tasks'}).open('journal')
+    B = await env.dev(kv, at=f'{DAY0}T10:00:00', ls={'jtab': 'tasks'}).open('journal')
+    await B.hide(); await add_task(A, 'from A'); await A.saved(lambda: 'from A' in names(kv), 'A did not save')
+    await add_task(B, 'from B'); await B.saved(lambda: names(kv) == ['from A', 'from B', 'task a'], f'one device replaced the other: {names(kv)}')
+    await B.until("document.body.textContent.includes('from A')", 'B never showed the other one')
+@case
+async def catches_up_after_sleep(env):
+    kv = FakeKV(seed(**{'tasks/all': tasks(task('a'))})); B = await env.dev(kv, at=f'{DAY0}T10:00:00', ls={'jtab': 'tasks'}).open('journal'); await B.wait(1500)
+    await B.hide(); kv.put('tasks/all', tasks(task('a'), task('new')), f'{DAY0}T10:30:00+00:00'); await B.clock(f'{DAY0}T11:00:00'); await B.show(100)
+    await B.until("document.getElementById('v-journal').textContent.includes('task new')", 'it did not catch up on waking')
+@case
+async def focus_kept_across_devices(env):
+    """tools/focus had no live updates: a stale copy wiped the other device's sessions."""
+    s = lambda n: {'d': '2026-11-17', 'at': f'2026-11-17T{n:02d}:00:00.000Z', 'min': 25, 'task': '', 'tasks': []}
+    kv = FakeKV(seed(**{'tools/focus': {'sessions': [s(9)], 'pomo': False, 'brk': 10}})); d = await env.dev(kv, at=f'{DAY0}T10:00:00').open('tools'); await d.wait(800)
+    kv.put('tools/focus', {'sessions': [s(12), s(11), s(9)], 'pomo': False, 'brk': 10}, f'{DAY0}T10:00:01+00:00')
+    await d.ev("(e=>{e.checked=true;e.onchange({target:e})})(document.getElementById('fPomo'))")
+    await d.saved(lambda: kv.get('tools/focus')['pomo'] is True, 'the switch was not saved'); need(len(kv.get('tools/focus')['sessions']) == 3, 'sessions from the other device were lost')
+@case
+async def offline_edit_survives_reopen(env):
+    """Edit with no signal, close, and meanwhile the other device edits too: both are there after reopening."""
+    kv = FakeKV(seed(**{'tasks/all': tasks(task('a'), task('b'))})); d = await env.dev(kv, at=f'{DAY0}T10:00:00', ls={'jtab': 'tasks'}).open('journal')
+    d.offline = True; await add_task(d, 'no signal'); await d.wait(900); await d.shut(); kv.put('tasks/all', tasks(task('b'), task('c')), f'{DAY0}T10:20:00+00:00')
+    d.offline = False; await d.open('journal'); await d.saved(lambda: names(kv) == ['no signal', 'task b', 'task c'], f'after reopening: {names(kv)}')
+    await d.until("document.getElementById('v-journal').textContent.includes('no signal')", 'the edit vanished from the screen')
+@case
+async def note_kept_when_closed_at_once(env):
+    kv = FakeKV(seed(**{'notes/n-a': note('a', 'first')}))
+    d = await env.dev(kv, at=f'{DAY0}T10:00:00', ls={'jtab': 'notes'}).open('journal'); await d.tap('[data-n=a]'); await d.wait(200)
+    d.offline = True; await d.type('#nEd', '<h2>first</h2><div>gone?</div>'); await d.hide(); await d.shut(); d.offline = False; await d.open('journal')
+    await d.saved(lambda: 'gone?' in kv.get('notes/n-a')['html'], 'the last words were dropped on reopening')
+@case
+async def slow_answer_keeps_newer_edit(env):
+    """An edit made while a fetch is on its way must not be replaced by what the fetch brings."""
+    kv = FakeKV(seed(**{f'days/d-{DAY0}': {'ticks': {}, 'water': 0, 'msg': {}, 'dw': 10}})); d = await env.dev(kv, at=f'{DAY0}T10:00:00').open(); await d.wait(800)
+    d.offline = True; await d.tap('#pWe'); await d.wait(700); d.offline = False; d.delay = 0.6; await d.hide(); await d.clock(f'{DAY0}T10:05:00'); await d.show(2500)
+    await d.saved(lambda: kv.get(f'days/d-{DAY0}').get('plan') == 'weekend', 'the edit made without signal was replaced'); need(kv.get(f'days/d-{DAY0}')['dw'] == 10, 'the rest of the day changed')
+@case
+async def deleted_stays_deleted(env):
+    """Delete on one device, reopen the other, which still holds a copy."""
+    kv = FakeKV(seed(**{'notes/n-a': note('a', 'first'), 'notes/n-b': note('b', 'second')})); o = dict(at=f'{DAY0}T10:00:00', ls={'jtab': 'notes'})
+    B = await env.dev(kv, **o).open('journal'); await B.wait(1000); await B.shut()
+    A = await env.dev(kv, **o).open('journal'); await A.tap('[data-n=a]'); await A.wait(200); await A.tap('#nDel'); await A.tap('#nDel'); await A.saved(lambda: kv.get('notes/n-a') is None, 'it was not deleted')
+    await B.open('journal'); await B.wait(3000); need(kv.get('notes/n-a') is None, 'the other device put it back'); need(kv.get('notes/n-b'), 'the wrong one went')
+    need(not await B.ev("!!document.querySelector('[data-n=a]')"), 'the other device still shows it')
+@case
+async def offline_delete_is_remembered(env):
+    kv = FakeKV(seed(**{'notes/n-a': note('a', 'first'), 'notes/n-b': note('b', 'second')}))
+    d = await env.dev(kv, at=f'{DAY0}T10:00:00', ls={'jtab': 'notes'}).open('journal'); await d.tap('[data-n=a]'); await d.wait(200)
+    d.offline = True; await d.tap('#nDel'); await d.tap('#nDel'); await d.wait(400); await d.shut(); need(kv.get('notes/n-a'), 'seed')
+    d.offline = False; await d.open('journal'); await d.saved(lambda: kv.get('notes/n-a') is None, 'the delete was forgotten'); need(kv.get('notes/n-b'), 'the wrong one went')
+@case
+async def edit_after_delete_wins(env):
+    kv = FakeKV(seed(**{'notes/n-a': note('a', 'first')}))
+    d = await env.dev(kv, at=f'{DAY0}T10:00:00', ls={'jtab': 'notes'}).open('journal'); await d.tap('[data-n=a]'); await d.wait(200)
+    d.offline = True; await d.tap('#nDel'); await d.tap('#nDel'); await d.wait(300); await d.shut(); kv.put('notes/n-a', note('a', 'edited later'), f'{DAY0}T10:30:00+00:00')
+    d.offline = False; await d.open('journal'); await d.wait(2500); need('edited later' in (kv.get('notes/n-a') or {}).get('html', ''), 'a newer edit was deleted')
+    need('notes/n-a' not in (kv.get('sys/deleted') or {'m': {}})['m'], 'it is still on the deleted list')
+@case
+async def past_day_not_blanked(env):
+    """A timer that ended yesterday adds to yesterday without touching its ticks, even if reading it fails."""
+    kv = FakeKV(seed(**{'days/d-2026-11-17': {'ticks': {'x': 1}, 'water': 3, 'msg': {}, 'dw': 40}})); bad = {'n': 0}
+    kv.fail = lambda m, p: m == 'GET' and 'days%2Fd-2026-11-17' in str(p) or m == 'GET' and 'days/d-2026-11-17' in str(p) and bad.update(n=bad['n'] + 1) is None and bad['n'] < 2
+    await env.dev(kv, at=f'{DAY0}T10:00:00', ls={'timer': {'len': 25, 'end': ms('2026-11-17T20:00:00'), 'left': 0, 'phase': 'focus'}}).open('tools')
+    await env.devs[0].saved(lambda: kv.get('days/d-2026-11-17')['dw'] == 65, 'the minutes were not added'); need(kv.get('days/d-2026-11-17')['ticks'] == {'x': 1}, 'the day was blanked')
+
+# ---------------------------------------------------------------- tasks
+O = {'at': f'{DAY0}T10:00:00', 'ls': {'jtab': 'tasks', 'tjira': {'v': 'list', 'p': 'all', 'f': ''}}}
+async def tick(d, i, n=2):
+    """The status button on the board: to do, in progress, done, and round again."""
+    for _ in range(n): await d.ev(f"document.querySelector('#jPaneT [data-cyc={i}]').click()"); await d.wait(700)
+@case
+async def typing_makes_no_projects(env):
+    kv = FakeKV(seed(**{'tasks/all': {'list': [], 'projects': [{'id': 'home', 'n': 'home', 'col': '#fff'}]}})); d = await env.dev(kv, **O).open('journal')
+    await d.pg.focus('#tAdd'); await d.pg.keyboard.type('walk #health tomorrow'); await d.wait(200); await d.pg.keyboard.press('Enter'); await add_task(d, 'mop #home')
+    await d.saved(lambda: len(kv.get('tasks/all')['list']) == 2, 'not saved'); T = kv.get('tasks/all'); P = {p['n']: p['id'] for p in T['projects']}
+    need(sorted(p['n'] for p in T['projects']) == ['health', 'home'], f"projects: {[p['n'] for p in T['projects']]}")
+    need([t['proj'] for t in T['list']] == [P['health'], 'home'], 'the task is in the wrong project')
+@case
+async def repeats_keep_their_rule(env):
+    """Ticked on Wednesday 18 November: every one of these is overdue."""
+    L = [task('mon', d='2026-11-09', rep='every mon'), task('day', d='2026-11-10', rep='daily'), task('three', d='2026-11-13', rep='every 3 days'), task('wk', d='2026-11-03', rep='weekly'), task('yr', d='2026-11-01', rep='yearly')]
+    kv = FakeKV(seed(**{'tasks/all': tasks(*L)})); d = await env.dev(kv, **O).open('journal'); await d.wait(600)
+    for t in L: await tick(d, t['id'])
+    by = lambda: {t['id']: t['d'] for t in kv.get('tasks/all')['list'] if not t.get('of')}
+    want = {'mon': '2026-11-23', 'day': '2026-11-19', 'three': '2026-11-19', 'wk': '2026-11-24', 'yr': '2027-11-01'}; await d.saved(lambda: by() == want, f'next dates: {by()}')
+@case
+async def monthly_uses_the_last_day(env):
+    kv = FakeKV(seed(**{'tasks/all': tasks(task('m', d='2026-12-31', rep='monthly'))})); d = await env.dev(kv, at='2027-01-31T10:00:00', ls=O['ls']).open('journal'); await d.wait(600)
+    m = lambda: next(t for t in kv.get('tasks/all')['list'] if t['id'] == 'm'); await tick(d, 'm'); await d.saved(lambda: m()['d'] == '2027-02-28', f"went to {m()['d']}")
+    await d.clock('2027-02-28T10:00:00'); await d.wait(1500); await tick(d, 'm'); await d.saved(lambda: m()['d'] == '2027-03-31', f"then to {m()['d']}")
+@case
+async def untick_puts_a_repeat_back(env):
+    kv = FakeKV(seed(**{'tasks/all': tasks(task('w', d=DAY0, rep='weekly'))})); d = await env.dev(kv, **O).open('journal'); await d.wait(600); await tick(d, 'w')
+    await d.saved(lambda: len(kv.get('tasks/all')['list']) == 2, 'no finished copy'); await tick(d, next(t['id'] for t in kv.get('tasks/all')['list'] if t['id'] != 'w'), 1)
+    await d.saved(lambda: [(t['id'], t['d'], bool(t['done'])) for t in kv.get('tasks/all')['list']] == [('w', DAY0, False)], f"left with {kv.get('tasks/all')['list']}")
+@case
+async def today_ticks_off_what_is_in_progress(env):
+    kv = FakeKV(seed(**{'tasks/all': tasks(task('o', d='2026-11-12', st='prog'), task('n', d=DAY0))})); d = await env.dev(kv, **O).open(); await d.wait(600)
+    need(await d.ev("[...document.querySelectorAll('#todayTasks [data-tk]')].map(e=>e.dataset.tk).join()") == 'o', 'Today should list only what is in progress')
+    await d.ev("document.querySelector('#todayTasks [data-ttc=o]').click()"); await d.saved(lambda: kv.get('tasks/all')['list'][0]['done'], 'not ticked')
+@case
+async def old_codes_and_dates_show_the_year(env):
+    kv = FakeKV(seed(**{'tasks/all': tasks(task('o', d='2026-12-20', created='2026-01-05T10:00:00Z', code=201, cw='2026-W02'), task('n', d='2027-01-11', created='2027-01-05T10:00:00Z', code=101, cw='2027-W01'))}))
+    d = await env.dev(kv, at='2027-01-06T10:00:00', ls=O['ls']).open('journal'); await d.wait(500); t = await d.ev("document.getElementById('jPaneT').textContent")
+    need('0201 ’26' in t and '0101' in t and '0101 ’' not in t, 'codes: ' + t[-300:]); need('Dec 2026' in t, 'the date has no year: ' + t[-300:]); await d.shot('tasks-year')
+@case
+async def late_night_tasks_count_for_their_day(env):
+    """Finished at 01:00 on Monday, which is still Sunday and last week."""
+    kv = FakeKV(seed(**{'tasks/all': tasks(task('n', done='2026-11-16T01:00:00.000Z'), task('t', done='2026-11-17T10:00:00.000Z'))})); d = await env.dev(kv, **O).open('week')
+    await d.until("/Tasks done/.test(document.getElementById('wkReview').textContent)", 'no review'); t = await d.ev("document.getElementById('wkReview').textContent"); need(re.search(r'Tasks done\D{0,40}1(?!\d)|(?<!\d)1\D{0,3}Tasks done', t), t[:600])
+
+# ---------------------------------------------------------------- calendar and reminders
+@case
+async def event_past_midnight(env):
+    kv = FakeKV(seed(**{'cal/week': {'ev': [], 'one': []}})); d = await env.dev(kv, at=f'{DAY0}T10:00:00', ls={'calView': '3'}).open('week'); await d.wait(600); await d.tap('[data-gc=new]')
+    await d.ev("(()=>{ceT.value='Night shift';ceS.value='20:00';ceE.value='02:00';ceE.dispatchEvent(new Event('change',{bubbles:true}))})()")
+    need(await d.ev("!document.getElementById('ceNx').classList.contains('gc-hide')"), 'nothing says it ends the next day'); await d.tap('#ceOk'); await d.wait(700)
+    await d.saved(lambda: kv.get('cal/week')['one'][0][3:5] == ['20:00', '02:00'], f"saved as {kv.get('cal/week')['one']}")
+    r = await d.ev("[...document.querySelectorAll('.gc-col')].map(c=>[...c.querySelectorAll('.gc-ev')].map(e=>[Math.round(parseFloat(e.style.top)/48),Math.round((parseFloat(e.style.height)+2)/48)]))")
+    need(r[0] == [[20, 4]] and r[1] == [[0, 2]], f'drawn as {r}'); await d.shot('cal-night'); await d.ev("document.querySelectorAll('.gc-col')[1].querySelector('.gc-ev').click()"); await d.wait(400)
+    need('8pm – 2am' in await d.ev("document.getElementById('sheetBody').textContent"), 'the morning part opens something else')
+NOTIFY = {'on': True, 'k': {k: True for k in ('plan', 'dose', 'rest', 'focus', 'fast', 'bed', 'cal', 'peak', 'review', 'people')}}
+@case
+async def low_alert_queued_once(env):
+    it = {'id': 'x1', 'name': 'Item A', 'dose': 1, 'unit': 'mg', 'times': ['08:00'], 'active': True, 'color': '#fff', 'sites': [], 'sched': {'type': 'daily'}, 'inv': {'v': 5, 'w': 2, 's': 100, 'remainMg': 2, 'stock': 0}}
+    old = [{'id': f'o{i}', 'tag': f'low:{DAY0}:x1', 'at': f'{DAY0}T09:00:00.000Z', 'title': 'Running low'} for i in range(3)] + [{'id': 'r', 'tag': 'rest', 'at': f'{DAY0}T09:00:00.000Z', 'title': 'Rest'}]
+    kv = FakeKV(seed(**{'tools/protocols': {'list': [it]}, 'tools/protolog': {'logs': []}, 'push/q': {'items': old}})); d = await env.dev(kv, at=f'{DAY0}T06:00:00', ls={'notify': NOTIFY}).open(); await d.wait(5500)
+    tags = [i['tag'] for i in kv.get('push/q')['items']]; need(tags.count(f'low:{DAY0}:x1') == 1, f'{tags.count(f"low:{DAY0}:x1")} low alerts'); need('rest' in tags, 'the rest alert was dropped')
+@case
+async def reminder_choices_are_shared(env):
+    kv = FakeKV(seed(**{'cal/week': {'ev': [], 'one': [['Thing', 'other', DAY0, '18:00', '19:00', '', 'e1']]}, 'push/prefs': {'k': {'cal': False}}})); d = await env.dev(kv, at=f'{DAY0}T10:00:00', ls={'notify': NOTIFY}).open(); await d.wait(5500)
+    q = lambda: [i['tag'] for i in (kv.get('push/q') or {'items': []})['items'] if i['tag'].startswith('cal:')]; need(not q(), 'this device ignored the choice made on the other one')
+    await d.ev("document.getElementById('notifyBtn').click()"); await d.wait(300); await d.ev("document.querySelector('[data-nk=cal]').click()"); await d.saved(lambda: kv.get('push/prefs')['k']['cal'] is True, 'the choice was not saved to the account'); await d.saved(q, 'not queued')
+
+# ---------------------------------------------------------------- numbers
+@case
+async def streak_totals_and_units(env):
+    days = {f'days/d-{addd(DAY0, -i)}': {'ticks': {}, 'names': ['Stretch'], 'done': 1, 'total': 2, 'plan': 'weekday'} for i in range(1, 11)}
+    log = {addd(DAY0, -i): {'w1': 1} for w in range(1, 4) for i in (w * 7 - 2, w * 7 - 1)}
+    kv = FakeKV(seed(**days, **{'habits/list': {'list': [{'id': 'w1', 'n': 'Weekly', 'type': 'week', 'per': 2, 'q': 1, 'created': '2026-09-01', 'col': '#fff'}], 'open': ['habits'], 'combo': [{'id': 'c1', 'n': 'Both', 'names': ['Stretch', 'Long walk'], 'once': True}]}, 'habits/log': {'d': log}}))
+    d = await env.dev(kv, at=f'{DAY0}T10:00:00').open('streaks'); await d.wait(900)
+    async def stats(i): await d.ev(f"document.querySelector('[data-h=\"{i}\"]').click()"); await d.wait(300); return await d.ev("[...document.querySelectorAll('.hstats>div')].map(e=>e.querySelector('b').textContent+' '+e.querySelector('span').textContent)")
+    s = await stats('cb:c1'); need(s[3] == '10 total', f'combined habit: {s}'); s = await stats('w1'); need(s[1] == '3 best weeks' and s[0].endswith('current weeks'), f'weekly habit: {s}')
+@case
+async def one_gym_target(env):
+    kv = FakeKV(seed(**{'habits/list': {'list': [], 'gymN': 5}})); d = await env.dev(kv, at=f'{DAY0}T10:00:00').open('week')
+    await d.until("[...document.querySelectorAll('#targets .tg2')].some(e=>/gym/.test(e.textContent)&&/\\/5/.test(e.textContent))", 'Plan does not use the saved target')
+    await d.ev("document.querySelector('[data-tg=\"auto:gym\"]').click()"); await d.wait(200); await d.type('#ggN', '3'); await d.tap('#ggOk'); await d.saved(lambda: kv.get('habits/list')['gymN'] == 3, 'not saved')
+@case
+async def mood_counts_every_day(env):
+    kv = FakeKV(seed(**{f'journal/e-{addd(DAY0, -i)}': {**entry(addd(DAY0, -i), 'x'), 'mood': 6.5, 'energy': 5} for i in range(20)})); d = await env.dev(kv, at=f'{DAY0}T10:00:00', ls={'jtab': 'mood'}).open('journal/mood')
+    await d.until("/Days with check-ins\\s*20 of 30/.test(document.getElementById('jPaneM').textContent)", 'days logged with the sliders are not counted')
+@case
+async def course_totals_apart(env):
+    m = {'id': 'c', 'name': 'Item C', 'unit': 'mg', 'dose': 7, 'kind': 'course', 'active': True, 'course': {'start': '2026-11-09', 'mg': 7, 'kg': 100, 'target': 1}}
+    kv = FakeKV(seed(**{'meds/list': {'meds': [m]}, 'meds/log-2026-11': {'doses': [{'med': 'c', 'dose': 7, 'day': f'2026-11-{9 + i:02d}', 'at': f'2026-11-{9 + i:02d}T08:00:00Z'} for i in range(3)], 'checks': []}}))
+    d = await env.dev(kv, at=f'{DAY0}T10:00:00', ls={'stackv': 'meds'}).open('stack'); await d.wait(900); t = await d.ev("document.getElementById('stackPaneM').textContent"); need('Logged so far 21 mg' in t and 'Planned by today 70 mg' in t, t[-400:]); await d.shot('course')
+@case
+async def weigh_in_is_checked(env):
+    kv = FakeKV(seed(**{'body/wt': {'r': [{'t': '2026-11-10T08:00:00Z', 'kg': 80}]}, 'food/profile': {'sex': 'm', 'age': 30, 'hcm': 180, 'kg': 80, 'act': 1.4, 'rate': 0}})); d = await env.dev(kv, at=f'{DAY0}T10:00:00', page='body.html', ls={'foodv': 'progress'}).open('food'); await d.wait(1200)
+    await d.type('#fWtIn', '800'); await d.ev("document.getElementById('fWt').requestSubmit()"); await d.wait(600); need('between 30 and 250' in await d.ev("document.body.textContent"), 'nothing says why'); need(len(kv.get('body/wt')['r']) == 1, 'it was saved'); await d.shot('weigh')
+    await d.type('#fWtIn', '81,5'); await d.ev("document.getElementById('fWt').requestSubmit()"); await d.saved(lambda: kv.get('body/wt')['r'][-1]['kg'] == 81.5, 'a good weight was refused')
+@case
+async def widget_numbers_match(env):
+    f = {'sex': 'm', 'age': 30, 'hcm': 180, 'kg': 80, 'act': 1.4, 'rate': 0, 'override': 2222, 'noEx': True}; kv = FakeKV(seed(**{'food/profile': f, f'mood/d-{DAY0}': {'in': [{'at': DAY0 + 'T08:00:00Z', 'm': 7, 'e': 6, 's': 10, 'es': 10}]}}))
+    d = await env.dev(kv, at=f'{DAY0}T10:00:00').open(); await d.saved(lambda: kv.get('widget/life').get('cal', {}).get('budget') == 2222, 'no budget sent', 14000)
+    w = kv.get('widget/life'); need(w['cal']['noEx'] is True, 'exercise setting not sent'); need(w['mood']['s'] == 10 and w['mood']['last']['m'] == 7 and w['mood']['last']['e'] == 6 and w['mood']['days'][-1][1] == 7, f"mood: {w['mood']}")
+
+# ---------------------------------------------------------------- photos, storage, signing out
+JPG = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAAA//EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AN//Z'
+PIC = __import__('base64').b64decode(JPG.split(',')[1])
+def gym_seed(): return seed(**{'gym/w-a1': {'id': 'a1', 'name': 'Push', 'date': '2026-11-10', 'startedAt': '2026-11-10T10:00:00Z', 'endedAt': '2026-11-10T11:00:00Z', 'ex': [], 'vol': 0, 'nsets': 0, 'prs': [], 'photos': 2},
+    'gym/wp-a1': {'imgs': [JPG, JPG]}, 'gym/lib': {'custom': [{'id': 'c-x', 'n': 'Own machine', 'pm': ['chest'], 'sm': [], 'eq': 'machine', 'ty': 'wr'}]}, 'gym/xp-c-x': {'img': JPG}})
+B = {'at': f'{DAY0}T10:00:00', 'page': 'body.html'}
+@case
+async def old_photos_are_copied(env):
+    kv = FakeKV(gym_seed()); d = await env.dev(kv, **B).open('gym'); m = lambda: (kv.get('gym/photos') or {'m': {}})['m']
+    await d.saved(lambda: set(m()) == {'wp-a1', 'xp-c-x'}, 'not copied', 12000); need([d.vault[p] for p in m()['wp-a1'] + m()['xp-c-x']] == [PIC] * 3, 'a copy is different')
+    need(kv.get('gym/wp-a1') == {'imgs': [JPG, JPG]} and kv.get('gym/xp-c-x') == {'img': JPG}, 'the saved documents were touched')
+    need(not await d.ev("Object.keys(localStorage).filter(k=>/gym\\/[wx]p-/.test(k)).length"), 'photos still fill this device'); await d.shut(); await d.open('gym')
+    await d.until("[...document.querySelectorAll('img.wcimg')].some(i=>i.src.includes('/gym/wp-a1-'))", 'the file is not shown')
+@case
+async def a_bad_copy_is_not_used(env):
+    kv = FakeKV(gym_seed()); d = env.dev(kv, **B); d.cut = True; await d.open('gym'); await d.wait(3000); need(not (kv.get('gym/photos') or {'m': {}})['m'], 'a damaged copy was accepted')
+@case
+async def new_photo_goes_to_the_vault(env):
+    kv = FakeKV(gym_seed()); d = await env.dev(kv, **B).open('gym'); await d.saved(lambda: len(kv.get('gym/photos')['m']) == 2, 'old ones', 12000); d.offline = True
+    await d.ev("[...document.querySelectorAll('#gymSeg [data-g]')].find(b=>/lib|exer/i.test(b.textContent)).click()"); await d.tap('#libNew'); await d.type('#cxN', 'My rack')
+    await d.pg.set_input_files('#cxLib', {'name': 'a.jpg', 'mimeType': 'image/jpeg', 'buffer': base_png()}); await d.until("!!document.querySelector('.cxphoto img')", 'no preview'); await d.tap('#cxSave'); await d.wait(800)
+    need(await d.ev("Object.keys(localStorage).filter(k=>k.startsWith('ds3:gymq:')).length") == 1, 'the photo is not kept while offline'); d.offline = False; await d.ev("dispatchEvent(new Event('online'))")
+    await d.saved(lambda: len(kv.get('gym/photos')['m']) == 3, 'not sent', 12000); need(not [p for p in kv.rows if p.startswith('gym/xp-c-') and p != 'gym/xp-c-x'], 'it was saved as text too')
+def base_png():
+    import struct, zlib
+    ch = lambda t, b: struct.pack('>I', len(b)) + t + b + struct.pack('>I', zlib.crc32(t + b)); return b'\x89PNG\r\n\x1a\n' + ch(b'IHDR', struct.pack('>IIBBBBB', 2, 2, 8, 2, 0, 0, 0)) + ch(b'IDAT', zlib.compress(b'\0' + b'\xff\0\0' * 2 + b'\0' + b'\xff\0\0' * 2)) + ch(b'IEND', b'')
+@case
+async def says_when_storage_is_full(env):
+    kv = FakeKV(gym_seed()); d = await env.dev(kv, **O).open('journal')
+    await d.ev("(()=>{let s='x'.repeat(1<<20),i=0;while(s.length){try{localStorage.setItem('fill'+i++,s)}catch(e){s=s.slice(0,s.length>>1)}}})()"); await add_task(d, 'a long enough task name to need more room'); await d.until("!!document.getElementById('lsFull')", 'nothing is said')
+    await d.saved(lambda: 'a long enough task name to need more room' in names(kv), 'the task did not reach the account'); await d.shot('full')
+async def sign_out(d): await d.ev("document.dispatchEvent(new KeyboardEvent('keydown',{key:'k',ctrlKey:true,bubbles:true}))"); await d.type('#palIn', 'sign out'); await d.wait(200); await d.ev("[...document.querySelectorAll('#palList li')].find(l=>/sign out/i.test(l.textContent)).click()")
+@case
+async def sign_out_sends_or_asks(env):
+    kv = FakeKV(seed()); d = await env.dev(kv, **O).open('journal'); await d.ev("caches.open('ds-media').then(c=>c.put('/x',new Response('private')))"); d.offline = True; await add_task(d, 'unsent'); await sign_out(d)
+    await d.until("/have not reached|has not reached/.test(document.getElementById('sheetBody').textContent)", 'it did not ask', 14000); await d.shot('signout'); await d.tap('#soNo'); need(await d.ev("!!localStorage.getItem('ds3:tasks/all')"), 'the edit was thrown away')
+    d.offline = False; await d.wait(300); await sign_out(d); await d.saved(lambda: 'unsent' in names(kv), 'the edit was not sent', 14000); await d.wait(2500)
+    need(await d.ev("caches.has('ds-media')") is False, 'private pictures are still in the cache')
+@case
+async def no_test_hooks(env):
+    d = await env.dev(FakeKV(seed()), **O).open(); await d.ev("(()=>{dispatchEvent(new CustomEvent('sys-kv',{detail:'tasks/all'}));dispatchEvent(new CustomEvent('sys-dump'));dispatchEvent(new CustomEvent('sys-patch',{detail:'{\"p\":{}}'}))})()"); await d.wait(500)
+    need(not await d.ev("['kv','dump','patched'].filter(k=>k in document.documentElement.dataset).length"), 'a page script can still read saved data')
+@case
+async def says_what_is_missing(env):
+    kv = FakeKV(seed()); d = await env.dev(kv, **O).open('money'); await d.ev("document.getElementById('addBill').click()"); await d.wait(300); await d.ev("document.getElementById('mForm').requestSubmit()"); await d.wait(300)
+    need(await d.ev("document.getElementById('modal').classList.contains('on')&&/Give it a name/.test(document.getElementById('mForm').textContent)"), 'an empty bill closed the form without a word'); await d.shot('noname')
+
+# ---------------------------------------------------------------- restore, streaks page
+@case
+async def restore_only_what_is_ticked(env):
+    kv = FakeKV(seed(**{'notes/list': {'v': 'now'}, 'mood/d-2026-11-01': {'in': [{'at': 'a', 'm': 3}]}, 'journal/e-2026-11-02': entry('2026-11-02', 'newer words')}))
+    back = [('notes/list', {'v': 'then'}), ('mood/d-2026-11-01', {'in': [{'m': 3, 'at': 'a'}]}), ('journal/e-2026-11-01', entry('2026-11-01', 'lost page')), ('journal/e-2026-11-02', entry('2026-11-02', 'older words')), ('widget/life', {'x': 1})]
+    f = lambda o: {'name': 'b.json', 'mimeType': 'application/json', 'buffer': json.dumps(o).encode()}
+    d = await env.dev(kv, **O).open(); await d.wait(500); await d.ev("document.dispatchEvent(new KeyboardEvent('keydown',{key:'k',ctrlKey:true,bubbles:true}))"); await d.type('#palIn', 'restore'); await d.wait(200); await d.ev("document.querySelector('#palList li').click()"); await d.wait(300)
+    await d.pg.set_input_files('#rsF', f({'hello': 1})); await d.until("/not a backup file/.test(document.getElementById('sheetBody').textContent)", 'a wrong file is not refused')
+    await d.pg.set_input_files('#rsF', f({'app': 'dylans-system', 'at': '2026-11-03T10:00:00Z', 'count': 5, 'rows': [{'path': p, 'data': v, 'updated_at': 'x'} for p, v in back]})); await d.until("!!document.getElementById('rsGo')", 'no comparison'); await d.shot('restore')
+    t = await d.text('#sheetBody'); need('Put back 1 missing' in t and t.count('Replace 1 different') == 2 and '1 item is the same' in t and 'idget' not in t, t); before = json.dumps({k: v for k, v in kv.rows.items() if k.split('/')[0] in ('notes', 'mood', 'journal')})
+    await d.tap('#rsGo'); await d.wait(300); need(before == json.dumps({k: v for k, v in kv.rows.items() if k.split('/')[0] in ('notes', 'mood', 'journal')}), 'something was written with nothing ticked')
+    await d.ev("document.querySelector('[data-rs=\"journal|miss\"]').click()"); await d.tap('#rsGo'); await d.saved(lambda: kv.get('journal/e-2026-11-01')['text'] == 'lost page', 'not put back')
+    need(kv.get('journal/e-2026-11-02')['text'] == 'newer words' and kv.get('notes/list') == {'v': 'now'}, 'something not ticked was replaced')
+@case
+async def replacing_asks_first(env):
+    kv = FakeKV(seed(**{'journal/e-2026-11-02': entry('2026-11-02', 'newer words')})); d = await env.dev(kv, **O).open(); await d.wait(500); await d.ev("document.dispatchEvent(new KeyboardEvent('keydown',{key:'k',ctrlKey:true,bubbles:true}))"); await d.type('#palIn', 'restore'); await d.wait(200); await d.ev("document.querySelector('#palList li').click()"); await d.wait(300)
+    await d.pg.set_input_files('#rsF', {'name': 'b.json', 'mimeType': 'application/json', 'buffer': json.dumps({'app': 'dylans-system', 'at': '2026-11-03T10:00:00Z', 'rows': [{'path': 'journal/e-2026-11-02', 'data': entry('2026-11-02', 'older words')}]}).encode()})
+    await d.tap('[data-rs="journal|diff"]'); await d.tap('#rsGo'); await d.wait(300); need(kv.get('journal/e-2026-11-02')['text'] == 'newer words', 'replaced without asking'); await d.tap('#rsGo'); await d.saved(lambda: kv.get('journal/e-2026-11-02')['text'] == 'older words', 'not replaced')
+@case
+async def streaks_redraws_one_habit(env):
+    kv = FakeKV(seed(**{'habits/list': {'list': [{'id': i, 'n': i.upper(), 'type': 'daily', 'q': 1, 'created': '2026-10-01', 'col': '#fff'} for i in ('aa', 'bb')], 'open': ['habits']}, 'habits/log': {'d': {}}})); d = await env.dev(kv, at=f'{DAY0}T10:00:00').open('streaks'); await d.wait(900)
+    need(not await d.ev("document.querySelectorAll('.hk .hheat').length"), 'every habit draws its day grid'); await d.ev("document.querySelectorAll('#habBody [data-h]').forEach(e=>e.kept=1)"); n0 = await d.text('.hk-stats b'); await d.tap('[data-hc=aa]'); await d.wait(500)
+    need(await d.ev("!!document.querySelector('[data-h=aa].ok')&&document.querySelector('[data-h=bb]').kept===1"), 'the whole page was drawn again'); need(n0.startswith('0') and (await d.text('.hk-stats b')).startswith('1'), 'the count at the top did not change')
+    await d.ev("[...document.querySelectorAll('.hk-grp [data-hc]')][0].click()"); await d.wait(600); need((await d.text('.hk-stats b')).startswith('2') and (await d.text('.hk-grp em')).startswith('1/'), 'a habit from the plan: ' + await d.text('.hk-grp em')); await d.shot('streaks')
+    await d.ev("document.querySelector('[data-h=aa]').click()"); await d.wait(300); need(await d.ev("document.querySelectorAll('#sheetBody .hheat').length") == 1, 'no day grid when opened')
+
+# ---------------------------------------------------------------- found by the review
+@case
+async def food_keeps_the_other_device(env):
+    k = f'food/d-{DAY0}'; day = lambda w: {'m': {'b': [], 'l': [], 'd': [], 's': []}, 'ex': [], 'w': w, 'note': ''}
+    kv = FakeKV(seed(**{k: day(0), 'food/profile': {'sex': 'm', 'age': 30, 'hcm': 180, 'kg': 80, 'act': 1.4, 'rate': 0}})); d = await env.dev(kv, **B).open('food'); await d.wait(1200); kv.put(k, day(750), f'{DAY0}T10:00:30+00:00')
+    await d.ev("[...document.querySelectorAll('#foodBody button')].find(b=>/exercise/i.test(b.textContent+b.id+JSON.stringify(b.dataset)+(b.getAttribute('aria-label')||''))).click()"); await d.type('#exN', 'walk'); await d.type('#exK', '100'); await d.tap('#exOk')
+    await d.saved(lambda: len(kv.get(k)['ex']) == 1, 'not saved'); await d.wait(800); need(kv.get(k)['w'] == 750, f"water went back to {kv.get(k)['w']}")
+@case
+async def photo_stays_unless_removed(env):
+    """The editor is opened before the photo's address has arrived, then saved with nothing changed."""
+    s = gym_seed(); del s['gym/wp-a1'], s['gym/xp-c-x']; s['gym/photos'] = {'m': {'xp-c-x': ['u/gym/a.jpg']}}; kv = FakeKV(s); d = env.dev(kv, vault={'u/gym/a.jpg': PIC}, **B); real, gate = d._vault, asyncio.Event()
+    async def slow(r, q, u):
+        if '/object/sign/' in u: await gate.wait()
+        return await real(r, q, u)
+    d._vault = slow; await d.open('gym'); await d.wait(600); await d.ev("[...document.querySelectorAll('#gymSeg [data-g]')].find(b=>/lib|exer/i.test(b.textContent)).click()"); await d.wait(400)
+    await d.ev("(()=>{const e=[...document.querySelectorAll('[data-cx],[data-edit],[data-ex],[data-lx-ex],button,[role=button],li,div')].filter(e=>e.children.length<8&&/Own machine/.test(e.textContent)).pop();(e.closest('button,[data-ex],[data-id]')||e).click()})()")
+    await d.wait(500)
+    if not await d.ev("!!document.getElementById('cxSave')"): await d.tap('#exEdit'); await d.wait(400)
+    gate.set(); await d.wait(1200); await d.tap('#cxSave'); await d.wait(1200); need(kv.get('gym/photos')['m'] == {'xp-c-x': ['u/gym/a.jpg']} and 'u/gym/a.jpg' in d.vault, 'the photo was deleted')
+@case
+async def rows_with_the_same_date_stay_apart(env):
+    """Only the date is shared: different groups, or two breaks on one day."""
+    old = {'d': '2026-11-01', 'g': 'body', 'v': {'waist': 80}}; kv = FakeKV(seed(**{'body/meas': {'list': [], 'r': [old]}, 'tools/focus': {'sessions': [], 'brks': [{'d': '2026-11-01', 'min': 4}]}}))
+    out = {'t': ms(f'{DAY0}T09:00:00'), 'v': '2026-01-01T00:00:00+00:00'}; b = {p: kv.get(p) for p in ('body/meas', 'tools/focus')}; mine = {'body/meas': {'list': [], 'r': [old, {'d': DAY0, 'g': 'body', 'v': {'waist': 81}}]}, 'tools/focus': {'sessions': [], 'brks': [{'d': DAY0, 'min': 5}] + b['tools/focus']['brks']}}
+    kv.put('body/meas', {'list': [], 'r': [old, {'d': DAY0, 'g': 'looks', 'v': {'neck': 38}}]}, f'{DAY0}T09:30:00+00:00'); kv.put('tools/focus', {'sessions': [], 'brks': [{'d': DAY0, 'min': 9}] + b['tools/focus']['brks']}, f'{DAY0}T09:30:00+00:00')
+    d = await env.dev(kv, at=f'{DAY0}T10:00:00', ls={k: v for p in b for k, v in ((p, mine[p]), ('outbox:' + p, out), ('base:' + p, b[p]))}).open()
+    await d.saved(lambda: sorted(r['g'] for r in kv.get('body/meas')['r']) == ['body', 'body', 'looks'], f"groups mixed: {kv.get('body/meas')['r']}"); await d.saved(lambda: sorted(x['min'] for x in kv.get('tools/focus')['brks']) == [4, 5, 9], f"breaks: {kv.get('tools/focus')['brks']}")
+@case
+async def untick_keeps_later_subtasks(env):
+    a, b = task('w', d='2026-11-25', rep='weekly', sub=[{'t': 'one', 'x': False}, {'t': 'added later', 'x': False}]), task('c', d=DAY0, of='w', nx='2026-11-25', done=f'{DAY0}T09:00:00.000Z', st='done', sub=[{'t': 'one', 'x': True}])
+    kv = FakeKV(seed(**{'tasks/all': tasks(a, b)})); d = await env.dev(kv, **O).open('journal'); await d.wait(600); await tick(d, 'c', 1); await d.saved(lambda: len(kv.get('tasks/all')['list']) == 1, 'the copy stayed')
+    need(kv.get('tasks/all')['list'][0]['sub'] == [{'t': 'one', 'x': True}, {'t': 'added later', 'x': False}], f"subtasks: {kv.get('tasks/all')['list'][0]['sub']}")
+@case
+async def a_slow_clock_is_not_ignored(env):
+    kv = FakeKV(seed(**{'tasks/all': tasks(task('a'))})); d = await env.dev(kv, **O).open('journal'); await add_task(d, 'mine'); await d.saved(lambda: 'mine' in names(kv), 'not saved'); await d.wait(500); T = kv.get('tasks/all'); T = {**T, 'list': T['list'] + [task('b')]}
+    kv.put('tasks/all', T, f'{DAY0}T09:58:00+00:00'); await d.hide(); await d.wait(300); await d.clock(f'{DAY0}T10:05:00'); await d.show(); await d.until("/task b/.test(document.getElementById('jPaneT').textContent)", 'its edit never shows')
+@case
+async def full_device_never_sends_an_old_copy(env):
+    kv = FakeKV(seed(**{'tasks/all': tasks(task('a'))})); d = await env.dev(kv, **O).open('journal'); await d.ev("(()=>{let s='x'.repeat(1<<20),i=0;while(s.length){try{localStorage.setItem('fill'+i++,s)}catch(e){s=s.slice(0,s.length>>1)}}})()")
+    d.offline = True; await add_task(d, 'y' * 400); await d.wait(900); await d.shut(); kv.put('tasks/all', tasks(task('a'), task('other')), f'{DAY0}T10:01:00+00:00'); d.offline = False; await d.open('journal'); await d.wait(2500); need('task other' in names(kv), f'the other device lost its work: {[n[:20] for n in names(kv)]}')
+@case
+async def reminders_reach_past_two_days(env):
+    kv = FakeKV(seed(**{'cal/week': {'ev': [], 'one': [['Later', 'other', '2026-11-21', '18:00', '19:00', '', 'e1']]}})); d = await env.dev(kv, at=f'{DAY0}T10:00:00', ls={'notify': NOTIFY}).open(); await d.saved(lambda: any(i['tag'] == 'cal:2026-11-21:e1' for i in kv.get('push/q')['items']), 'not queued', 9000)
+
+# ---------------------------------------------------------------- tab bars and TV episodes
+async def _bars(env, page):
+    d = await env.dev(FakeKV(seed()), page=page).open('gym'); await d.wait(600)
+    for h in ('gym', 'food', 'sleep', 'media'):
+        await d.go(h)
+        bad = await d.ev("[...document.querySelectorAll('.seg')].filter(e=>e.offsetWidth&&(e.scrollHeight>e.clientHeight||!/hidden|visible/.test(getComputedStyle(e).overflowY))).map(e=>e.id||e.className)")
+        need(not bad, f'{h}: tab bar can be dragged up and down: {bad}')
+@case
+async def tab_bars_only_slide_sideways(env): await _bars(env, 'body.html')
+@case
+async def tab_bars_only_slide_sideways_main(env): await _bars(env, 'index.html')
+@case
+async def tv_episodes_tick_rate_and_date(env):
+    """Two episodes ticked and one rated: no start date or diary entry to type, and the show isn't marked completed."""
+    show = {'key': 's1', 'src': 'manual', 'id': 's1', 'title': 'Test Show', 'img': '', 'kind': 'series', 'st': 'plan', 'prog': 0, 'rating': None, 'log': [], 'tags': [], 'genres': [], 'sEps': {'1': 3}, 'upd': 'x'}
+    kv = FakeKV(seed(**{'media/movies': {'items': {'s1': show}, 'lists': [], 's10': 1}})); it = lambda: kv.get('media/movies')['items']['s1']
+    d = await env.dev(kv, at=f'{DAY0}T14:00:00', ls={'mediak': 'movies'}, page='body.html').open('media'); await d.tap('[data-mk=movies]'); await d.wait(300)
+    await d.tap('[data-mkey=s1]'); await d.wait(300); await d.tap('[data-ept="1x1"]'); await d.tap('[data-ept="1x2"]')
+    await d.ev("(()=>{const s=document.querySelector('.tv-ed .me-slider');s.value=8.5;for(const t of ['input','change'])s.dispatchEvent(new Event(t,{bubbles:true}))})()")
+    await d.saved(lambda: it()['eps']['1x2']['r'] == 8.5 and it()['eps']['1x1']['d'] == DAY0, 'episodes were not saved')
+    need(it()['st'] == 'cur' and it()['start'] == DAY0, f"status {it()['st']}, started {it().get('start')}")
+    await d.tap('#meOk'); await d.tap('[data-mv=diary]'); await d.wait(300)
+    need('S1 E1, 2' in await d.text('.mdiary') and await d.ev("document.querySelectorAll('.mdr').length") == 1, 'the diary should have one row for the day')
+    await d.tap('[data-mkey=s1]'); await d.wait(300); await d.tap('[data-ept="1x3"]')
+    await d.saved(lambda: it()['st'] == 'done' and it()['fin'] == DAY0, 'the last episode did not finish the show')
+    await d.tap('[data-ept="1x3"]'); await d.saved(lambda: it()['st'] == 'cur' and not it()['fin'], 'unticking the last episode left it completed')

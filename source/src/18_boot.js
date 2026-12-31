@@ -42,6 +42,7 @@ async function startApp(session){
   /* private word list: refresh it, and reload once if it changed so every label uses it */
   try{const lx=await load('sys/lex');if(lx&&JSON.stringify(lx)!==JSON.stringify(LEX)){LEX=lx;applyLex();
       if(!sessionStorage.getItem('ds-lex-'+JSON.stringify(lx).length)){sessionStorage.setItem('ds-lex-'+JSON.stringify(lx).length,1);safeReload()}}}catch(e){}
+  caughtAt=Date.now();await outboxPrep();
   await loadEdits();BFX('edit queue synced',48);
   const ok=await loadGridsFromDb(true);BFX(ok?'sheets pulled stack/money/plan':'sheets: using local cache',ok?66:66,ok?undefined:false);
   $('nodata').hidden=ok||!!GMETA.at;
@@ -54,8 +55,14 @@ async function startApp(session){
   setSync(ONLINE?'on':'',ONLINE?'synced':'offline');BFX('realtime channel open',96);BFXdone('system ready');setTimeout(cacheBootVideo,600);setTimeout(()=>wotdShow(),1800);
   schedWidget();setInterval(()=>{if(!document.hidden)publishWidget()},10*60*1000);setTimeout(()=>{Promise.all([loadHabits(),loadTasks()]).catch(()=>{}).then(()=>{if(typeof pushSync==='function')pushSync()})},4000);document.addEventListener('visibilitychange',()=>{if(!document.hidden&&typeof pushSync==='function'){NQ=null;pushSync()}});
 }
-function flushOutbox(){try{const ks=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith('ds3:outbox:'))ks.push(k.slice(11))}/* 1 = saved while signed out: always send. 2 = a signed-in write that never got through: only send if the server has no copy, so it can't overwrite newer edits from another device */
-  ks.forEach(async p=>{const v=LS.get(p),m=LS.get('outbox:'+p),drop=()=>localStorage.removeItem('ds3:outbox:'+p);if(v==null)return drop();if(m===2){let r;try{r=await KV.get(p)}catch(e){return}if(r!==undefined)return drop()}save(p,v,true)})}catch(e){}}
+/* paths this device has seen on the server: one that is missing now was deleted somewhere else, so it is never uploaded again */
+let HAD=null,hadT=null;function hadAdd(p){if(!HAD)HAD=new Set(LS.get('had')||[]);if(HAD.has(p))return;HAD.add(p);clearTimeout(hadT);hadT=setTimeout(()=>LS.set('had',[...HAD]),1000)}
+/* runs before anything loads: edits left by an older version of the app that the server already has a copy of are let go, as that version did */
+async function outboxPrep(){const old=lsKeys('outbox:').map(k=>k.slice(7)).filter(p=>LS.get('outbox:'+p)===2);
+  for(const p of old)try{const r=await KV.row(p);if(r)dropLS('outbox:'+p);else LS.set('outbox:'+p,{t:Date.now(),v:null})}catch(e){}
+  try{applyDeleted(await load(DELP))}catch(e){nxErr(e,'deleted list')}}
+function flushOutbox(){try{const ks=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith('ds3:outbox:'))ks.push(k.slice(11))}
+  ks.forEach(p=>{if(pend[p]!=null||busy[p])return;const v=LS.get(p);if(v==null){dropLS('outbox:'+p);dropLS('base:'+p);return}pend[p]=v;remoteWrite(p)});Object.keys(pendDel).forEach(p=>removeRemote(p))}catch(e){}}
 /* documents this device holds that the server has never had (saves lost before the outbox existed) are uploaded;
    anything the server already has is left alone, so newer edits made elsewhere are never overwritten */
 const RESCUE_RE=/^(gym\/(w-|routines$|lib$|units$)|days\/d-|tools\/(leet|focus|brick|trackers|protocols|protolog|decks|music)$|food\/|journal\/|habits\/|tasks\/|mood\/|body\/|notes\/)/;
@@ -63,14 +70,27 @@ const RESCUE_RE=/^(gym\/(w-|routines$|lib$|units$)|days\/d-|tools\/(leet|focus|b
 let rescAt=0;
 async function rescueLocal(){if(!R||!ONLINE||Date.now()-rescAt<60e3)return;rescAt=Date.now();let dev='x';try{dev=USE_DEV}catch(e){}
   const rep={at:new Date().toISOString(),uid:String(UID).slice(0,8),ua:navigator.userAgent.replace(/^.*?\(([^;)]*).*$/,'$1').slice(0,40),local:{},missing:[],up:0,app:(typeof WORKOUTS!=='undefined'?WORKOUTS.length:-1),src:typeof GYMSRC!=='undefined'?GYMSRC:''};
-  try{const have=new Set();for(let from=0;;from+=1000){const {data,error}=await SB.from('kv').select('path').order('path').range(from,from+999);if(error)throw error;data.forEach(r=>have.add(r.path));if(data.length<1000)break}rep.server=have.size;
+  try{if(!HAD)HAD=new Set(LS.get('had')||[]);const have=new Set();for(let from=0;;from+=1000){const {data,error}=await SB.from('kv').select('path').order('path').range(from,from+999);if(error)throw error;data.forEach(r=>have.add(r.path));if(data.length<1000)break}rep.server=have.size;
     const ks=[];for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith('ds3:'))ks.push(k.slice(4))}rep.keys=ks.length;
-    let n=0;ks.forEach(p=>{if(!RESCUE_RE.test(p))return;const g=p.replace(/-.*/,'');rep.local[g]=(rep.local[g]||0)+1;if(have.has(p)||pend[p]!=null)return;const v=LS.get(p);if(v==null||v===''||(typeof v==='object'&&!Object.keys(v).length))return;if(rep.missing.length<8)rep.missing.push(p);setTimeout(()=>{if(!have.has(p))save(p,v,true)},150*n++)});rep.up=n;
+    let n=0;ks.forEach(p=>{if(BIG.test(p)&&have.has(p)&&!waiting(p))dropLS(p);if(!RESCUE_RE.test(p))return;const g=p.replace(/-.*/,'');rep.local[g]=(rep.local[g]||0)+1;if(have.has(p)){hadAdd(p);return}if(waiting(p)||HAD&&HAD.has(p)||DELD.m[p])return;const v=LS.get(p);if(v==null||v===''||(typeof v==='object'&&!Object.keys(v).length))return;if(rep.missing.length<8)rep.missing.push(p);setTimeout(()=>{if(!have.has(p)&&!waiting(p))save(p,v,true)},150*n++)});rep.up=n;
   }catch(e){rep.err=String((e&&(e.message||e.code))||e).slice(0,200);syncErr('rescue',e)}
   try{await KV.set('diag/rescue-'+dev,rep)}catch(e){}}
 let resumeAt=0;
-async function refreshAfterResume(){if(!booted)return;/* realtime keeps an open app current; only re-pull after a real break */if(Date.now()-resumeAt<30e3)return;resumeAt=Date.now();const g=await loadGridsFromDb(),e0=stab(EDITS.p);await loadEdits();if(!g&&stab(EDITS.p)!==e0)rebuild();const p='days/d-'+DAYK;const d=await load(p);if(d){const nd={ticks:{},water:0,msg:{},dw:0,...d};if(stab(nd)!==stab(DAY)){DAY=nd;applyTicks();renderTools()}}AGENT=await load('agent/status');agentState();const y=scrollY;if(cur==='gym'&&!typingInGym())await loadGym(true);if(typeof foodResume==='function')await foodResume().catch(()=>{});if(cur==='journal'&&jLoaded&&!jDirty){const e=await load(jpath(JDATE));if(e&&stab(e)!==stab(JE)&&document.activeElement!==$('jText')){JE=e;if(!JE.ink)JE.ink={h:PAGE_H,strokes:[]};renderJEditor(true)}}if(Math.abs(scrollY-y)>2)scrollTo(0,y)}
-async function signOut(){try{await SB.auth.signOut()}catch(e){}try{Object.keys(localStorage).filter(k=>k.startsWith('ds3:')).forEach(k=>localStorage.removeItem(k))}catch(e){}location.reload()}
+async function refreshAfterResume(){if(!booted)return;dayCheck();await catchUp();flushOutbox();/* realtime keeps an open app current; only re-pull after a real break */if(Date.now()-resumeAt<30e3)return;resumeAt=Date.now();const g=await loadGridsFromDb(),e0=stab(EDITS.p);await loadEdits();if(!g&&stab(EDITS.p)!==e0)rebuild();{const k=DAYK,p='days/d-'+k,d=await load(p);if(pend[p]==null&&!busy[p])dayPut(k,d)}AGENT=await load('agent/status');agentState();const y=scrollY;if(cur==='gym'&&!typingInGym())await loadGym(true);if(typeof foodResume==='function')await foodResume().catch(()=>{});if(cur==='journal'&&jLoaded&&!jDirty){const jd=JDATE,e=await load(jpath(jd));if(e&&jd===JDATE&&!jDirty&&stab(e)!==stab(JE)&&document.activeElement!==$('jText')){JE=e;if(!JE.ink)JE.ink={h:PAGE_H,strokes:[]};renderJEditor(true)}}if(Math.abs(scrollY-y)>2)scrollTo(0,y)}
+/* the app is being closed or put away: save what is still waiting on a typing pause, and send it now */
+function typingFlush(){[weekFlush,mrFlush,nFlush,flushJ].forEach(f=>{try{f()}catch(e){nxErr(e,'save on close')}});flushAll()}
+addEventListener('pagehide',typingFlush);document.addEventListener('visibilitychange',()=>{if(document.hidden)typingFlush()});
+/* what this device holds that the account doesn't have yet (documents the app makes itself don't count) */
+const unsent=()=>[...new Set([...lsKeys('outbox:').map(k=>k.slice(7)),...Object.keys(pend).filter(p=>pend[p]!=null),...Object.keys(pendDel)])].filter(p=>!PLAIN.test(p)).concat(lsKeys('gymq:'));
+/* signing out clears this device, so everything waiting is sent first. If some of it can't be, it asks before losing it */
+async function signOut(sure){
+  if(sure!==true){typingFlush();if(R){flushOutbox();if(lsKeys('gymq:').length){if(!gymLoaded)await loadGym().catch(()=>{});gpRun()}}for(let i=0;i<40&&unsent().length;i++)await new Promise(r=>setTimeout(r,200));const n=unsent().length;
+    if(n){openSheet('Not everything is saved',`<p style="margin:0 0 14px">${n===1?'One change on this device has':n+' changes on this device have'} not reached your account yet. Signing out now would lose ${n===1?'it':'them'}. Go online and wait for the label at the top to say synced.</p><div class="bigbtns"><button class="btn d" type="button" id="soGo">Sign out and lose ${n===1?'it':'them'}</button><span style="flex:1"></span><button class="btn p" type="button" id="soNo">Stay signed in</button></div>`);
+      $('soNo').onclick=closeSheet;$('soGo').onclick=()=>signOut(true);return}}
+  LS.off=true;try{await SB.auth.signOut()}catch(e){}
+  try{Object.keys(localStorage).filter(k=>k.startsWith('ds3:')).forEach(k=>localStorage.removeItem(k))}catch(e){}
+  try{if(window.caches)await caches.delete('ds-media')}catch(e){}/* private pictures and videos kept on this device */
+  location.reload()}
 
 /* widget feed: a small summary the iPhone/iPad widgets read */
 let widgetT=null;function schedWidget(){clearTimeout(widgetT);widgetT=setTimeout(publishWidget,1500)}

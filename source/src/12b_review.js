@@ -19,14 +19,14 @@ async function wrStats(days){
   await safe(async()=>{if(!FPROF){const p=await load('food/profile');if(p&&!FPROF)FPROF=p}
     const fd=(await Promise.all(days.map(d=>load('food/d-'+d)))).map(f=>f&&f.m?fSum(['b','l','d','s'].flatMap(k=>f.m[k]||[])):null).filter(t=>t&&t.kcal>0);
     S.kcal=wrAvg(fd.map(t=>t.kcal));S.prot=wrAvg(fd.map(t=>t.p));S.fdays=fd.length;try{S.budget=fBudget()}catch(e){}});
-  await safe(async()=>{const wt=await load('body/wt');const r=((wt&&wt.r)||[]).filter(x=>has(String(x.t).slice(0,10)));if(r.length){S.kg0=+r[0].kg;S.kg1=+r[r.length-1].kg;S.kg=S.kg1}});
+  await safe(async()=>{const wt=await load('body/wt');const r=((wt&&wt.r)||[]).filter(x=>has(appDay(x.t)));if(r.length){S.kg0=+r[0].kg;S.kg1=+r[r.length-1].kg;S.kg=S.kg1}});
   await safe(async()=>{const bk=(typeof brickLoaded!=='undefined'&&brickLoaded)?BRICK:await load('tools/brick');S.brick=((bk&&bk.sessions)||[]).filter(x=>has(x.d)).reduce((a,x)=>a+(+x.min||0),0)});
   await safe(async()=>{const js=(await Promise.all(days.map(d=>load('journal/e-'+d)))).filter(Boolean);S.jn=js.length;S.mood=wrAvg(js.map(e=>e.mood?+e.mood:null))});
-  await safe(async()=>{const t=await load('tasks/all');S.tasks=((t&&t.list)||[]).filter(x=>x.done&&has(String(x.done).slice(0,10))).length});
+  await safe(async()=>{const t=await load('tasks/all');S.tasks=((t&&t.list)||[]).filter(x=>x.done&&has(appDay(x.done))).length});
   await safe(async()=>{if(!habLoaded)await loadHabits();let due=0,hit=0;hAll().forEach(h=>days.filter(d=>d<=DAYK).forEach(d=>{if(hDue(h,d)){due++;if(hDone(h,d))hit++}}));S.hab=due?hit/due*100:null});
   await safe(async()=>{if(typeof loadLeet==='function'&&!Object.keys(LEET.items||{}).length)await loadLeet();S.leet=solves().filter(a=>has(a.d)).length});
   return S}
-const wrHM=m=>m==null?'—':Math.floor(m/60)+'h '+pad(Math.round(m%60))+'m';
+const wrHM=m=>{if(m==null)return '—';m=Math.round(m);return Math.floor(m/60)+'h '+pad(m%60)+'m'};
 const WRT=[ /* key, label, format, higher-is-better, colour, view */
   ['adh','Plan done',v=>Math.round(v)+'<small>%</small>',1,'#ff2a6d','today'],
   ['sq','Sleep score',v=>Math.round(v),1,'#8e5cff','sleep'],
@@ -44,10 +44,10 @@ const WRT=[ /* key, label, format, higher-is-better, colour, view */
   ['mood','Journal mood',v=>(Math.round(v*10)/10)+'<small>/10</small>',1,'#5e5ce6','journal'],
 ];
 function wrDelta(k,c,p,hi){if(c==null||p==null||!p)return '';const d=(c-p)/Math.abs(p)*100;if(Math.abs(d)<3)return '<em class="eq">≈ last week</em>';const good=hi?d>0:d<0;return `<em class="${good?'up':'dn'}">${d>0?'↑':'↓'} ${Math.round(Math.abs(d))}%</em>`}
-async function renderReview(){const el=$('wkReview');if(!el||wrBusy)return;{const a=document.activeElement;if(a&&a.closest&&a.closest('#wkReview .wr-refl'))return}wrBusy=true;
+async function renderReview(){const el=$('wkReview');if(!el||wrBusy)return;{const a=document.activeElement;if(a&&a.closest&&a.closest('#wkReview .wr-refl'))return}wrBusy=true;const dk=DAYK;
   if(!WRV)el.innerHTML='<div class="wr-card wr-load">Reading your week…</div>';
   try{const cd=wrDays(0).filter(d=>d<=DAYK),n=cd.length,pd=wrDays(-1).slice(0,n);
-    const [cur,prev]=await Promise.all([wrStats(cd),wrStats(pd)]);WRV={cur,prev,cd};
+    const [cur,prev]=await Promise.all([wrStats(cd),wrStats(pd)]);if(dk!==DAYK){wrBusy=false;return renderReview()}WRV={cur,prev,cd};
     /* week score = how far along every weekly target is */
     const tg=Object.values(typeof TGA!=='undefined'?TGA:{}).filter(a=>a&&a.n);const score=tg.length?Math.round(wrAvg(tg.map(a=>Math.min(1,a.v/a.n)))*100):null;
     const tiles=WRT.filter(([k])=>cur[k]!=null&&!(cur[k]===0&&!prev[k]));
@@ -68,7 +68,7 @@ async function renderReview(){const el=$('wkReview');if(!el||wrBusy)return;{cons
     el.onclick=e=>{const b=e.target.closest('[data-go]');if(b)go(b.dataset.go)};
     /* keep a snapshot with the week so past reviews keep their numbers */
     const sum=[cur.adh!=null&&Math.round(cur.adh)+'% plan',cur.sq!=null&&'sleep '+Math.round(cur.sq),cur.dw&&wrHM(cur.dw)+' deep work',cur.gym&&cur.gym+' workouts',cur.screen!=null&&wrHM(cur.screen)+'/day screen',score!=null&&'score '+score].filter(Boolean).join(' ');
-    if(sum&&WEEK&&WEEK.sum!==sum){WEEK={...WEEK,sum};save('weeks/w-'+WK,WEEK)}
+    if(wkRdy!==WK)await weekLoad();if(sum&&dk===DAYK&&WEEK.sum!==sum){WEEK={...WEEK,sum};weekSave()}
     wrPast()}catch(e){el.innerHTML='<div class="wr-card wr-load">Could not read the week.</div>'}
   wrBusy=false}
 async function wrPast(){const el=$('wkPast');if(!el)return;try{
@@ -84,11 +84,11 @@ let wrRT=null;
 document.addEventListener('input',e=>{const t=e.target.closest&&e.target.closest('[data-wrf]');if(!t)return;
   WEEK={...(WEEK||{}),rev:{...((WEEK&&WEEK.rev)||{}),[t.dataset.wrf]:t.value,at:new Date().toISOString()}};
   document.querySelectorAll('[data-wrf="'+t.dataset.wrf+'"]').forEach(x=>{if(x!==t)x.value=t.value});
-  document.querySelectorAll('.wr-rs').forEach(x=>x.textContent='…');clearTimeout(wrRT);wrRT=setTimeout(()=>{save('weeks/w-'+WK,WEEK);document.querySelectorAll('.wr-rs').forEach(x=>x.textContent='saved')},600)});
-watch('weeks/w-'+WK,d=>{if(d){WEEK={...(WEEK||{}),...d};wrReflFill()}});
+  document.querySelectorAll('.wr-rs').forEach(x=>x.textContent='…');clearTimeout(wrRT);wrRT=setTimeout(()=>{wrRT=null;weekSave();document.querySelectorAll('.wr-rs').forEach(x=>x.textContent='saved')},600)});
+watchPrefix('weeks/w-',(evt,path,d)=>{if(d&&path==='weeks/w-'+WK){WEEK=weekMerge(d);wrReflFill()}});
 const wrDueToday=()=>logical().getDay()===0;
 async function renderTodayWkRev(){const el=$('todayWkRev');if(!el)return;if(!wrDueToday()){el.innerHTML='';return}
-  if(!WEEK||!WEEK.rev){const w=await load('weeks/w-'+WK).catch(()=>null);if(w)WEEK={...(WEEK||{}),...w}}
+  if(wkRdy!==WK)await weekLoad();
   const a=document.activeElement;if(a&&a.closest&&a.closest('#todayWkRev'))return;
   const gr=typeof gymRecapMini==='function'?await gymRecapMini():'';
   const done=WEEK&&WEEK.rev&&WRF.every(([f])=>String(WEEK.rev[f]||'').trim());

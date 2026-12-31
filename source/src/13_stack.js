@@ -121,11 +121,11 @@ let TRD=null,TRDT=0;
 async function trialData(){if(TRD&&Date.now()-TRDT<6e4)return TRD;const q=p=>listDocs(p).catch(()=>[]);const [sl,md,hd,jr]=await Promise.all([q('sleep/w-'),q('mood/d-'),q('health/d-'),q('journal/e-')]);
   const day={};const D=k=>day[k]||(day[k]={});
   sl.forEach(r=>{const k=r.path.slice(8),n=r.data;if(!n)return;if(n.asleep)D(k).asleep=+n.asleep;try{const v=typeof sQ==='function'?sQ(n):null;if(v)D(k).sq=v}catch(e){}});
-  md.forEach(r=>{const k=r.path.slice(7);const xs=((r.data&&r.data.in)||[]).filter(x=>x.m!=null);if(xs.length)D(k).mood=avg(xs.map(moodV));const es=xs.map(x=>+x.e).filter(Boolean);if(es.length)D(k).en=avg(es)});
+  md.forEach(r=>{const k=r.path.slice(7);const xs=((r.data&&r.data.in)||[]).filter(x=>x.m!=null);if(xs.length)D(k).mood=avg(xs.map(moodV));const es=xs.map(eV).filter(Boolean);if(es.length)D(k).en=avg(es)});
   jr.forEach(r=>{const k=r.path.slice(10);if(r.data&&r.data.mood!=null&&!(day[k]&&day[k].mood!=null))D(k).mood=+r.data.mood});
   hd.forEach(r=>{const h=r.data||{},k=r.path.slice(9);if(+h.hrv)D(k).hrv=+h.hrv;if(+h.rhr)D(k).rhr=+h.rhr});
   TRD=day;TRDT=Date.now();return day}
-const TRM=[['sq','Sleep score',v=>Math.round(v),1],['asleep','Time asleep',v=>Math.floor(v/60)+'h '+pad(Math.round(v%60))+'m',1],['mood','Mood',v=>v.toFixed(1),1],['en','Energy',v=>v.toFixed(1),1],['hrv','HRV',v=>Math.round(v)+' ms',1],['rhr','Resting HR',v=>Math.round(v)+' bpm',-1]];
+const TRM=[['sq','Sleep score',v=>Math.round(v),1],['asleep','Time asleep',v=>wrHM(v),1],['mood','Mood',v=>v.toFixed(1),1],['en','Energy',v=>v.toFixed(1),1],['hrv','HRV',v=>Math.round(v)+' ms',1],['rhr','Resting HR',v=>Math.round(v)+' bpm',-1]];
 async function trialHtml(s){const t=stdOf(s.name);if(!t.start)return '';const end=t.review&&t.review<DAYK?t.review:DAYK;const day=await trialData();const b0=addDays(t.start,-28);
   const pick=(a,b,f)=>Object.keys(day).filter(k=>k>=a&&k<b&&day[k][f]!=null).map(k=>day[k][f]);
   const rows=TRM.map(([f,l,fm,dir])=>{const B=pick(b0,t.start,f),A=pick(t.start,addDays(end,1),f);if(B.length<3||A.length<3)return null;const b=avg(B),a=avg(A),d=(a-b)/Math.abs(b||1)*100;const good=d*dir>0;

@@ -51,7 +51,7 @@ async function moodData(){
   const fm={};((focus&&focus.sessions)||[]).forEach(s=>{fm[s.d]=(fm[s.d]||0)+(+s.min||0)});Object.keys(day).forEach(k=>set(k,'focus2',(fm[k]||0)>=120));
   drows.forEach(r=>{const k=r.path.slice(7),d=r.data;if(day[k]&&d&&d.total)set(k,'plan80',d.done/d.total>=.8)});
   const pk=new Set(((plog&&plog.log)||[]).map(x=>x.day||String(x.at).slice(0,10)));Object.keys(day).forEach(k=>set(k,'people',pk.has(k)));
-  if(typeof MEDLOG!=='undefined')Object.keys(day).forEach(k=>{const ck=(MEDLOG.checks||[]).filter(c=>String(c.at).slice(0,10)===k);if(ck.length)set(k,'medfocus',nxAvg(ck.map(c=>c.focus))>=4)});
+  if(typeof MEDLOG!=='undefined')Object.keys(day).forEach(k=>{const ck=(MEDLOG.checks||[]).filter(c=>String(c.at).slice(0,10)===k);if(ck.length)set(k,'medfocus',nxAvg(ck.map(c=>c.focus==null?null:c.s===10?+c.focus:c.focus*2))>=8)});
   /* everything else the app tracks, item by item: each becomes a with/without comparison */
   MOOD_DL={};const ks=Object.keys(day),dyn=(key,label,yes)=>{MOOD_DL[key]=label;ks.forEach(k=>set(k,key,yes.has(k)))};
   const short=x=>{x=String(x||'').trim();return x.length>34?x.slice(0,33)+'…':x};
@@ -72,7 +72,7 @@ async function moodData(){
   const td={};((tasks&&tasks.list)||[]).forEach(t=>{if(t.done){const k=String(t.done).slice(0,10);td[k]=(td[k]||0)+1}});ks.forEach(k=>set(k,'tasks3',(td[k]||0)>=3));MOOD_DL.tasks3='Finished 3+ tasks';
   return day}
 let MOOD_DL={};
-const MOOD_FL={sleep80:'Sleep score 80+',short:'Slept under 6 h',trained:'Trained',steps8:'8k+ steps',brick2:'Bricked 2 h+',focus2:'Focus 2 h+',plan80:'Plan 80%+',screen4:'Screen time 4 h+',people:'Talked to someone close',medfocus:'Meds focus 4+'};
+const MOOD_FL={sleep80:'Sleep score 80+',short:'Slept under 6 h',trained:'Trained',steps8:'8k+ steps',brick2:'Bricked 2 h+',focus2:'Focus 2 h+',plan80:'Plan 80%+',screen4:'Screen time 4 h+',people:'Talked to someone close',medfocus:'Meds focus 8+'};
 function moodEffects(day){const keys=Object.keys(day).filter(k=>k>=addDays(DAYK,-90)&&day[k].m!=null);const out=[];const LB={...MOOD_DL,...MOOD_FL};
   Object.keys(LB).forEach(f=>{const yes=keys.filter(k=>day[k].f&&day[k].f[f]===true).map(k=>day[k].m),no=keys.filter(k=>day[k].f&&day[k].f[f]===false).map(k=>day[k].m);
     if(yes.length>=5&&no.length>=5){const d=nxAvg(yes)-nxAvg(no);if(Math.abs(d)>=.3)out.push({f,l:LB[f],d,n:yes.length,a:nxAvg(yes),b:nxAvg(no)})}});
@@ -88,7 +88,7 @@ async function renderMood(){const el=$('jPaneM');if(!el)return;
   if(!MI||moodInsightsDirty){if(!MI)el.innerHTML='<div class="nx"><div class="nx-card nx-s">Reading your data…</div></div>';try{MI=await moodData();moodInsightsDirty=false}catch(e){nxErr(e,'mood insights');MI=MI||{}}}
   const day=MI,k30=[...Array(30)].map((_,i)=>addDays(DAYK,i-29)),m30=k30.map(k=>day[k]&&day[k].m!=null?day[k].m:null),e30=k30.map(k=>day[k]&&day[k].e!=null?day[k].e:null);
   const prev=[...Array(30)].map((_,i)=>addDays(DAYK,i-59)).map(k=>day[k]&&day[k].m);const a=nxAvg(m30),pa=nxAvg(prev),ea=nxAvg(e30);
-  const cks=Object.keys(day).filter(k=>k>=addDays(DAYK,-29)&&day[k].src==='c').length;
+  const cks=m30.filter(v=>v!=null).length;/* any day with a mood, however it was logged */
   const eff=moodEffects(day);const mx=Math.max(1.2,...eff.map(x=>Math.abs(x.d)));
   const months=[2,1,0].map(o=>{const d=new Date(L);d.setDate(1);d.setMonth(d.getMonth()-o);return d});
   el.innerHTML=`<div class="nx">

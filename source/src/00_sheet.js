@@ -65,7 +65,11 @@ const usd2gbp=n=>Math.round(n*FXR.r*100)/100;
 const parseUsd=s=>{const m=/^\s*(?:\$|us\$|usd)\s*([\d.,]+)\s*$|^\s*([\d.,]+)\s*(?:\$|usd)\s*$/i.exec(String(s||''));if(!m)return null;const n=+(m[1]||m[2]).replace(/,/g,'');return isFinite(n)?usd2gbp(n):null};
 setTimeout(()=>FXR.get(),3000);
 const norm=s=>String(s||'').trim().toLowerCase();
-const LS={get(k){try{return JSON.parse(localStorage.getItem('ds3:'+k))}catch(e){return null}},set(k,v){try{localStorage.setItem('ds3:'+k,JSON.stringify(v))}catch(e){}}};
+const LS={get(k){try{return JSON.parse(localStorage.getItem('ds3:'+k))}catch(e){return null}},/* answers whether it was kept. off: signing out, so nothing is written back */
+  set(k,v){if(LS.off)return false;try{localStorage.setItem('ds3:'+k,JSON.stringify(v));return true}catch(e){if(e&&/quota/i.test(e.name+e.message))lsFull();return false}}};
+/* said once each time the app is opened: saves still go to the account, but this device can't keep its own copy */
+function lsFull(){if(lsFull.on||!document.body)return;lsFull.on=1;const d=document.createElement('div');d.id='lsFull';d.className='lsfull';d.setAttribute('role','alert');
+  d.innerHTML='<span>This device is out of space for the app. Changes still save to your account, but stay online until they do, because this device cannot keep its own copy.</span><button type="button">OK</button>';d.querySelector('button').onclick=()=>d.remove();document.body.appendChild(d)}
 /* private word list: personal labels live in the account (kv sys/lex), never in this public code.
    LX(key,fallback) for values, LW(key,fallback) for UI words; [data-lx] elements are filled at boot. */
 let LEX=LS.get('sys/lex')||{};

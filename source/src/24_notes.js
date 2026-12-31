@@ -13,7 +13,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('#jTabs [data-jt]
 let NOTES={},NFOLD={list:['notes']},notesLoaded=false,NCUR=null,NF=LS.get('nfold')||'all',nSaveT=null;
 async function loadNotes(){if(notesLoaded){renderNotes();return}const [rows,f]=await Promise.all([listDocs('notes/n-'),load('notes/folders')]);
   rows.forEach(r=>{if(r.data)NOTES[r.data.id]=r.data});NFOLD={list:['notes'],...(f||{})};notesLoaded=true;renderNotes()}
-watchPrefix('notes/n-',(evt,path,data)=>{const id=path.slice(8);if(evt==='DELETE')delete NOTES[id];else if(data){if(NCUR===id&&((document.activeElement&&document.activeElement.id==='nEd')||nInkBusy()))return;NOTES[id]=data}if(cur==='journal'&&JTAB==='notes')renderNotes(true)});
+watchPrefix('notes/n-',(evt,path,data)=>{const id=path.slice(8);if(evt==='DELETE')delete NOTES[id];else if(data){if(NCUR===id&&((document.activeElement&&document.activeElement.id==='nEd')||nInkBusy()))return false;NOTES[id]=data}if(cur==='journal'&&JTAB==='notes')renderNotes(true)});
 watch('notes/folders',d=>{if(d)NFOLD={list:['notes'],...d}});
 const nText=h=>{const d=document.createElement('div');d.innerHTML=h||'';d.querySelectorAll('li,p,div,h1,h2,h3,br').forEach(x=>x.append(' '));return d.textContent.replace(/\s+/g,' ').trim()};
 const nTitle=n=>{const d=document.createElement('div');d.innerHTML=n.html||'';const f=[...d.childNodes].map(x=>x.textContent.trim()).find(Boolean);return (f||(n.ink&&n.ink.strokes&&n.ink.strokes.length?'handwritten note':'new note')).slice(0,80)};
@@ -47,9 +47,9 @@ function nBind(){const el=$('jPaneN');
   el.onchange=e=>{if(e.target.id==='nFold'&&NCUR){NOTES[NCUR].folder=e.target.value;nSave()}};
   el.onclick=e=>{const ck=e.target.closest('.ned ul.chk>li');if(ck&&e.offsetX<26){ck.dataset.c=ck.dataset.c==='1'?'0':'1';nDirty();return}
     const b=e.target.closest('button');if(!b)return;const d=b.dataset;
-    if(d.n){NCUR=d.n;renderNotes();if(innerWidth>900)setTimeout(()=>{const ed=$('nEd');ed&&ed.focus()},50);return}
+    if(d.n){nFlush();NCUR=d.n;renderNotes();if(innerWidth>900)setTimeout(()=>{const ed=$('nEd');ed&&ed.focus()},50);return}
     if(d.nf){NF=d.nf;LS.set('nfold',NF);renderNotes();return}
-    if(b.id==='nNew'){const id=rid()+rid();NOTES[id]={id,html:'<h2><br></h2>',folder:NF==='all'?(NFOLD.list[0]||'notes'):NF,pin:false,created:new Date().toISOString(),upd:new Date().toISOString()};NCUR=id;renderNotes();setTimeout(()=>{const ed=$('nEd');if(ed){ed.focus();const r=document.createRange();r.selectNodeContents(ed.firstChild||ed);r.collapse(true);const s=getSelection();s.removeAllRanges();s.addRange(r)}},40);return}
+    if(b.id==='nNew'){nFlush();const id=rid()+rid();NOTES[id]={id,html:'<h2><br></h2>',folder:NF==='all'?(NFOLD.list[0]||'notes'):NF,pin:false,created:new Date().toISOString(),upd:new Date().toISOString()};NCUR=id;renderNotes();setTimeout(()=>{const ed=$('nEd');if(ed){ed.focus();const r=document.createRange();r.selectNodeContents(ed.firstChild||ed);r.collapse(true);const s=getSelection();s.removeAllRanges();s.addRange(r)}},40);return}
     if(b.id==='nAddF'){const f=prompt('new folder name');if(f&&!NFOLD.list.includes(f.trim())){NFOLD.list.push(f.trim());save('notes/folders',NFOLD);NF=f.trim();renderNotes()}return}
     if(b.id==='nBack'){nFlush();NCUR=null;renderNotes();return}
     if(!NCUR)return;const n=NOTES[NCUR];
@@ -57,7 +57,7 @@ function nBind(){const el=$('jPaneN');
     if(b.id==='nAv'){nPickAv(n);return}
     if(b.id==='nAvX'){delete n.av;n.upd=new Date().toISOString();nSave();renderNotes();return}
     if(b.id==='nCopy'){navigator.clipboard&&navigator.clipboard.writeText($('nEd').innerText).then(()=>{b.classList.add('ok');setTimeout(()=>b.classList.remove('ok'),1400)});return}
-    if(b.id==='nDel'){if(!b.dataset.arm){b.dataset.arm=1;b.classList.add('arm');setTimeout(()=>{delete b.dataset.arm;b.classList.remove('arm')},2500);return}delete NOTES[NCUR];removeDoc('notes/n-'+NCUR);NCUR=null;renderNotes();return}
+    if(b.id==='nDel'){if(!b.dataset.arm){b.dataset.arm=1;b.classList.add('arm');setTimeout(()=>{delete b.dataset.arm;b.classList.remove('arm')},2500);return}clearTimeout(nSaveT);nSaveT=null;delete NOTES[NCUR];removeDoc('notes/n-'+NCUR);NCUR=null;renderNotes();return}
     if(d.nc){nCmd(d.nc);return}};
   el.onmousedown=el.onpointerdown=e=>{if(e.target.closest('[data-nc]'))e.preventDefault()}}
 function nCmd(c){const ed=$('nEd');if(!ed)return;
@@ -72,9 +72,8 @@ function nCmd(c){const ed=$('nEd');if(!ed)return;
   else if(c==='chk'){X('insertUnorderedList');const n=getSelection().anchorNode;const ul=n&&(n.nodeType===1?n:n.parentElement).closest('ul');if(ul){ul.classList.toggle('chk');ul.querySelectorAll('li').forEach(li=>{if(!li.dataset.c)li.dataset.c='0'})}}
   nDirty()}
 function nDirty(){if(!NCUR)return;NOTES[NCUR].html=$('nEd').innerHTML;NOTES[NCUR].upd=new Date().toISOString();if($('nSaved'))$('nSaved').textContent='…';clearTimeout(nSaveT);nSaveT=setTimeout(nSave,600)}
-function nSave(){clearTimeout(nSaveT);if(!NCUR||!NOTES[NCUR])return;const n=NOTES[NCUR];if(!nText(n.html)&&!/<img|<hr/.test(n.html)&&!(n.ink&&n.ink.strokes&&n.ink.strokes.length)){removeDoc('notes/n-'+n.id)}else save('notes/n-'+n.id,n,true);if($('nSaved'))$('nSaved').textContent='saved';renderNotes(true)}
+function nSave(){clearTimeout(nSaveT);nSaveT=null;if(!NCUR||!NOTES[NCUR])return;const n=NOTES[NCUR];if(!nText(n.html)&&!/<img|<hr/.test(n.html)&&!(n.ink&&n.ink.strokes&&n.ink.strokes.length)){removeDoc('notes/n-'+n.id)}else save('notes/n-'+n.id,n,true);if($('nSaved'))$('nSaved').textContent='saved';renderNotes(true)}
 function nFlush(){if(nSaveT)nSave()}
-addEventListener('pagehide',nFlush);
 
 /* ---------------- TASKS ---------------- */
 let TASKS={list:[],projects:[]},tasksLoaded=false,TV=LS.get('tview')||'today';
@@ -83,10 +82,10 @@ async function loadTasks(){if(tasksLoaded){renderTasks();return}const d=await lo
 watch('tasks/all',d=>{if(d){TASKS={list:[],projects:[],...d};if(cur==='journal'&&JTAB==='tasks'&&!(document.activeElement&&document.activeElement.id==='tAdd'))renderTasks()}});
 const tSave=()=>{save('tasks/all',TASKS);if(typeof pushSync==='function')pushSync();if(typeof renderTodayTasks==='function')renderTodayTasks()};
 /* natural language: "gym tmrw 7pm p1 #health every mon" */
-function tParse(s){let t=' '+s+' ',d=null,tm=null,p=3,proj=null,rep=null;const today=new Date(DAYK+'T12:00');const fmt=x=>ymd(x);const add=n=>{const x=new Date(today);x.setDate(x.getDate()+n);return fmt(x)};
+function tParse(s){let t=' '+s+' ',d=null,tm=null,p=3,proj=null,pn='',rep=null;const today=new Date(DAYK+'T12:00');const fmt=x=>ymd(x);const add=n=>{const x=new Date(today);x.setDate(x.getDate()+n);return fmt(x)};
   const DN=['sun','mon','tue','wed','thu','fri','sat'];
   t=t.replace(/\sp([1-4])\b/i,(m,a)=>{p=+a;return ' '});
-  t=t.replace(/\s#([\w-]+)/,(m,a)=>{const P=TASKS.projects.find(x=>x.n.toLowerCase()===a.toLowerCase());proj=P?P.id:(()=>{const id=rid();TASKS.projects.push({id,n:a,col:HCOLS?HCOLS[TASKS.projects.length%HCOLS.length]:'#05d9e8'});return id})();return ' '});
+  t=t.replace(/\s#([\w-]+)/,(m,a)=>{const P=TASKS.projects.find(x=>x.n.toLowerCase()===a.toLowerCase());if(P)proj=P.id;else pn=a;return ' '});
   t=t.replace(/\severy\s+(day|weekday|week|month|year|(mon|tue|wed|thu|fri|sat|sun)\w*|(\d+)\s*days?)\b/i,(m,a,dn,n)=>{rep=n?'every '+n+' days':dn?'every '+dn.slice(0,3).toLowerCase():a.toLowerCase()==='day'?'daily':a.toLowerCase()==='weekday'?'weekdays':a.toLowerCase()+'ly';if(!d)d=dn?null:DAYK;return ' '});
   t=t.replace(/\s(?:at\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/i,(m,h,mi,ap)=>{h=+h%12+(ap.toLowerCase()==='pm'?12:0);tm=pad(h)+':'+pad(+mi||0);return ' '});
   t=t.replace(/\s(?:at\s+)(\d{1,2}):(\d{2})\b|\s(\d{1,2}):(\d{2})\b/,(m,a,b,c,e)=>{tm=pad(+(a||c))+':'+(b||e);return ' '});
@@ -97,12 +96,17 @@ function tParse(s){let t=' '+s+' ',d=null,tm=null,p=3,proj=null,rep=null;const t
   t=t.replace(/\s(?:on\s+|next\s+)?(mon|tue|wed|thu|fri|sat|sun)[a-z]*\b/i,(m,a)=>{const i=DN.indexOf(a.toLowerCase());let k=(i-today.getDay()+7)%7;if(!k)k=7;if(!d)d=add(k);return ' '});
   t=t.replace(/\s(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?\b/,(m,a,b,c)=>{const y=c?(+c<100?2000+ +c:+c):today.getFullYear();const x=new Date(y,+b-1,+a,12);if(!c&&x<today)x.setFullYear(y+1);d=fmt(x);return ' '});
   if(rep&&!d)d=DAYK;if(tm&&!d)d=DAYK;
-  return {t:t.replace(/\s+/g,' ').trim(),d,tm,p,proj,rep}}
-function tNext(tk){const x=new Date((tk.d||DAYK)+'T12:00');const r=tk.rep||'';const DN=['sun','mon','tue','wed','thu','fri','sat'];
-  if(r==='daily')x.setDate(x.getDate()+1);else if(r==='weekdays'){do x.setDate(x.getDate()+1);while(x.getDay()===0||x.getDay()===6)}else if(r==='weekly')x.setDate(x.getDate()+7);else if(r==='monthly')x.setMonth(x.getMonth()+1);else if(r==='yearly')x.setFullYear(x.getFullYear()+1);
-  else if(/^every \d+ days$/.test(r))x.setDate(x.getDate()+ +r.match(/\d+/)[0]);else if(/^every (\w{3})$/.test(r)){const i=DN.indexOf(r.slice(6));do x.setDate(x.getDate()+1);while(x.getDay()!==i)}else return null;
-  let k=ymd(x);while(k<DAYK){const y=new Date(k+'T12:00');y.setDate(y.getDate()+1);k=ymd(y)}return k}
-function tWhen(tk){if(!tk.d)return '';const diff=Math.round((new Date(tk.d+'T12:00')-new Date(DAYK+'T12:00'))/864e5);const lab=diff===0?'today':diff===1?'tomorrow':diff===-1?'yesterday':diff<0?nice(tk.d).toLowerCase():diff<7?new Date(tk.d+'T12:00').toLocaleDateString('en-GB',{weekday:'long'}).toLowerCase():nice(tk.d).toLowerCase();return lab+(tk.tm?' '+tk.tm:'')}
+  return {t:t.replace(/\s+/g,' ').trim(),d,tm,p,proj,pn,rep}}/* pn: a project that doesn't exist yet. Only adding the task makes it */
+const tNewProj=n=>{const id=rid();TASKS.projects.push({id,n,col:HCOLS[TASKS.projects.length%HCOLS.length]});return id};
+/* the next date of a repeating task: one step of its own rule at a time until it is after today, so an overdue Monday stays a Monday.
+   rd is the day of the month it started on: the 31st becomes the last day of a short month and goes back to the 31st after it */
+function tNext(tk){const x=new Date((tk.d||DAYK)+'T12:00'),r=tk.rep||'',DN=['sun','mon','tue','wed','thu','fri','sat'];
+  const day=n=>x.setDate(x.getDate()+n),last=()=>new Date(x.getFullYear(),x.getMonth()+1,0).getDate(),rd=tk.rd&&x.getDate()===Math.min(tk.rd,last())?tk.rd:x.getDate();
+  const mon=n=>{x.setDate(1);x.setMonth(x.getMonth()+n);x.setDate(Math.min(rd,last()));tk.rd=rd};
+  const every=+(/^every (\d+) days$/.exec(r)||[])[1],wd=DN.indexOf((/^every (\w{3})$/.exec(r)||[])[1]);
+  const step=r==='daily'?()=>day(1):r==='weekdays'?()=>{do day(1);while(x.getDay()===0||x.getDay()===6)}:r==='weekly'?()=>day(7):r==='monthly'?()=>mon(1):r==='yearly'?()=>mon(12):every>0?()=>day(every):wd>=0?()=>{do day(1);while(x.getDay()!==wd)}:null;
+  if(!step)return null;do step();while(ymd(x)<=DAYK);return ymd(x)}
+function tWhen(tk){if(!tk.d)return '';const diff=Math.round((new Date(tk.d+'T12:00')-new Date(DAYK+'T12:00'))/864e5);const lab=diff===0?'today':diff===1?'tomorrow':diff===-1?'yesterday':diff<0?nice(tk.d):diff<7?new Date(tk.d+'T12:00').toLocaleDateString('en-GB',{weekday:'long'}).toLowerCase():nice(tk.d);return lab+(tk.tm?' '+tk.tm:'')}
 const TSV=d=>`<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const TIC={cal:'<rect x="4" y="5.5" width="16" height="14" rx="2.5"/><path d="M4 10h16M8.5 3.5v4M15.5 3.5v4"/>',rep:'<path d="M17 3l3 3-3 3"/><path d="M20 6H8a4 4 0 00-4 4v1M7 21l-3-3 3-3"/><path d="M4 18h12a4 4 0 004-4v-1"/>',sub:'<path d="M4 6.5l1.8 1.8L9 5M4 15.5l1.8 1.8L9 14M12.5 7h7.5M12.5 16h7.5"/>',plus:'<path d="M12 5v14M5 12h14"/>',inbox:'<path d="M3.5 13l2.5-8h12l2.5 8v6H3.5z"/><path d="M3.5 13H9l1 2h4l1-2h5.5"/>',done:'<circle cx="12" cy="12" r="8.5"/><path d="M8 12.2l2.7 2.7L16 9.6"/>',search:'<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/>',board:'<rect x="3.5" y="4" width="5" height="16" rx="1.5"/><rect x="10.5" y="4" width="5" height="11" rx="1.5"/><rect x="17.5" y="4" width="3" height="7" rx="1"/>',list:'<path d="M9 6.5h11M9 12h11M9 17.5h11"/><rect x="3.5" y="5" width="3" height="3" rx=".8"/><rect x="3.5" y="10.5" width="3" height="3" rx=".8"/><rect x="3.5" y="16" width="3" height="3" rx=".8"/>'};
 const TPR=['','tkp1','tkp2','tkp3','tkp4'];
@@ -115,12 +119,12 @@ const tSt=tk=>tk.done?'done':(tk.st==='prog'?'prog':'todo');
 const jIc=(a,cls)=>`<span class="ji ${a[1]}${cls?' '+cls:''}" title="${a[0]}">${TSV(a[2])}</span>`;
 /* numbers = week + order: 4803 is the 3rd task created in week 48 */
 const jWk=d=>isoWeek(logical(new Date(d)));const jCurWk=()=>isoWeek(new Date(DAYK+'T12:00'));
-const jKey=tk=>tk.code?String(tk.code).padStart(4,'0'):'—';
+const jKey=tk=>tk.code?String(tk.code).padStart(4,'0')+(tk.cw&&tk.cw.slice(0,4)!==jCurWk().slice(0,4)?' ’'+tk.cw.slice(2,4):''):'—';/* codes start again each year, so older ones carry theirs */
 function tKeys(){let ch=false;const used={};TASKS.list.forEach(t=>{if(t.code&&t.cw)used[t.cw]=Math.max(used[t.cw]||0,t.code%100)});
   [...TASKS.list].sort((a,b)=>(a.created||'')<(b.created||'')?-1:1).forEach(t=>{if(t.code)return;const w=jWk(t.created||Date.now());const n=(used[w]||0)+1;used[w]=n;t.cw=w;t.code=(+w.slice(-2))*100+n;ch=true});if(ch)setTimeout(tSave,0)}
-function tSetSt(tk,st){if(st==='done'){if(!tk.done){tToggle(tk.id);if(!tk.done)tk.st='todo'}}else{tk.done=null;tk.st=st}}
+function tSetSt(tk,st){if(st==='done'){if(!tk.done){tToggle(tk.id);if(!tk.done)tk.st='todo'}}else{if(tk.done&&tk.of){tToggle(tk.id);if(!TASKS.list.includes(tk)){const o=TASKS.list.find(x=>x.id===tk.of);if(o)o.st=st;return}}tk.done=null;tk.st=st}}
 let JB={v:'board',p:'all',q:'',f:'',...(LS.get('tjira')||{})};const jSaveV=()=>LS.set('tjira',{v:JB.v,p:JB.p,f:JB.f});
-function jDue(tk){if(!tk.d)return '';const late=tk.d<DAYK&&!tk.done,now=tk.d===DAYK;return `<span class="jdue${late?' late':now?' now':''}">${TSV(TIC.cal)}${esc(tCap(tWhen({d:tk.d})).replace(/ \d.*$/,''))}${tk.tm?' '+esc(tk.tm):''}</span>`}
+function jDue(tk){if(!tk.d)return '';const late=tk.d<DAYK&&!tk.done,now=tk.d===DAYK;return `<span class="jdue${late?' late':now?' now':''}">${TSV(TIC.cal)}${esc(tCap(tWhen({d:tk.d})))}${tk.tm?' '+esc(tk.tm):''}</span>`}
 const jWait=tk=>false&&tk.wo?`<span class="jwo">${TSV('<circle cx="12" cy="8.5" r="3.5"/><path d="M5 20c.8-3.6 3.6-5.5 7-5.5s6.2 1.9 7 5.5"/>')}${esc(tk.wo)}</span>`:'';
 function jFoot(tk){const subs=tk.sub||[];return `<span class="jkey">${esc(jKey(tk))}</span><span class="jsp"></span>${tk.sp?`<span class="jpt num" title="Story points">${tk.sp}</span>`:''}${jDue(tk)}${tk.rep?`<span class="jm" title="Repeats">${TSV(TIC.rep)}</span>`:''}${subs.length?`<span class="jm">${TSV(TIC.sub)}${subs.filter(s=>s.x).length}/${subs.length}</span>`:''}${jIc(JPR[tk.p||3]||JPR[3])}`}
 function jCard(tk){const P=JB.p==='all'&&TASKS.projects.find(x=>x.id===tk.proj);
@@ -166,9 +170,9 @@ function tHold(el,sel,open){let tmr=null,sx=0,sy=0;
 let jDrag=null;
 function tBind(){const el=$('jPaneT');
   if(!el.dataset.hold){el.dataset.hold=1;tHold(el,'[data-te]',c=>tEdit(c.dataset.te))}
-  $('tAddF').onsubmit=e=>{e.preventDefault();const v=$('tAdd').value.trim();if(!v)return;const r=tParse(v);if(!r.t)return;if(!r.proj&&JB.p!=='all'&&JB.p!=='inbox')r.proj=JB.p;
+  $('tAddF').onsubmit=e=>{e.preventDefault();const v=$('tAdd').value.trim();if(!v)return;const r=tParse(v);if(!r.t)return;if(r.pn)r.proj=tNewProj(r.pn);delete r.pn;if(!r.proj&&JB.p!=='all'&&JB.p!=='inbox')r.proj=JB.p;
     TASKS.list.push({id:rid()+rid(),...r,st:'todo',note:'',sub:[],done:null,created:new Date().toISOString()});tSave();renderTasks();$('tAdd').focus()};
-  $('tAdd').oninput=e=>{const v=e.target.value.trim();if(!v){$('tPrev').textContent='';return}const r=tParse(v);const P=TASKS.projects.find(x=>x.id===r.proj);$('tPrev').textContent=[r.d?tCap(tWhen(r)):'',r.rep?'Repeats '+r.rep:'',(JPR[r.p]||JPR[3])[0]+' priority',P?P.n:''].filter(Boolean).join('   ')};
+  $('tAdd').oninput=e=>{const v=e.target.value.trim();if(!v){$('tPrev').textContent='';return}const r=tParse(v);const P=TASKS.projects.find(x=>x.id===r.proj);$('tPrev').textContent=[r.d?tCap(tWhen(r)):'',r.rep?'Repeats '+r.rep:'',(JPR[r.p]||JPR[3])[0]+' priority',P?P.n:r.pn?'New project '+r.pn:''].filter(Boolean).join('   ')};
   $('jQ').oninput=e=>{JB.q=e.target.value;const p=e.target.selectionStart;renderTasks();const i=$('jQ');i.focus();try{i.setSelectionRange(p,p)}catch(x){}};
   el.onclick=e=>{const b=e.target.closest('button,[data-te]');if(!b)return;const d=b.dataset;
     if(d.jv){JB.v=d.jv;jSaveV();renderTasks();return}
@@ -227,12 +231,14 @@ function tEdit(id){const tk=TASKS.list.find(x=>x.id===id);if(!tk)return;const dr
     if(d.tp){read();draft.p=+d.tp;draw();return}if(d.tsp){read();draft.sp=+draft.sp===+d.tsp?null:+d.tsp;draw();return}if(d.tst){read();draft.st=d.tst;draw();return}if(d.ts){read();const s=draft.sub[+d.ts];s.x=!s.x;draw();return}if(d.tsd){read();draft.sub.splice(+d.tsd,1);draw();return}
     if(b.id==='teSub'){read();draft.sub.push({t:'',x:false});draw();const ins=sb.querySelectorAll('[data-tsi]');ins[ins.length-1].focus();return}
     if(b.id==='teDel'){if(!b.dataset.arm){b.dataset.arm=1;b.textContent='Tap again to delete';b.classList.add('arm');return}TASKS.list=TASKS.list.filter(x=>x.id!==id);tSave();closeSheet();renderTasks();return}
-    if(b.id==='teOk'){read();draft.sub=draft.sub.filter(s=>s.t.trim());const st=draft.st;delete draft.st;draft.done=tk.done;Object.assign(tk,draft);tSetSt(tk,st);tSave();closeSheet();renderTasks()}}}
+    if(b.id==='teOk'){read();draft.sub=draft.sub.filter(s=>s.t.trim());const st=draft.st;delete draft.st;draft.done=tk.done;const nz=(o,k)=>stab(k==='sub'?o.sub||[]:k==='p'?o.p||3:o[k]||null);if(tk.of&&['t','note','p','proj','tm','d','sub','wo','sp'].some(k=>nz(draft,k)!==nz(tk,k)))draft.ed=1;Object.assign(tk,draft);tSetSt(tk,st);tSave();closeSheet();renderTasks()}}}
 
 /* ---- today's tasks, mirrored into the Today view ---- */
 function tToggle(id){const tk=TASKS.list.find(x=>x.id===id);if(!tk)return false;
-  if(tk.done){tk.done=null;tk.st='todo'}
-  else if(tk.rep&&tk.d){const nx=tNext(tk);TASKS.list.push({...clone(tk),id:rid()+rid(),done:new Date().toISOString(),rep:null,st:'done',code:null,cw:null,created:new Date().toISOString()});tk.st='todo';tk.d=nx;(tk.sub||[]).forEach(s=>s.x=false)}
+  if(tk.done){const o=tk.of&&TASKS.list.find(x=>x.id===tk.of);
+    /* un-ticking a repeat takes away the finished copy and puts the task back on its date, unless it has moved on again since or the copy was edited (ed) */
+    if(o&&!o.done&&!tk.ed&&o.d===tk.nx){TASKS.list=TASKS.list.filter(x=>x!==tk);o.d=tk.d;(o.sub||[]).forEach(s=>{const q=(tk.sub||[]).find(z=>z.t===s.t);if(q)s.x=q.x})}else{tk.done=null;tk.st='todo'}}
+  else if(tk.rep&&tk.d){const nx=tNext(tk);TASKS.list.push({...clone(tk),of:tk.id,nx,id:rid()+rid(),done:new Date().toISOString(),rep:null,st:'done',code:null,cw:null,created:new Date().toISOString()});tk.st='todo';tk.d=nx;(tk.sub||[]).forEach(s=>s.x=false)}
   else tk.done=new Date().toISOString();
   try{navigator.vibrate&&navigator.vibrate(12)}catch(x){}
   return true}

@@ -7,9 +7,11 @@ visit every tab and sub-tab, and fail on any JS error, blank page or sideways ov
 Supabase is mocked with an in-memory kv, so nothing touches the real account.
 Needs Playwright once:  pip install playwright  (uses your installed Chrome; otherwise also run: python -m playwright install chromium)
 """
-import asyncio, datetime, functools, http.server, json, os, shutil, socket, subprocess, sys, tempfile, threading, urllib.parse
+import asyncio, datetime, functools, http.server, json, os, shutil, socket, subprocess, sys, tempfile, threading
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+from fakekv import FakeKV
 SRC = os.path.dirname(HERE)
 ROOT = os.path.dirname(SRC)
 UID = 'ea7f3c24-4af3-4b0c-a96b-10ea7c85bd40'
@@ -20,7 +22,7 @@ SESS = {'access_token': 'x.eyJzdWIiOiJlYTdmM2MyNC00YWYzLTRiMGMtYTk2Yi0xMGVhN2M4N
 # sub-routes on top of every tab in the bottom bar
 SUBS = ['journal/mood', 'journal/notes', 'journal/tasks', 'stack/protocols', 'stack/meds',
         'week/month', 'goals/review']
-KV = {}
+KV = FakeKV()
 BODY = ['gym', 'food', 'sleep', 'alter', 'media']  # the Body app's tabs (16_router.js BODYV)
 
 def seed():
@@ -48,27 +50,6 @@ def seed():
                        'ex': [{'id': 'bench press', 'n': 'Bench Press', 'rest': 0, 'note': '', 'sets': [{'t': 'n', 'kg': '', 'r': '', 'done': False}]}]}
     return S
 
-def kv_route(url, method, body):
-    qs = urllib.parse.parse_qs(urllib.parse.urlparse(url).query)
-    if method == 'GET':
-        v = qs.get('path', [''])[0]
-        if v.startswith('eq.'):
-            return [{'data': KV[v[3:]]}] if v[3:] in KV else []
-        if v.startswith('like.'):
-            pre = v[5:].replace('\\_', '_').replace('\\%', '%').rstrip('%*')
-            return [{'path': k, 'data': KV[k], 'updated_at': '2026-01-01T00:00:00Z'} for k in sorted(KV) if k.startswith(pre)]
-        return []
-    if method in ('POST', 'PATCH'):
-        try:
-            rows = json.loads(body or 'null'); rows = rows if isinstance(rows, list) else [rows]
-            for r in rows:
-                if r and 'path' in r: KV[r['path']] = r.get('data')
-        except Exception: pass
-    if method == 'DELETE':
-        v = qs.get('path', [''])[0]
-        if v.startswith('eq.'): KV.pop(v[3:], None)
-    return []
-
 def stage_site():
     """The live site is the repo root (data files, config.js) with the fresh build on top."""
     site = tempfile.mkdtemp(prefix='ds-smoke-')
@@ -90,7 +71,7 @@ def serve(site):
 
 async def run(base):
     from playwright.async_api import async_playwright
-    KV.clear(); KV.update(seed())
+    KV.reset(seed())
     fails = []
     async with async_playwright() as p:
         try: b = await p.chromium.launch(args=['--no-sandbox'])
@@ -101,7 +82,8 @@ async def run(base):
             u = r.request.url
             if u.startswith(base): return await r.continue_()
             if 'supabase.co' in u and '/rest/v1/' in u:
-                return await r.fulfill(status=200, content_type='application/json', body=json.dumps(kv_route(u, r.request.method, r.request.post_data)))
+                code, out = KV.handle(r.request.method, u, r.request.post_data, r.request.headers)
+                return await r.fulfill(status=code, content_type='application/json', body=json.dumps(out))
             if 'supabase.co' in u: return await r.fulfill(status=200, content_type='application/json', body='{}')
             return await r.abort()  # nothing else leaves the machine
         await ctx.route('**/*', route)
@@ -169,6 +151,8 @@ async def run(base):
         await flow('gym set', gym_set, lambda: ((KV.get('gym/active') or {}).get('ex') or [{}])[0].get('sets', [{}])[0].get('done') is True)
         async def month_goal():
             await pg.evaluate("location.hash='#week/month'"); await pg.wait_for_timeout(3000)
+            # the first week of a month opens on last month's review; this flow is about the current one
+            await pg.evaluate("(()=>{const b=document.querySelector('#wkMonth [data-rm=\"1\"]:not([disabled])');b&&b.click()})()"); await pg.wait_for_timeout(600)
             await pg.fill('#wkMonth [data-mgf] input', 'smoke goal'); await pg.press('#wkMonth [data-mgf] input', 'Enter')
             await pg.fill('#rQ1', 'smoke answer'); await pg.fill('#weekChange [data-mgf] input', 'smoke this month'); await pg.click('#weekChange [data-mgf] button')
             await pg.click('#weekChange [data-mgt]')

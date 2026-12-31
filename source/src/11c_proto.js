@@ -69,7 +69,7 @@ function protoDetail(cid){const c=PROTO.list.find(x=>x.id===cid);if(!c)return;PR
   const now=Date.now();let chart='';if(c[PF.h]){const pts=[];const labels=[];for(let h=-24*14;h<=24*7;h+=6){pts.push(levelAt(c,now+h*3600e3))}chart=`<div class="tag" style="margin:12px 0 4px">estimated amount active (${esc(c.unit)}) 14 days back, 7 ahead</div>${spark(pts,{h:150,labels:['-14d','+7d']})}<div class="dim" style="font-size:11px">${PT('lvln','Rough estimate from your logged doses.')}</div>`}
   openSheet(c.name,`<div class="cstats big"><div><span class="dim">Dose</span><b class="num">${fmtAmt(c.dose,c.unit)}</b></div><div><span class="dim">Schedule</span><b>${esc(schedText(c))}</b></div><div><span class="dim">Adherence 30d</span><b class="num">${a==null?'—':a+'%'}</b></div></div>
   ${chart}
-  <div class="tag" style="margin:14px 0 6px">Inventory</div><div class="reclist"><div><span>${PT('cur','current')}</span><b class="num">${i.remain!=null?kgs(Math.round(i.remain*100)/100)+' mg left':'—'}</b></div><div><span>Doses left</span><b class="num">${i.dosesLeft??'—'}</b></div><div><span>Days of supply</span><b class="num">${i.daysLeft??'—'}</b></div><div><span>${PT('unop','unopened')}</span><b class="num">${(c.inv&&c.inv.stock)||0}</b></div>${i.conc?`<div><span>Concentration</span><b class="num">${kgs(Math.round(i.conc*1000)/1000)} mg/ml</b></div><div><span>Per dose</span><b class="num">${kgs(Math.round(i.units*10)/10)} units ${kgs(Math.round(i.ml*1000)/1000)} ml</b></div>`:''}</div>
+  <div class="tag" style="margin:14px 0 6px">Inventory</div><div class="reclist"><div><span>${PT('cur','current')}</span><b class="num">${i.remain!=null?kgs(Math.round(i.remain*100)/100)+' mg left':'—'}</b></div><div><span>Doses left</span><b class="num">${i.dosesLeft??'—'}</b></div><div><span>Days of supply</span><b class="num">${i.daysLeft??'—'}</b></div><div><span>${PT('unop','unopened')}</span><b class="num">${(c.inv&&c.inv.stock)||0}</b></div></div>
   <div class="bigbtns" style="margin-top:8px"><button class="btn" type="button" id="cdNewPk">${PT('newpk','new one opened')}</button><button class="btn" type="button" id="cdLog">Log dose now</button></div>
   <div class="tag" style="margin:14px 0 6px">History</div>${logs.map(l=>`<div class="hx row" style="justify-content:space-between"><span class="dim">${new Date(l.at).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}</span><span>${fmtAmt(l.amt,l.unit)}${l.site?' '+esc(spotName(l.site)):''}${l.note?' '+esc(l.note):''}</span><button class="iconbtn" type="button" data-ldel="${esc(l.id)}">✕</button></div>`).join('')||'<div class="dim">No doses logged yet.</div>'}
   ${c.notes?`<div class="dim" style="margin-top:10px">“${esc(c.notes)}”</div>`:''}
@@ -81,7 +81,7 @@ function protoDetail(cid){const c=PROTO.list.find(x=>x.id===cid);if(!c)return;PR
   $('sheetBody').addEventListener('click',e=>{const d=e.target.closest('[data-ldel]');if(!d)return;if(!d.dataset.arm){d.dataset.arm=1;d.textContent='?';return}const l=PLOG.logs.find(x=>x.id===d.dataset.ldel);if(l)undoLog(l);protoDetail(cid)});
 }
 function protoEdit(c0,isNew){const c=clone(c0||protoNew(''));isNew=isNew||!c0;c.sched=c.sched||{type:'daily',start:DAYK};c.inv=c.inv||{};
-  const draw=()=>{const s=c.sched;openSheet(isNew?'add '+PT('item','item'):'edit '+c.name,`<input class="inp" id="ceN" value="${esc(c.name)}" placeholder="Name (e.g. BPC-157)" style="font-size:16px;margin-bottom:8px">
+  const draw=()=>{const s=c.sched;openSheet(isNew?'add '+PT('item','item'):'edit '+c.name,`<input class="inp" id="ceN" value="${esc(c.name)}" placeholder="Name" style="font-size:16px;margin-bottom:8px">
   <div class="row" style="gap:8px;flex-wrap:wrap"><label class="dim">Dose<input class="inp num" id="ceD" value="${c.dose??''}" inputmode="decimal" style="width:90px"></label><label class="dim">Unit<select class="inp" id="ceU">${UNITS.map(u=>`<option ${u===c.unit?'selected':''}>${u}</option>`).join('')}</select></label><label class="dim">Route<select class="inp" id="ceR">${ROUTES.map(u=>`<option ${u===c.route?'selected':''}>${u}</option>`).join('')}</select></label><label class="dim">Colour<input type="color" id="ceC" value="${c.color}" class="inp" style="width:56px;padding:2px"></label></div>
   <div class="tag" style="margin:14px 0 6px">Schedule</div>
   <div class="seg" id="ceST">${[['daily','daily'],['every','every N days'],['days','days of week'],['cycle','cycle on/off'],['asneeded','as needed']].map(([k,l])=>`<button type="button" data-st="${k}" aria-pressed="${s.type===k}">${l}</button>`).join('')}</div>
@@ -131,14 +131,13 @@ function renderProto(){const el=$('t-protocols');if(!el)return;
     </div></div>
     ${low.length?`<div class="pr-warn">${PI.warn}<span><b>Running low</b>${low.map(o=>`${esc(o.c.name)} ${o.i.daysLeft} day${o.i.daysLeft===1?'':'s'} left`).join('<br>')}</span></div>`:''}
     <div class="pr-sec"><span>Today</span></div>
-    <div class="pr-list">${due.map(x=>{const i=invInfo(x.c);const sub=[fmtAmt(x.c.dose,x.c.unit),x.c.route,x.done&&x.log.site?spotName(x.log.site):'',!x.done&&x.c.rotate&&isSpot(x.c.route)?PT('next','next')+': '+spotName(nextSpot(x.c)):'',i.units?'draw '+kgs(Math.round(i.units*10)/10)+' units':''].filter(Boolean).map(esc).join(' ');
+    <div class="pr-list">${due.map(x=>{const i=invInfo(x.c);const sub=[fmtAmt(x.c.dose,x.c.unit),x.c.route,x.done&&x.log.site?spotName(x.log.site):'',!x.done&&x.c.rotate&&isSpot(x.c.route)?PT('next','next')+': '+spotName(nextSpot(x.c)):''].filter(Boolean).map(esc).join(' ');
       return `<div class="pr-row${x.done?' done':''}" style="--c:${x.c.color}"><span class="pr-time num">${x.t==='any'?'Any':x.t}</span><span class="pr-t"><b>${esc(x.c.name)}</b><small>${sub}</small></span><button class="pr-chk" type="button" data-dlog="${esc(x.c.id)}:${x.i}" aria-pressed="${x.done}" aria-label="${x.done?'Undo':'Mark done'}">${PI.check}</button></div>`}).join('')||'<div class="pr-empty">Nothing scheduled today</div>'}</div>
   </div><div class="pr-col">
     <div class="pr-sec"><span>${esc(PT('items','Items'))}</span><button class="pr-link" type="button" id="cNew">${FI.plus}Add</button></div>
     <div class="pr-list">${PROTO.list.map(c=>{const i=invInfo(c),a=adherence(c),ph=cyclePhase(c);return `<button type="button" class="pr-row tap${c.active?'':' off'}" data-cid="${esc(c.id)}" style="--c:${c.color}"><span class="pr-dot"></span><span class="pr-t"><b>${esc(c.name)}</b><small>${esc([fmtAmt(c.dose,c.unit),schedText(c),c.active?(ph?ph.txt:''):'paused'].filter(Boolean).join(' '))}</small></span><span class="pr-meta"><b class="num">${a==null?'—':a+'%'}</b><small>${i.daysLeft!=null?i.daysLeft+'d supply':'adherence'}</small></span><span class="fz-chev">${FI.chev}</span></button>`}).join('')||`<div class="pr-empty">Nothing added yet</div>`}</div>
     <div class="pr-sec"><span>Tools</span></div>
     <div class="pr-list">
-      <button type="button" class="pr-row tap" id="prCalc"><span class="fz-ic b">${PI.calc}</span><span class="pr-t"><b>${esc(PT('calct','Calculator'))}</b><small>${esc(PT('calcs','')||'How much to draw')}</small></span><span class="fz-chev">${FI.chev}</span></button>
       ${hasSpots?`<button type="button" class="pr-row tap" id="prSpots"><span class="fz-ic g">${PI.map}</span><span class="pr-t"><b>${esc(PT('spots','Rotation'))}</b><small>${esc(PT('nxt','Next spot per item'))}</small></span><span class="fz-chev">${FI.chev}</span></button>`:''}
       <button type="button" class="pr-row tap" id="prHist"><span class="fz-ic">${PI.clock}</span><span class="pr-t"><b>History</b><small>${PLOG.logs.length} logged</small></span><span class="fz-chev">${FI.chev}</span></button>
     </div>
@@ -148,12 +147,13 @@ function renderProto(){const el=$('t-protocols');if(!el)return;
     const r=t.closest('[data-cid]');if(r)return protoDetail(r.dataset.cid);
     const id=(t.closest('button')||{}).id;
     if(id==='cNew')return protoEdit(null);if(id==='pLogExtra')return protoPick(c=>logDose(c,null,true));
-    if(id==='prCalc')return protoCalc();if(id==='prSpots')return protoSpots();if(id==='prHist')return protoHistory()};
+    if(id==='prSpots')return protoSpots();if(id==='prHist')return protoHistory()};
 }
 function protoSpots(){const inj=PROTO.list.filter(c=>isSpot(c.route));const recent=PLOG.logs.filter(l=>l.site).slice(0,12);
   openSheet(PT('spots','Rotation'),`<div class="pr-map">${spotMap(null,null,false)}</div>
   <div class="pr-sec"><span>${esc(PT('nxt','Next spot per item'))}</span></div><div class="pr-list">${inj.map(c=>`<div class="pr-row" style="--c:${c.color}"><span class="pr-dot"></span><span class="pr-t"><b>${esc(c.name)}</b></span><span class="pr-val">${esc(spotName(nextSpot(c)))}</span></div>`).join('')||'<div class="pr-empty">Nothing to rotate</div>'}</div>
   <div class="pr-sec"><span>Recent</span></div><div class="pr-list">${recent.map(l=>{const c=PROTO.list.find(x=>x.id===l.cid);return `<div class="pr-row"><span class="pr-t"><b>${esc(spotName(l.site))}</b><small>${esc(c?c.name:'')}</small></span><span class="pr-val dim">${new Date(l.at).toLocaleDateString('en-GB',{day:'numeric',month:'short'})}</span></div>`}).join('')||'<div class="pr-empty">Nothing yet</div>'}</div>`)}
+/* off on purpose: its answer changes with the scale picker and hasn't been confirmed. Nothing opens it, and no amount to measure is shown anywhere */
 function protoCalc(){const st=LS.get('pcalc')||{mg:5,ml:2,dose:250,unit:'mcg',sy:100};
   openSheet(PT('calct','Calculator'),`<div class="pr-form">
     <label><span>${esc(PT('amt','amount (mg)'))}</span><input class="inp num" data-r="mg" value="${st.mg}" inputmode="decimal"></label>

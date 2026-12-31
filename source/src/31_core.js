@@ -7,7 +7,7 @@ const nxR1=v=>Math.round(v*10)/10;
 const nxSign=(v,d=1)=>(v>0?'+':v<0?'−':'')+Math.abs(v).toFixed(d);
 const nxAvg=a=>{a=a.filter(v=>v!=null&&isFinite(v));return a.length?a.reduce((x,y)=>x+y,0)/a.length:null};
 const nxDays=(a,b)=>Math.round((new Date(b+'T12:00')-new Date(a+'T12:00'))/864e5);
-const nxDate=s=>new Date(s+'T12:00').toLocaleDateString('en-GB',{day:'numeric',month:'short'});
+const nxDate=s=>new Date(s+'T12:00').toLocaleDateString('en-GB',{day:'numeric',month:'short',...otherY(s)});
 const nxClock=iso=>{const d=new Date(iso);return pad(d.getHours())+':'+pad(d.getMinutes())};
 
 function nxRing(p,size=64,sw=7,col=NXC.pink,inner=''){
@@ -76,6 +76,36 @@ async function nxExport(btn){
 const NX_CMDS=[];
 function nxCmd(l,s,run){NX_CMDS.push({l,s,run})}
 nxCmd('export all data','backup',()=>nxExport());
+nxCmd('restore from a backup file','backup',()=>nxRestore());
+
+/* ---------- restore: compare a backup file with the account, then put back only what is ticked ----------
+   Nothing is ever deleted. A document that is only in the account is left alone, and one that changed while this was open is skipped. */
+const RST_N={days:'Today',today:'Today settings',weeks:'Plan',cal:'Calendar',food:'Food',sleep:'Sleep',gym:'Gym',tasks:'Tasks',habits:'Streaks',journal:'Journal',mood:'Mood',notes:'Notes',body:'Body',tools:'Tools',goals:'Goals',alter:'Alter',media:'Media',sheet:'Spreadsheet copy',sys:'App settings',push:'Notifications',health:'Health'};
+const rstName=k=>RST_N[k]||k.charAt(0).toUpperCase()+k.slice(1);
+const rstSkip=p=>PLAIN.test(p)||p===DELP||/^gym\/active$/.test(p);/* made by the app itself, or only true at the time */
+function rstRead(txt){let j;try{j=JSON.parse(txt)}catch(e){throw new Error('That is not a backup file from this app')}
+  const rows=j&&j.app==='dylans-system'&&Array.isArray(j.rows)?j.rows:null;if(!rows||!rows.length||!rows.every(r=>r&&typeof r.path==='string'&&r.data!==undefined))throw new Error('That is not a backup file from this app');
+  return {at:j.at,rows:rows.filter(r=>r.data!=null&&!rstSkip(r.path))}}
+function nxRestore(){openSheet('restore from file',`<p class="dim" style="margin:0 0 14px;line-height:1.45">Pick a backup made with Export all data. You will see what is missing or different before anything changes.</p><label class="btn p" id="rsPick">Choose a file<input type="file" id="rsF" accept="application/json,.json" hidden></label>`);
+  $('rsF').onchange=async e=>{const f=e.target.files&&e.target.files[0];if(!f)return;e.target.value='';const say=t=>fieldMsg($('rsPick'),t);
+    if(!R||!ONLINE){say('Go online and sign in first');return}
+    try{const F=rstRead(await f.text());typingFlush();const now=new Map((await KV.list('')).map(r=>[r.path,r]));rstShow(F,now)}catch(x){say(x&&/backup file/.test(x.message)?x.message:'Could not compare the file. Check the connection and try again')}}}
+function rstShow(F,now){const G=new Map();let same=0;for(const r of F.rows){const n=now.get(r.path),k=r.path.split('/')[0];if(n&&stab(n.data)===stab(r.data)){same++;continue}if(!G.has(k))G.set(k,{miss:[],diff:[]});G.get(k)[n?'diff':'miss'].push(r)}
+  const day=F.at?new Date(F.at).toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'}):'an unknown date',L=[...G].sort((a,b)=>rstName(a[0]).localeCompare(rstName(b[0]))),n1=(n,w)=>n+' '+w;
+  openSheet('restore from file',`<p style="margin:0 0 4px">Backup from ${esc(day)}</p><p class="dim" style="margin:0 0 12px">${same} ${same===1?'item is':'items are'} the same in both.${L.length?'':' There is nothing to restore.'}</p>
+    ${L.map(([k,g])=>`<div class="rst"><b>${esc(rstName(k))}</b>${g.miss.length?`<label><input type="checkbox" data-rs="${esc(k)}|miss"><span>Put back ${n1(g.miss.length,'missing')}</span></label>`:''}${g.diff.length?`<label><input type="checkbox" data-rs="${esc(k)}|diff"><span>Replace ${n1(g.diff.length,'different')} with the backup</span></label>`:''}</div>`).join('')}
+    ${L.length?`<div class="bigbtns" style="margin-top:14px"><button class="btn" type="button" id="rsNo">Cancel</button><span style="flex:1"></span><button class="btn p" type="button" id="rsGo">Restore</button></div>`:''}`);
+  if(!L.length)return;$('rsNo').onclick=closeSheet;const go2=$('rsGo'),pickd=()=>[...$('sheetBody').querySelectorAll('[data-rs]:checked')].flatMap(i=>{const [k,w]=i.dataset.rs.split('|');return G.get(k)[w]});
+  $('sheetBody').onchange=()=>{const P=pickd();delete go2.dataset.arm;go2.textContent=P.length?`Restore ${P.length}`:'Restore'};
+  go2.onclick=async()=>{const P=pickd(),rep=P.filter(r=>now.has(r.path)).length;if(!P.length){fieldMsg(go2,'Tick what to restore first');return}
+    if(rep&&!go2.dataset.arm){go2.dataset.arm=1;go2.textContent=`Replace ${rep} now`;fieldMsg(go2,`${rep===1?'One newer copy':rep+' newer copies'} will be replaced. Tap again to go ahead, or export first to keep ${rep===1?'it':'them'}`);return}
+    go2.disabled=true;$('rsNo').disabled=true;$('sheetBody').querySelectorAll('[data-rs]').forEach(i=>i.disabled=true);let ok=0,un=false;const bad=[];
+    for(const r of P){go2.textContent=`${ok+bad.length+1} of ${P.length}`;const p=r.path,n=now.get(p);try{
+        if(waiting(p)||pendDel[p]){bad.push(p);continue}const at=n?await KV.cas(p,r.data,n.updated_at):await KV.add(p,r.data);if(!at){bad.push(p);continue}
+        if(DELD.m[p]){delete DELD.m[p];un=true}hadAdd(p);onRemote('UPDATE',p,r.data,at);ok++}catch(e){bad.push(p);nxErr(e,'restore')}}
+    if(un)save(DELP,DELD,true);
+    openSheet('restore from file',`<p style="margin:0 0 8px">${ok} ${ok===1?'item':'items'} restored.</p>${bad.length?`<p style="margin:0 0 8px">${bad.length} left as ${bad.length===1?'it was':'they were'}, because ${bad.length===1?'it':'they'} changed or could not be saved. Choose the file again to try once more.</p>`:''}<div class="bigbtns" style="margin-top:14px"><span style="flex:1"></span><button class="btn p" type="button" id="rsOk">Done</button></div>`);
+    $('rsOk').onclick=()=>{typingFlush();setTimeout(()=>location.reload(),400)}}}
 
 /* ---------- sub-pages: #stack/meds style links, and the Stack seg (Stack Protocols Meds) ---------- */
 const NX_SUB=window.NX_SUB={};

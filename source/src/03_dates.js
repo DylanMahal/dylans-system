@@ -8,7 +8,11 @@ const mins=d=>d.getHours()*60+d.getMinutes();
 const parseT=s=>{const m=String(s||'').match(/^(\d{1,2}):(\d{2})/);return m?(+m[1])*60+(+m[2]):null};
 const fmtM=m=>pad(Math.floor(m/60)%24)+':'+pad(m%60);
 const addDays=(s,n)=>{const d=new Date(s+'T12:00');d.setDate(d.getDate()+n);return ymd(d)};
-const nice=s=>new Date(s+'T12:00').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'});
+/* the app day (05:00 to 05:00) a moment belongs to */
+const appDay=t=>ymd(logical(new Date(t)));
+/* a date outside this year says which year it is */
+const otherY=s=>String(s).slice(0,4)!==String(logical().getFullYear())?{year:'numeric'}:{};
+const nice=s=>new Date(s+'T12:00').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',...otherY(s)});
 
 
 /* item names keep their stored text (habits link by name); dashes only change on screen */
