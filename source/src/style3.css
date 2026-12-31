@@ -572,3 +572,70 @@ main .panel:not(.fmeal)>.pb:first-child{padding-top:var(--sp)!important}
 #g-workout .exhead .rlchip{grid-column:2;grid-row:3}
 /* rest timer showing: room under the last set so the dock never hides it */
 @media (max-width:900px){body.resting main{padding-bottom:calc(196px + env(safe-area-inset-bottom))}}
+
+/* ======================================================================
+   GYM — one rhythm: 20px above and below every rule, 14px inside a block, both edges on the gutter
+   ====================================================================== */
+/* page content is exactly as wide as the top bar on every tablet */
+html body main{max-width:none}
+/* routines: stacked on a phone, one level row with the button on the right edge from 700px */
+#v-gym .rcard{gap:14px!important;padding:var(--sp) 0!important}
+#v-gym .rcard:hover{transform:none}
+#v-gym .rthumbs{margin:0!important}
+#v-gym .rsum{min-height:0!important}
+#v-gym .rcard>.btn{margin:0!important}
+#g-routines .ph2{margin:0 0 var(--sp)}
+#g-routines .ph2>.row{display:grid;grid-template-columns:1fr 1fr;gap:12px!important;width:100%}
+#g-routines .ph2 .btn{margin:0;min-width:0;min-height:44px}
+#g-routines .fold{margin:var(--sp) 0 12px}
+@media (min-width:700px){
+  #v-gym .rcard{display:grid!important;grid-template-columns:minmax(0,1fr) auto 168px;gap:14px 16px!important;align-items:center}
+  #v-gym .rcard[hidden]{display:none!important}
+  #v-gym .rcard>.rtop{display:contents}
+  #v-gym .rcard>.rtop>b{grid-area:1/1}
+  #v-gym .rcard>.rtop>.row{grid-area:1/2/4/3;gap:10px!important;align-items:center}
+  #v-gym .rcard>.rthumbs{grid-area:2/1}
+  #v-gym .rcard>.rsum{grid-area:3/1}
+  #v-gym .rcard>.btn{grid-area:1/3/4/4;width:100%}
+  #g-routines .ph2 .tag{display:block}
+  #g-routines .ph2>.row{grid-template-columns:168px 168px;gap:16px!important;width:auto}
+}
+/* calendar: the month and its arrows sit over the days, not at the far edges */
+#g-workout .gcal-h,#g-workout .gcal-g{max-width:420px;margin-left:auto;margin-right:auto}
+/* show all / load more: centred between its rules */
+#g-workout .rmore{width:100%;margin:0;padding:16px 0;text-align:center}
+/* history */
+#g-workout .ph2{margin:var(--sp) 0 0}
+#g-workout .wlist{gap:0;margin:0}
+#g-workout .wlist>.dim{margin:var(--sp) 0 0!important}
+#v-gym .wcard{padding:var(--sp) 0!important}
+/* stats: no doubled rules, rows flush with both edges */
+#g-stats>.panel:first-child,#g-stats>.statcards+.panel{border-top:0!important}
+#g-stats>.panel:first-child>.ph{padding-top:0!important}
+#g-stats #stP{border-bottom:0!important}
+#g-stats .ph:has(>.seg)>.tag,#g-stats>.row>.tag{position:relative;top:-4px}
+#v-gym .statcards>div>em{margin-left:0;padding-left:0}
+#v-gym .reclist>div,#v-gym .reclist>button{padding-left:0;padding-right:0}
+#g-exercises .pickx{padding-left:0;padding-right:0}
+#g-exercises>.row:first-child{margin-bottom:12px!important}
+@media (min-width:700px){
+  /* six readings make two rows of three, five make one row */
+  #v-gym .statcards{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+  #v-gym .statcards:has(>div:nth-child(5):last-child){grid-template-columns:repeat(5,minmax(0,1fr))!important}
+  #v-gym .statcards>div:last-child:nth-child(n):nth-child(n){grid-column:auto}
+  #v-gym .statcards>div:nth-child(n){border-right:1px solid var(--hair)!important;padding:16px 20px!important}
+  #v-gym .statcards:not(:has(>div:nth-child(5):last-child))>div:nth-child(3n+1),#v-gym .statcards>div:nth-child(n):first-child{padding-left:0!important}
+  #v-gym .statcards:not(:has(>div:nth-child(5):last-child))>div:nth-child(3n),#v-gym .statcards>div:nth-child(n):last-child{border-right:0!important;padding-right:0!important}
+  #g-stats .e1grid{grid-template-columns:1fr 1fr!important;gap:var(--sp) 32px!important}
+  #g-stats .e1grid:has(>:nth-child(3):last-child){grid-template-columns:repeat(3,minmax(0,1fr))!important}
+  #g-stats>.statsplit{column-gap:32px}
+}
+/* five readings on an upright tablet: three over two, both rows edge to edge */
+@media (min-width:700px) and (max-width:1099px){
+  #v-gym .statcards:has(>div:nth-child(5):last-child){grid-template-columns:repeat(6,minmax(0,1fr))!important}
+  #v-gym .statcards:has(>div:nth-child(5):last-child)>div:nth-child(n):nth-child(n){grid-column:span 2}
+  #v-gym .statcards:has(>div:nth-child(5):last-child)>div:nth-child(n+4):nth-child(n){grid-column:span 3}
+  #v-gym .statcards:has(>div:nth-child(5):last-child)>div:nth-child(3){border-right:0!important;padding-right:0!important}
+  #v-gym .statcards:has(>div:nth-child(5):last-child)>div:nth-child(4){padding-left:0!important}
+}
+@media (min-width:1100px){#g-stats .e1grid:has(>:nth-child(4)){grid-template-columns:repeat(4,minmax(0,1fr))!important}}
