@@ -50,9 +50,24 @@ async function msearch(k,q){q=q.trim();if(!q)return [];const r=await msearch1(k,
 async function msearch1(k,q){const errs=[];
   let ok=false;for(const s of MCHAIN[k]){try{const r=await MSRC[s](k,q);if(r.length)return r;ok=true}catch(e){errs.push(s+': '+e.message)}}
   MSEARCH_ERR=errs.join(' ');return ok?[]:null}
+/* TV series: episodes live in it.eps as 'SxE' -> {r,note,d}; being in there means watched, d is the day (null when bulk-marked) */
+const EPN={};
+const mTv=(k,it)=>k==='movies'&&it.kind==='series';
+function mVids(it,m){const ss={},nm={};(m.videos||[]).forEach(v=>{const a=+v.season,e=+(v.episode||v.number);if(a>0){ss[a]=(ss[a]||0)+1;if(e)nm[a+'x'+e]=v.name||v.title||''}});EPN[it.key]=nm;return ss}
+const tvSplit=x=>x.split('x').map(Number);
+const tvKeys=it=>Object.keys(it.eps||{}).sort((a,b)=>{const A=tvSplit(a),B=tvSplit(b);return A[0]-B[0]||A[1]-B[1]});
+const tvTot=it=>Object.values(it.sEps||{}).reduce((a,n)=>a+ +n,0);
+/* every episode of every known season ticked */
+const tvAll=it=>tvTot(it)>0&&Object.entries(it.sEps).every(([a,n])=>{for(let e=1;e<=n;e++)if(!(it.eps||{})[a+'x'+e])return false;return true});
+const tvCnt=(it,n)=>Math.max(+(it.sEps||{})[n]||0,0,...tvKeys(it).map(tvSplit).filter(a=>a[0]===n).map(a=>a[1]));
+/* ['1x1','1x2','1x3','2x1'] -> 'S1 E1 to 3, S2 E1' */
+function tvLab(xs){const by={};xs.forEach(x=>{const [a,e]=tvSplit(x);(by[a]=by[a]||[]).push(e)});
+  return Object.entries(by).map(([a,es])=>{const runs=[];es.sort((x,y)=>x-y).forEach(e=>{const l=runs[runs.length-1];if(l&&e===l[1]+1)l[1]=e;else runs.push([e,e])});
+    return `S${a} E`+runs.map(([x,y])=>x===y?x:y===x+1?x+', '+y:x+' to '+y).join(', ')}).join(', ')}
+const tvDays=it=>{const o={};tvKeys(it).forEach(x=>{const d=it.eps[x].d;if(d)(o[d]=o[d]||[]).push(x)});return o};
 /* fill in details (genres, director, runtime, synopsis) for a film after it's picked */
 async function menrich(k,it){if(k!=='movies'||it.src!=='imdb')return;try{const t=it.kind==='series'?'series':'movie';const j=await mfetch(`https://v3-cinemeta.strem.io/meta/${t}/${it.id}.json`);const m=j.meta||{};
-  const cur=MEDIA[k].items[it.key];if(!cur)return;Object.assign(cur,{genres:m.genres||m.genre||cur.genres||[],by:[].concat(m.director||[]).join(', ')||(m.cast||[]).slice(0,3).join(', '),syn:m.description||cur.syn,dur:parseInt(m.runtime)||cur.dur,mal:m.imdbRating?+m.imdbRating:cur.mal});if(t==='series'){const ss={};(m.videos||[]).forEach(v=>{if(+v.season>0)ss[v.season]=(ss[v.season]||0)+1});if(Object.keys(ss).length)cur.sEps=ss;else cur.sEps=cur.sEps||{}}
+  const cur=MEDIA[k].items[it.key];if(!cur)return;Object.assign(cur,{genres:m.genres||m.genre||cur.genres||[],by:[].concat(m.director||[]).join(', ')||(m.cast||[]).slice(0,3).join(', '),syn:m.description||cur.syn,dur:parseInt(m.runtime)||cur.dur,mal:m.imdbRating?+m.imdbRating:cur.mal});if(t==='series'){const ss=mVids(cur,m);if(Object.keys(ss).length)cur.sEps=ss;else cur.sEps=cur.sEps||{}}
   saveMedia(k)}catch(e){}}
 
 /* ---- shell ---- */
@@ -70,8 +85,8 @@ function mCard(k,it){const max=MK[k].stars;const prog=it.total?Math.min(100,(it.
   return `<button type="button" class="mcard" data-mkey="${esc(it.key)}">${poster(it)}${it.fav?'<i class="mfav">♥</i>':''}${it.series?'<i class="mser">Series</i>':''}<span class="mst st-${it.st}"></span>${it.rating!=null&&it.rating!==''?`<span class="mrate">${stars(it.rating,max)}</span>`:''}${prog!=null&&it.st!=='done'?`<span class="mbar"><i style="width:${prog}%"></i></span>`:''}<span class="mt">${esc(it.title)}</span></button>`}
 /* library: one collapsible section per status (MyAniList style) instead of filter chips */
 function mRow(k,it){const K=MK[k],max=K.stars,p=+it.prog||0;
-  const sub=it.series&&it.parts&&it.parts.length?`Whole series ${it.parts.length} parts`:k==='movies'?(it.kind==='series'?'Series':'Film')+(it.year?' '+it.year:''):k==='games'?esc(String(it.year||'')):it.st==='cur'||(it.st==='hold'||it.st==='drop')&&p?`${p} / ${it.total||'?'} ${K.units}`:it.total===1&&it.kind?esc(it.kind[0].toUpperCase()+it.kind.slice(1)):it.total?`${it.total} ${K.units} total`:it.kind?esc(it.kind):'';
-  const pr=it.total&&it.st!=='done'&&p?Math.min(100,p/it.total*100):null;
+  const sub=it.series&&it.parts&&it.parts.length?`Whole series ${it.parts.length} parts`:mTv(k,it)&&it.st!=='done'&&tvKeys(it).length?`${tvLab(tvKeys(it).slice(-1))}${tvTot(it)?`, ${tvKeys(it).length} of ${tvTot(it)} episodes`:''}`:k==='movies'?(it.kind==='series'?'Series':'Film')+(it.year?' '+it.year:''):k==='games'?esc(String(it.year||'')):it.st==='cur'||(it.st==='hold'||it.st==='drop')&&p?`${p} / ${it.total||'?'} ${K.units}`:it.total===1&&it.kind?esc(it.kind[0].toUpperCase()+it.kind.slice(1)):it.total?`${it.total} ${K.units} total`:it.kind?esc(it.kind):'';
+  const tt=mTv(k,it)?tvTot(it):it.total,pp=mTv(k,it)?tvKeys(it).length:p,pr=tt&&it.st!=='done'&&pp?Math.min(100,pp/tt*100):null;
   return `<button type="button" class="mrow" data-mkey="${esc(it.key)}">${poster(it,'mrp')}<span class="mri"><b>${esc(it.title)}</b><span class="mrs">${sub}</span>${it.rating!=null&&it.rating!==''?`<span class="mrr">${max===10?'★ '+kgs(it.rating):stars(it.rating,max)}</span>`:''}${it.fav?'<span class="mrf">♥</span>':''}${pr!=null?`<span class="mrb"><i style="width:${pr}%"></i></span>`:''}</span></button>`}
 function mLibrary(k){const all=mItems(k);const q=norm(MFILT.q||'');let shut={};try{shut=JSON.parse(LS.get('mshut')||'{}')}catch(e){}
   const list=all.filter(x=>!q||norm(x.title).includes(q)).sort((a,b)=>(b.upd||'')>(a.upd||'')?1:-1);
@@ -170,7 +185,7 @@ function mAdd(k){const canSer=k==='anime'||k==='manga';let ser=canSer&&LS.get('m
     $('msRes').innerHTML='<div class="ma-empty">Searching…</div>';const r=await msearch(k,q);if(my!==mAdd.seq||!$('msRes'))return;if(r===null){$('msRes').innerHTML=`<div class="ma-empty">Search unavailable. Add it manually.</div>`;return}last=r;draw()},k==='anime'?90:350)};
   setTimeout(()=>$('msQ')&&$('msQ').focus(),200);
   if(canSer)$('msMode').onclick=e=>{const b=e.target.closest('[data-mode]');if(!b)return;ser=b.dataset.mode==='1';LS.set('maser',ser?'1':'0');$('msMode').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));$('msHint').hidden=!ser;if(last.length)draw()};
-  const mk=(x,key)=>{const it={...x,key,st:k==='movies'?'done':'plan',prog:0,rating:null,added:DAYK,upd:new Date().toISOString(),log:[],tags:[]};delete it.score;it.mal=x.score;return it};
+  const mk=(x,key)=>{const it={...x,key,st:k==='movies'&&x.kind!=='series'?'done':'plan',prog:0,rating:null,added:DAYK,upd:new Date().toISOString(),log:[],tags:[]};delete it.score;it.mal=x.score;return it};
   $('msRes').onclick=async e=>{const b=e.target.closest('[data-i]');if(!b||b.classList.contains('busy'))return;const x=last[+b.dataset.i];
     if(ser){b.classList.add('busy');b.querySelector('.ma-in').textContent='Building…';const f=await mFranchise(k,x);const key='ser'+(f?f.root:x.key);if(MEDIA[k].items[key])return mEntry(k,key);
       const it=mSeriesify(mk(x,key),f);MEDIA[k].items[key]=it;saveMedia(k);if(k==='anime')menrichAni(k,it);flash(f?'series_added_'+f.parts.length+'_parts':'series_added');return mEntry(k,key,true)}
@@ -188,11 +203,13 @@ function rateSync(box,v){const has=v!=null&&!isNaN(v),mx=+box.dataset.max||10,lo
 const rateVal=box=>box&&box.dataset.v!==''?+box.dataset.v:null;
 
 /* ---- entry sheet ---- */
-function mEntry(k,key,fresh){const it=MEDIA[k].items[key];if(!it)return;const max=MK[k].stars;const K=MK[k];const tvS=k==='movies'&&it.kind==='series';const sns=tvS?[...new Set([...Object.keys(it.sEps||{}),...Object.keys(it.seasons||{})].map(Number))].sort((a,b)=>a-b):[];
+function mEntry(k,key,fresh){const it=MEDIA[k].items[key];if(!it)return;const max=MK[k].stars;const K=MK[k];const tvS=mTv(k,it);const sns=tvS?[...new Set([...Object.keys(it.sEps||{}),...Object.keys(it.seasons||{})].map(Number))].sort((a,b)=>a-b):[];
   if(tvS&&!it.sEps&&it.src==='imdb'&&!mEntry.busy){mEntry.busy=1;menrich(k,it).finally(()=>{mEntry.busy=0;if(!MEDIA[k].items[key].sEps)MEDIA[k].items[key].sEps={};if($('sheet').classList.contains('on')&&mEntry.cur===key)mEntry(k,key)})}
-  const keep=$('sheet').classList.contains('on')&&mEntry.cur===key?$('sheetBody').scrollTop:0;mEntry.cur=key;
+  const same=$('sheet').classList.contains('on')&&mEntry.cur===key,keep=same?$('sheetBody').scrollTop:0;mEntry.cur=key;
+  if(tvS&&(!same||mEntry.sn===undefined)){mEntry.ep=null;const nx=sns.find(n=>{for(let e=1;e<=tvCnt(it,n);e++)if(!(it.eps||{})[n+'x'+e])return true;return false});mEntry.sn=sns.length?(it.st==='done'?null:nx||null):undefined}
+  if(tvS&&it.sEps)tvNames(it);
   const persist=()=>{it.upd=new Date().toISOString();saveMedia(k);if(cur==='media')renderMedia()};
-  const SH={cur:K.ing,done:'Completed',plan:'Planned',hold:'On hold',drop:'Dropped'};const lg=it.log||[];
+  const SH={cur:K.ing,done:'Completed',plan:'Planned',hold:'On hold',drop:'Dropped'};const lg=it.log||[];const tvD=tvS?Object.entries(tvDays(it)).sort((a,b)=>a[0]<b[0]?1:-1):[];
   const prog=+it.prog||0,pct=it.total?Math.min(100,Math.round(prog/it.total*100)):null;
   const src=it.src==='imdb'?'IMDb':it.src==='mal'?'MAL':it.src==='anilist'?'AniList':it.src==='kitsu'?'Kitsu':'Score';
   const sw=(id,on,l,sub)=>`<label class="me-row"><span class="me-l">${l}${sub?`<small>${sub}</small>`:''}</span><input type="checkbox" class="me-sw" id="${id}"${on?' checked':''}></label>`;
@@ -205,24 +222,32 @@ function mEntry(k,key,fresh){const it=MEDIA[k].items[key];if(!it)return;const ma
     <div class="me-pills">${it.mal?`<span class="me-pill">${src} <b class="num">${it.mal}</b></span>`:''}${it.url?`<a class="me-pill" href="${esc(it.url)}" target="_blank" rel="noopener">Open ↗</a>`:''}</div></div></div></div>
   <div class="me-seg" id="meSt">${MSTAT(k).map(([s])=>`<button type="button" data-st="${s}" aria-pressed="${it.st===s}">${esc(SH[s][0].toUpperCase()+SH[s].slice(1))}</button>`).join('')}</div>
   <div class="tes-lab">${tvS?'Overall rating':'Your rating'}</div><div class="me-card me-pad">${rateCtl('meRate',it.rating,false,max)}</div>
-  ${tvS?`<div class="tes-lab">Seasons <span class="num">${sns.length||''}</span></div><div class="me-card">${sns.map(n=>`<div class="me-sn"><div class="me-snh"><b>Season ${n}</b><span>${(it.sEps||{})[n]?it.sEps[n]+' episodes':''}</span></div>${rateCtl('meSn'+n,((it.seasons||{})[n]||{}).r,true)}</div>`).join('')||`<div class="me-sn me-snload">${it.sEps?'No season list found.':'Loading seasons…'}</div>`}<button type="button" class="tes-add" id="meSnAdd">${MSVG('<path d="M12 5v14M5 12h14"/>')} Add season</button></div>`:''}
+  ${tvS?`<div class="tes-lab">Seasons <span class="num">${sns.length||''}</span></div><div class="me-card">${sns.map(n=>tvSeason(it,n)).join('')||`<div class="me-sn me-snload">${it.sEps?'No season list found.':'Loading seasons…'}</div>`}<button type="button" class="tes-add" id="meSnAdd">${MSVG('<path d="M12 5v14M5 12h14"/>')} Add season</button></div>`:''}
   ${K.unit?`<div class="tes-lab">Progress</div><div class="me-card me-pad"><div class="me-prow"><button class="me-step" type="button" data-pg="-1" aria-label="Minus one">−</button><div class="me-pv"><input class="num" id="mePg" value="${prog||''}" placeholder="0" inputmode="numeric" aria-label="Progress"><span>/</span><input class="num" id="meTot" value="${it.total||''}" placeholder="?" inputmode="numeric" aria-label="Total"></div><button class="me-step p" type="button" data-pg="1">+1</button></div>
     <div class="me-bar"><i style="width:${pct||0}%"></i></div><div class="me-psub"><span>${K.units}</span><span class="num">${pct!=null?pct+'%':''}</span></div></div>`:''}
   ${it.series&&it.parts&&it.parts.length?`<div class="tes-lab">Included <span class="num">${it.parts.length}</span></div><div class="me-card">${it.parts.map((p,i)=>`<div class="me-row me-part"><i class="num">${i+1}</i><span class="me-l">${esc(p.t)}<small>${[p.y,p.f].filter(Boolean).map(esc).join(' ')}</small></span><span class="me-v num">${p.n?p.n+' '+(K.unit||''):''}</span></div>`).join('')}</div>`:''}
   <div class="tes-lab">Details</div><div class="me-card">${dateRow('meS','Started',it.start)}${dateRow('meF','Finished',it.fin)}${sw('meFav',it.fav,'Favourite')}${k==='anime'||k==='manga'?sw('meSer',it.series,'Whole series','One rating covering every season'):''}</div>
   <div class="tes-lab">Review</div><div class="me-card"><textarea class="me-ta" id="meRev" rows="4" placeholder="What did you think?">${esc(it.review||'')}</textarea><input class="me-tags" id="meTags" value="${esc((it.tags||[]).join(', '))}" placeholder="Tags, comma separated"></div>
   ${epBlock(k,it)}
-  <div class="tes-lab">Diary <span class="num">${lg.length}</span></div><div class="me-card">${lg.map((l,i)=>`<div class="me-row"><span class="me-l">${esc(nice(l.d))}${l.re?`<small>re${K.verb}</small>`:''}</span><span class="me-v">${l.r!=null&&l.r!==''?stars(l.r,max):''}</span><button type="button" class="tes-clr" data-ldi="${i}" aria-label="Delete">${MSVG('<path d="M7 7l10 10M17 7L7 17"/>')}</button></div>`).join('')}
-    ${dateRow('meLd','Date','')}${sw('meRe',lg.length,'Re'+K.verb)}<button type="button" class="tes-add" id="meLog">${MSVG('<path d="M12 5v14M5 12h14"/>')} Log ${K.verb==='watch'?'watched':'read'}</button></div>
+  <div class="tes-lab">Diary <span class="num">${lg.length+tvD.length}</span></div><div class="me-card">${tvD.map(([d,xs])=>`<div class="me-row"><span class="me-l">${esc(nice(d))}<small>${tvLab(xs)}</small></span></div>`).join('')}${tvS&&!tvD.length&&!lg.length?'<div class="me-hint">Episodes you tick are added here by date.</div>':''}${lg.map((l,i)=>`<div class="me-row"><span class="me-l">${esc(nice(l.d))}${l.re?`<small>re${K.verb}</small>`:''}</span><span class="me-v">${l.r!=null&&l.r!==''?stars(l.r,max):''}</span><button type="button" class="tes-clr" data-ldi="${i}" aria-label="Delete">${MSVG('<path d="M7 7l10 10M17 7L7 17"/>')}</button></div>`).join('')}
+    ${tvS&&it.st!=='done'?'':`${dateRow('meLd','Date',it.fin&&!lg.some(l=>l.d===it.fin)?it.fin:DAYK)}${sw('meRe',lg.length||tvS&&(it.fin||tvKeys(it).length),'Re'+K.verb)}<button type="button" class="tes-add" id="meLog">${MSVG('<path d="M12 5v14M5 12h14"/>')} Log ${K.verb==='watch'?'watched':'read'}</button>`}</div>
   ${it.syn?`<details class="me-syn"><summary>Synopsis</summary><p>${esc(it.syn)}</p></details>`:''}
   <div class="tes-foot"><button class="tes-del" type="button" id="meDel">Remove</button><span style="flex:1"></span><button class="btn p tes-save" type="button" id="meOk">Done</button></div></div>`);
   const sb=$('sheetBody');if(keep)sb.scrollTop=keep;
   ['mePg','meTot','meEpN'].forEach(id=>{const el=$(id);if(el)el.onfocus=()=>setTimeout(()=>el.select(),0)});
+  /* tick an episode: first one starts the show, last one finishes it */
+  const mark=(x,patch)=>{const had=(it.eps||{})[x];it.eps={...(it.eps||{}),[x]:{r:null,note:'',d:DAYK,...(had||{}),...patch}};if(had)return;const d=it.eps[x].d;
+    if(it.st==='plan'||!it.st)it.st='cur';if(d&&!it.start)it.start=d;
+    if(it.st==='cur'&&tvAll(it)){it.st='done';if(d&&!it.fin)it.fin=d;flash('completed')}};
+  /* an episode's day changed: move the start/finish that came from it */
+  const redate=was=>{const ds=Object.keys(tvDays(it)).sort();if(!was||!ds.length)return;if(it.start===was)it.start=ds[0];if(it.fin===was)it.fin=ds[ds.length-1]};
+  const unmark=x=>{const was=it.eps[x].d,full=tvAll(it);delete it.eps[x];if(mEntry.ep===x)mEntry.ep=null;
+    if(full&&it.st==='done'&&!tvAll(it)){it.st='cur';if(it.fin===was)it.fin=''}redate(was)};
   sb.onclick=async e=>{if(e.target.classList.contains('me-in')){try{e.target.showPicker()}catch(x){}return}const b=e.target.closest('button');if(!b)return;
     if(b.dataset.st){it.st=b.dataset.st;if(it.st==='done'&&it.total)it.prog=it.total;persist();mEntry(k,key);if(it.st==='done')flash('completed');return}
     if(b.dataset.rate!=null){it.rating=b.dataset.rate===''?null:+b.dataset.rate;if((it.log||[]).length)it.log[it.log.length-1].r=it.rating;persist();mEntry(k,key);return}
     if(b.dataset.pg){it.prog=Math.max(0,(+it.prog||0)+ +b.dataset.pg);if(it.total&&it.prog>=it.total){it.prog=+it.total;if(it.st!=='done'){it.st='done';flash('completed');burst(innerWidth/2,innerHeight/2,80)}}else if(it.st==='plan'||!it.st){it.st='cur'}persist();mEntry(k,key);return}
-    if(b.id==='meLog'){const d=$('meLd').value;if(!d){flash('pick_a_date');try{$('meLd').showPicker()}catch(x){$('meLd').focus()}return}it.log=[...(it.log||[]),{d,r:it.rating,re:$('meRe').checked}];if(it.st!=='done'){it.st='done'}persist();flash('logged');mEntry(k,key);return}
+    if(b.id==='meLog'){const d=$('meLd').value;if(!d){flash('pick_a_date');try{$('meLd').showPicker()}catch(x){$('meLd').focus()}return}it.log=[...(it.log||[]),{d,r:it.rating,re:$('meRe').checked}];if(it.st!=='done'){it.st='done'}if(!it.fin)it.fin=d;persist();flash('logged');mEntry(k,key);return}
     if(b.dataset.ldi!=null){it.log.splice(+b.dataset.ldi,1);persist();mEntry(k,key);return}
     if(b.dataset.li){if(b.dataset.li==='new'){const n=prompt('List name?');if(!n)return;MEDIA[k].lists=[...(MEDIA[k].lists||[]),{id:rid(),name:n.trim(),keys:[key]}]}else{const l=MEDIA[k].lists.find(x=>x.id===b.dataset.li);l.keys=l.keys.includes(key)?l.keys.filter(x=>x!==key):[...l.keys,key]}persist();mEntry(k,key);return}
     if(b.id==='meDel'){if(!b.dataset.arm){b.dataset.arm=1;b.classList.add('arm');b.textContent='Tap again to remove';return}delete MEDIA[k].items[key];(MEDIA[k].lists||[]).forEach(l=>l.keys=l.keys.filter(x=>x!==key));saveMedia(k);closeSheet();renderMedia();return}
@@ -230,10 +255,18 @@ function mEntry(k,key,fresh){const it=MEDIA[k].items[key];if(!it)return;const ma
     if(b.dataset.epd){if(!b.dataset.arm){b.dataset.arm=1;b.classList.add('arm');return}delete it.eps[b.dataset.epd];persist();mEntry(k,key);return}
     if(b.id==='meEpSave'){const n=parseInt($('meEpN').value);if(!(n>0)){flash('which_'+EPU(k));return}const r=rateVal(sb.querySelector('[data-rc="meEpR"]')),note=$('meEpNote').value.trim();
       it.eps={...(it.eps||{}),[n]:{r,note,d:((it.eps||{})[n]||{}).d||DAYK}};if(K.unit&&(+it.prog||0)<n&&(!it.total||n<=it.total)){it.prog=n;if(it.st==='plan'||!it.st){it.st='cur'}}persist();flash(EPU(k)+'_'+n+'_saved');mEntry(k,key);setTimeout(()=>{const el=$('meEpList');el&&el.scrollIntoView({block:'center'})},60);return}
+    const D=b.dataset;
+    if(D.snx){mEntry.sn=mEntry.sn===+D.snx?null:+D.snx;mEntry.ep=null;mEntry(k,key);return}
+    if(D.epx){mEntry.ep=mEntry.ep===D.epx?null:D.epx;mEntry(k,key);return}
+    if(D.ept){const o=(it.eps||{})[D.ept];if(o&&(mHas(o.r)||o.note)){mEntry.ep=D.ept;mEntry(k,key);return}
+      if(o)unmark(D.ept);else{mark(D.ept,{});mEntry.ep=D.ept}persist();mEntry(k,key);return}
+    if(D.epr){if((mHas(it.eps[D.epr].r)||it.eps[D.epr].note)&&!D.arm){D.arm=1;b.textContent='Tap again, this clears the rating';return}unmark(D.epr);persist();mEntry(k,key);return}
+    if(D.sna){if(!D.arm){D.arm=1;b.textContent='Tap again to mark them all';return}for(let e=1;e<=tvCnt(it,+D.sna);e++)if(!(it.eps||{})[D.sna+'x'+e])mark(D.sna+'x'+e,{d:null});persist();mEntry(k,key);return}
+    if(D.snp){const x=D.snp+'x'+(tvCnt(it,+D.snp)+1);mark(x,{});mEntry.ep=x;persist();mEntry(k,key);return}
     if(b.id==='meSnAdd'){const n=Math.max(0,...sns)+1;it.seasons={...(it.seasons||{}),[n]:{r:null}};persist();mEntry(k,key);return}if(b.id==='meOk'){closeSheet()}};
   const toSer=async el=>{if(el.checked){const row=el.closest('.me-row');row.classList.add('busy');const f=await mFranchise(k,it);mSeriesify(it,f,true);flash(f?'series_'+f.parts.length+'_parts':'whole_series')}else{Object.assign(it,it.single||{title:mClean(it.title)});it.series=false;delete it.parts;delete it.single}persist();mEntry(k,key)};
   let tt=null;const deb=e=>{const id=e.target.id;clearTimeout(tt);tt=setTimeout(()=>{
-    if(id==='mePg'){it.prog=+e.target.value||0;if(it.prog>0&&(it.st==='plan'||!it.st)){it.st='cur'}}if(id==='meTot'){it.total=+e.target.value||null}if(id==='meRev')it.review=e.target.value;
+    if(id==='mePg'){it.prog=+e.target.value||0;if(it.prog>0&&(it.st==='plan'||!it.st)){it.st='cur'}}if(id==='meTot'){it.total=+e.target.value||null}if(id==='meRev')it.review=e.target.value;if(id==='meXn'){const x=e.target.dataset.x;if(!(it.eps||{})[x]&&!e.target.value.trim())return;mark(x,{note:e.target.value.trim()});tvSync(it,x)}
     if(id==='meTags')it.tags=e.target.value.split(',').map(x=>x.trim()).filter(Boolean);persist()},400)};
   const liveBar=()=>{const pv=+($('mePg')||{}).value||0,tv=+($('meTot')||{}).value||0,bar=sb.querySelector('.me-bar i'),pc=sb.querySelector('.me-psub .num');if(!bar)return;const x=tv?Math.min(100,Math.round(pv/tv*100)):0;bar.style.width=x+'%';if(pc)pc.textContent=tv?x+'%':''};
   const progDone=()=>{clearTimeout(tt);const pv=+$('mePg').value||0,tv=+$('meTot').value||0;it.total=tv||null;it.prog=pv;if(tv&&pv>=tv){it.prog=tv;if(it.st!=='done'){it.st='done';flash('completed')}}else if(pv>0&&(it.st==='plan'||!it.st))it.st='cur';persist();mEntry(k,key)};
@@ -241,12 +274,30 @@ function mEntry(k,key,fresh){const it=MEDIA[k].items[key];if(!it)return;const ma
   sb.oninput=e=>{const t=e.target;if(t.id==='mePg'||t.id==='meTot')liveBar();if(t.classList.contains('me-slider')){rateSync(t.closest('.me-rate'),+t.value);return}if(t.classList.contains('me-rnum')||t.type==='checkbox'||t.type==='date'||t.id==='meEpN'||t.id==='meEpNote')return;deb(e)};
   sb.onchange=e=>{const t=e.target;
     if(t.classList.contains('me-slider')||t.classList.contains('me-rnum')){const box=t.closest('.me-rate');let v=t.classList.contains('me-rnum')?(t.value.trim()===''?null:parseFloat(t.value.replace(',','.'))):+t.value;if(v!=null){const mx=+box.dataset.max||10;v=isNaN(v)?null:Math.min(mx,Math.max(mx===10?1:.5,Math.round(v*10)/10))}rateSync(box,v);
-      if(box.dataset.rc==='meRate'){it.rating=v;if((it.log||[]).length)it.log[it.log.length-1].r=v;persist()}else if(box.dataset.rc.startsWith('meSn')){const n=box.dataset.rc.slice(4);it.seasons={...(it.seasons||{}),[n]:{...((it.seasons||{})[n]||{}),r:v}};persist()}return}
+      if(box.dataset.rc==='meRate'){it.rating=v;if((it.log||[]).length)it.log[it.log.length-1].r=v;persist()}else if(box.dataset.rc==='meXr'){const x=mEntry.ep;const nw=!(it.eps||{})[x];if(v==null&&nw)return;mark(x,{r:v});persist();if(nw)mEntry(k,key);else tvSync(it,x)}else if(box.dataset.rc.startsWith('meSn')){const n=box.dataset.rc.slice(4);it.seasons={...(it.seasons||{}),[n]:{...((it.seasons||{})[n]||{}),r:v}};persist()}return}
     if(t.id==='meS'||t.id==='meF'){it[t.id==='meS'?'start':'fin']=t.value;persist();mEntry(k,key);return}
     if(t.id==='meLd'){const v=t.closest('.me-row').querySelector('.me-v');v.textContent=t.value?nice(t.value):'None';return}
+    if(t.id==='meXd'){if(t.value){const x=mEntry.ep,was=((it.eps||{})[x]||{}).d;mark(x,{d:t.value});redate(was);persist()}mEntry(k,key);return}
     if(t.id==='meFav'){it.fav=t.checked;persist();return}
     if(t.id==='meSer'){toSer(t);return}
     if(t.id==='mePg'||t.id==='meTot'){progDone();return}if(t.id==='meRev'||t.id==='meTags')deb(e)}}
+
+/* ---- TV seasons: collapsible season, tick + rate each episode ---- */
+const TICK=MSVG('<path d="M5 12.5l4.5 4.5L19 7.5"/>');
+const tvName=(it,x)=>(EPN[it.key]||{})[x]||'Episode '+tvSplit(x)[1];
+function tvRow(it,x){const o=(it.eps||{})[x],nm=tvName(it,x);return `<div class="tv-ep${o?' seen':''}" data-tvr="${x}"><button type="button" class="tv-tick" data-ept="${x}" aria-pressed="${!!o}" aria-label="Watched episode ${tvSplit(x)[1]}">${TICK}</button><button type="button" class="tv-m" data-epx="${x}" aria-expanded="${mEntry.ep===x}"><b class="num">${tvSplit(x)[1]}</b><span class="tv-n">${esc(nm)}</span>${o&&o.note?'<span class="tv-note">✎</span>':''}<span class="tv-r num">${o&&mHas(o.r)?fmtR(o.r):o?'Rate':''}</span></button></div>`}
+const tvSub=(it,n)=>{const c=tvCnt(it,n),w=tvKeys(it).filter(x=>tvSplit(x)[0]===n).length;return c?`${w} / ${c} episodes`:''};
+function tvEdit(it,x){const o=(it.eps||{})[x]||{},d=(it.eps||{})[x]?o.d:DAYK;return `<div class="tv-ed">${rateCtl('meXr',o.r,true)}<textarea class="me-ta" id="meXn" data-x="${x}" rows="2" placeholder="Thoughts on this episode">${esc(o.note||'')}</textarea>
+  <label class="me-row"><span class="me-l">Watched</span><span class="me-v${d?'':' none'}">${d?esc(nice(d)):'No date'}</span><input type="date" class="me-in" id="meXd" value="${d||''}"></label>${(it.eps||{})[x]?`<button type="button" class="tv-x" data-epr="${x}">Mark as not watched</button>`:''}</div>`}
+function tvSeason(it,n){const c=tvCnt(it,n),open=mEntry.sn===n,r=((it.seasons||{})[n]||{}).r,w=tvKeys(it).filter(x=>tvSplit(x)[0]===n).length,known=+(it.sEps||{})[n]>0;
+  return `<div class="me-sn tv-sn"><button type="button" class="tv-h" data-snx="${n}" aria-expanded="${open}"><span class="tv-t"><b>Season ${n}</b><small data-tvs="${n}">${tvSub(it,n)}</small></span>${mHas(r)?`<span class="tv-r num">${fmtR(r)}</span>`:''}${MSVG('<path d="M9 6l6 6-6 6"/>')}</button>
+  ${open?`<div class="tv-eps">${[...Array(c)].map((_,i)=>{const x=n+'x'+(i+1);return tvRow(it,x)+(mEntry.ep===x?tvEdit(it,x):'')}).join('')}</div>${known?(w<c?`<button type="button" class="tv-x" data-sna="${n}">Mark whole season watched</button>`:''):`<button type="button" class="tv-x" data-snp="${n}">Add episode ${c+1}</button>`}<div class="tv-sr"><span>Season rating</span>${rateCtl('meSn'+n,r,true)}</div>`:''}</div>`}
+/* repaint one row in place so an open slider or note keeps its focus */
+function tvSync(it,x){const row=document.querySelector(`[data-tvr="${x}"]`);if(row)row.outerHTML=tvRow(it,x);const n=tvSplit(x)[0],h=document.querySelector(`[data-tvs="${n}"]`);if(h)h.textContent=tvSub(it,n)}
+/* episode names come from the same place as the season list; fetched once per visit, never saved */
+async function tvNames(it){if(it.src!=='imdb'||EPN[it.key])return;EPN[it.key]={};try{const j=await mfetch(`https://v3-cinemeta.strem.io/meta/series/${it.id}.json`);const ss=mVids(it,j.meta||{}),c=MEDIA.movies.items[it.key];
+  if(c&&Object.keys(ss).length&&JSON.stringify(ss)!==JSON.stringify(c.sEps)){c.sEps=ss;saveMedia('movies')}
+  if(mEntry.cur===it.key)document.querySelectorAll('[data-tvr]').forEach(r=>{r.querySelector('.tv-n').textContent=tvName(it,r.dataset.tvr)})}catch(e){delete EPN[it.key]}}
 
 /* ---- per-episode / per-chapter ratings + notes ---- */
 const EPU=k=>k==='anime'?'episode':'chapter';
@@ -256,9 +307,10 @@ function epBlock(k,it){if(k==='movies'||k==='games')return '';const U=EPU(k),eps
   ${rateCtl('meEpR',null,true)}<textarea class="me-ta" id="meEpNote" rows="2" placeholder="Thoughts on this ${U}…"></textarea><div class="me-epsave"><button class="btn p tes-save" type="button" id="meEpSave">Save ${U}</button></div></div>
   <div class="me-card eplist" id="meEpList"${ns.length?'':' hidden'}>${ns.map(n=>{const e=eps[n];return `<div class="me-row"><button type="button" class="epmain" data-epo="${n}"><b class="num">${U==='episode'?'EP':'CH'} ${n}</b>${e.r!=null&&e.r!==''?`<span class="epr num">${fmtR(e.r)}</span>`:''}<span class="dim">${esc((e.note||'').slice(0,90))}${(e.note||'').length>90?'…':''}</span></button><button class="tes-clr" type="button" data-epd="${n}" aria-label="Delete">${MSVG('<path d="M7 7l10 10M17 7L7 17"/>')}</button></div>`}).join('')}</div></details>`}
 /* ---- diary (Letterboxd style) ---- */
-function mDiary(k){const rows=[];mItems(k).forEach(it=>{const lg=it.log||[];lg.forEach(l=>rows.push({it,l}));if(it.st==='cur'&&it.start)rows.push({it,l:{d:it.start,cur:1}});else if(it.fin&&!lg.some(l=>l.d===it.fin))rows.push({it,l:{d:it.fin,r:it.rating}})});rows.sort((a,b)=>a.l.d<b.l.d?1:-1);const max=MK[k].stars;let lastM='';
-  $('mBody').innerHTML=`<div class="mdiary">${rows.map(({it,l})=>{const m=l.d.slice(0,7);const head=m!==lastM?`<div class="mdm">${new Date(l.d+'T12:00').toLocaleDateString('en-GB',{month:'long',year:'numeric'})}</div>`:'';lastM=m;
-    return head+`<button type="button" class="mdr" data-mkey="${esc(it.key)}"><span class="mdd num">${+l.d.slice(8)}</span>${poster(it,'msp')}<span class="mdt"><b>${esc(it.title)}</b><span class="dim">${esc(String(it.year||''))}</span></span><span>${l.r!=null&&l.r!==''?stars(l.r,max):''}</span><span class="dim">${l.cur?'▶':''}${l.re?'↻':''}${it.review?' ✎':''}${it.fav?' ♥':''}</span></button>`}).join('')||'<div class="dim">Nothing logged yet</div>'}</div>`;
+function mDiary(k){const rows=[];mItems(k).forEach(it=>{const lg=it.log||[],dy=mTv(k,it)?tvDays(it):{};lg.forEach(l=>rows.push({it,l,ep:dy[l.d]}));Object.keys(dy).forEach(d=>{if(!lg.some(l=>l.d===d))rows.push({it,l:{d,r:dy[d].length===1?it.eps[dy[d][0]].r:null},ep:dy[d]})});
+  const on=d=>dy[d]||lg.some(l=>l.d===d);if(it.st==='cur'&&it.start){if(!on(it.start))rows.push({it,l:{d:it.start,cur:1}})}else if(it.fin&&!on(it.fin))rows.push({it,l:{d:it.fin,r:it.rating}})});rows.sort((a,b)=>a.l.d<b.l.d?1:-1);const max=MK[k].stars;let lastM='';
+  $('mBody').innerHTML=`<div class="mdiary">${rows.map(({it,l,ep})=>{const m=l.d.slice(0,7);const head=m!==lastM?`<div class="mdm">${new Date(l.d+'T12:00').toLocaleDateString('en-GB',{month:'long',year:'numeric'})}</div>`:'';lastM=m;
+    return head+`<button type="button" class="mdr" data-mkey="${esc(it.key)}"><span class="mdd num">${+l.d.slice(8)}</span>${poster(it,'msp')}<span class="mdt"><b>${esc(it.title)}</b><span class="dim">${ep?tvLab(ep):esc(String(it.year||''))}</span></span><span>${l.r!=null&&l.r!==''?stars(l.r,max):''}</span><span class="dim">${l.cur?'▶':''}${l.re?'↻':''}${it.review?' ✎':''}${it.fav?' ♥':''}</span></button>`}).join('')||'<div class="dim">Nothing logged yet</div>'}</div>`;
   $('mBody').onclick=e=>{const b=e.target.closest('[data-mkey]');if(b)mEntry(k,b.dataset.mkey)}}
 /* ---- wrapped: your top 5, best episodes, year highlights ---- */
 /* an entry counts towards a year only if one of its dates falls in it (or it's being watched right now) */
