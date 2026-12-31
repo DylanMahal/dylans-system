@@ -264,7 +264,9 @@ async def past_day_not_blanked(env):
 
 # ---------------------------------------------------------------- tasks
 O = {'at': f'{DAY0}T10:00:00', 'ls': {'jtab': 'tasks', 'tjira': {'v': 'list', 'p': 'all', 'f': ''}}}
-async def tick(d, i): await d.ev(f"document.querySelector('#todayTasks [data-ttc={i}]').click()"); await d.wait(900)
+async def tick(d, i, n=2):
+    """The status button on the board: to do, in progress, done, and round again."""
+    for _ in range(n): await d.ev(f"document.querySelector('#jPaneT [data-cyc={i}]').click()"); await d.wait(700)
 @case
 async def typing_makes_no_projects(env):
     kv = FakeKV(seed(**{'tasks/all': {'list': [], 'projects': [{'id': 'home', 'n': 'home', 'col': '#fff'}]}})); d = await env.dev(kv, **O).open('journal')
@@ -276,24 +278,25 @@ async def typing_makes_no_projects(env):
 async def repeats_keep_their_rule(env):
     """Ticked on Wednesday 18 November: every one of these is overdue."""
     L = [task('mon', d='2026-11-09', rep='every mon'), task('day', d='2026-11-10', rep='daily'), task('three', d='2026-11-13', rep='every 3 days'), task('wk', d='2026-11-03', rep='weekly'), task('yr', d='2026-11-01', rep='yearly')]
-    kv = FakeKV(seed(**{'tasks/all': tasks(*L)})); d = await env.dev(kv, **O).open(); await d.wait(600)
+    kv = FakeKV(seed(**{'tasks/all': tasks(*L)})); d = await env.dev(kv, **O).open('journal'); await d.wait(600)
     for t in L: await tick(d, t['id'])
     by = lambda: {t['id']: t['d'] for t in kv.get('tasks/all')['list'] if not t.get('of')}
     want = {'mon': '2026-11-23', 'day': '2026-11-19', 'three': '2026-11-19', 'wk': '2026-11-24', 'yr': '2027-11-01'}; await d.saved(lambda: by() == want, f'next dates: {by()}')
 @case
 async def monthly_uses_the_last_day(env):
-    kv = FakeKV(seed(**{'tasks/all': tasks(task('m', d='2026-12-31', rep='monthly'))})); d = await env.dev(kv, at='2027-01-31T10:00:00', ls=O['ls']).open(); await d.wait(600)
+    kv = FakeKV(seed(**{'tasks/all': tasks(task('m', d='2026-12-31', rep='monthly'))})); d = await env.dev(kv, at='2027-01-31T10:00:00', ls=O['ls']).open('journal'); await d.wait(600)
     m = lambda: next(t for t in kv.get('tasks/all')['list'] if t['id'] == 'm'); await tick(d, 'm'); await d.saved(lambda: m()['d'] == '2027-02-28', f"went to {m()['d']}")
     await d.clock('2027-02-28T10:00:00'); await d.wait(1500); await tick(d, 'm'); await d.saved(lambda: m()['d'] == '2027-03-31', f"then to {m()['d']}")
 @case
 async def untick_puts_a_repeat_back(env):
-    kv = FakeKV(seed(**{'tasks/all': tasks(task('w', d=DAY0, rep='weekly'))})); d = await env.dev(kv, **O).open(); await d.wait(600); await tick(d, 'w')
-    await d.saved(lambda: len(kv.get('tasks/all')['list']) == 2, 'no finished copy'); await d.ev("document.querySelector('#todayTasks .ttrow.done [data-ttc]').click()"); await d.wait(900)
+    kv = FakeKV(seed(**{'tasks/all': tasks(task('w', d=DAY0, rep='weekly'))})); d = await env.dev(kv, **O).open('journal'); await d.wait(600); await tick(d, 'w')
+    await d.saved(lambda: len(kv.get('tasks/all')['list']) == 2, 'no finished copy'); await tick(d, next(t['id'] for t in kv.get('tasks/all')['list'] if t['id'] != 'w'), 1)
     await d.saved(lambda: [(t['id'], t['d'], bool(t['done'])) for t in kv.get('tasks/all')['list']] == [('w', DAY0, False)], f"left with {kv.get('tasks/all')['list']}")
 @case
-async def overdue_task_moves_to_done(env):
-    kv = FakeKV(seed(**{'tasks/all': tasks(task('o', d='2026-11-12'))})); d = await env.dev(kv, **O).open(); await d.wait(600); await tick(d, 'o')
-    await d.until("!!document.querySelector('#todayTasks .ttrow.done')", 'it disappeared')
+async def today_ticks_off_what_is_in_progress(env):
+    kv = FakeKV(seed(**{'tasks/all': tasks(task('o', d='2026-11-12', st='prog'), task('n', d=DAY0))})); d = await env.dev(kv, **O).open(); await d.wait(600)
+    need(await d.ev("[...document.querySelectorAll('#todayTasks [data-tk]')].map(e=>e.dataset.tk).join()") == 'o', 'Today should list only what is in progress')
+    await d.ev("document.querySelector('#todayTasks [data-ttc=o]').click()"); await d.saved(lambda: kv.get('tasks/all')['list'][0]['done'], 'not ticked')
 @case
 async def old_codes_and_dates_show_the_year(env):
     kv = FakeKV(seed(**{'tasks/all': tasks(task('o', d='2026-12-20', created='2026-01-05T10:00:00Z', code=201, cw='2026-W02'), task('n', d='2027-01-11', created='2027-01-05T10:00:00Z', code=101, cw='2027-W01'))}))
@@ -465,7 +468,7 @@ async def rows_with_the_same_date_stay_apart(env):
 @case
 async def untick_keeps_later_subtasks(env):
     a, b = task('w', d='2026-11-25', rep='weekly', sub=[{'t': 'one', 'x': False}, {'t': 'added later', 'x': False}]), task('c', d=DAY0, of='w', nx='2026-11-25', done=f'{DAY0}T09:00:00.000Z', st='done', sub=[{'t': 'one', 'x': True}])
-    kv = FakeKV(seed(**{'tasks/all': tasks(a, b)})); d = await env.dev(kv, **O).open(); await d.wait(600); await tick(d, 'c'); await d.saved(lambda: len(kv.get('tasks/all')['list']) == 1, 'the copy stayed')
+    kv = FakeKV(seed(**{'tasks/all': tasks(a, b)})); d = await env.dev(kv, **O).open('journal'); await d.wait(600); await tick(d, 'c', 1); await d.saved(lambda: len(kv.get('tasks/all')['list']) == 1, 'the copy stayed')
     need(kv.get('tasks/all')['list'][0]['sub'] == [{'t': 'one', 'x': True}, {'t': 'added later', 'x': False}], f"subtasks: {kv.get('tasks/all')['list'][0]['sub']}")
 @case
 async def a_slow_clock_is_not_ignored(env):
