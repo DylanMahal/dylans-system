@@ -19,14 +19,14 @@ async function wrStats(days){
   await safe(async()=>{if(!FPROF){const p=await load('food/profile');if(p&&!FPROF)FPROF=p}
     const fd=(await Promise.all(days.map(d=>load('food/d-'+d)))).map(f=>f&&f.m?fSum(['b','l','d','s'].flatMap(k=>f.m[k]||[])):null).filter(t=>t&&t.kcal>0);
     S.kcal=wrAvg(fd.map(t=>t.kcal));S.prot=wrAvg(fd.map(t=>t.p));S.fdays=fd.length;try{S.budget=fBudget()}catch(e){}});
-  await safe(async()=>{const wt=await load('body/wt');const r=((wt&&wt.r)||[]).filter(x=>has(String(x.t).slice(0,10)));if(r.length){S.kg0=+r[0].kg;S.kg1=+r[r.length-1].kg;S.kg=S.kg1}});
+  await safe(async()=>{const wt=await load('body/wt');const r=((wt&&wt.r)||[]).filter(x=>has(appDay(x.t)));if(r.length){S.kg0=+r[0].kg;S.kg1=+r[r.length-1].kg;S.kg=S.kg1}});
   await safe(async()=>{const bk=(typeof brickLoaded!=='undefined'&&brickLoaded)?BRICK:await load('tools/brick');S.brick=((bk&&bk.sessions)||[]).filter(x=>has(x.d)).reduce((a,x)=>a+(+x.min||0),0)});
   await safe(async()=>{const js=(await Promise.all(days.map(d=>load('journal/e-'+d)))).filter(Boolean);S.jn=js.length;S.mood=wrAvg(js.map(e=>e.mood?+e.mood:null))});
-  await safe(async()=>{const t=await load('tasks/all');S.tasks=((t&&t.list)||[]).filter(x=>x.done&&has(String(x.done).slice(0,10))).length});
+  await safe(async()=>{const t=await load('tasks/all');S.tasks=((t&&t.list)||[]).filter(x=>x.done&&has(appDay(x.done))).length});
   await safe(async()=>{if(!habLoaded)await loadHabits();let due=0,hit=0;hAll().forEach(h=>days.filter(d=>d<=DAYK).forEach(d=>{if(hDue(h,d)){due++;if(hDone(h,d))hit++}}));S.hab=due?hit/due*100:null});
   await safe(async()=>{if(typeof loadLeet==='function'&&!Object.keys(LEET.items||{}).length)await loadLeet();S.leet=solves().filter(a=>has(a.d)).length});
   return S}
-const wrHM=m=>m==null?'—':Math.floor(m/60)+'h '+pad(Math.round(m%60))+'m';
+const wrHM=m=>{if(m==null)return '—';m=Math.round(m);return Math.floor(m/60)+'h '+pad(m%60)+'m'};
 const WRT=[ /* key, label, format, higher-is-better, colour, view */
   ['adh','Plan done',v=>Math.round(v)+'<small>%</small>',1,'#ff2a6d','today'],
   ['sq','Sleep score',v=>Math.round(v),1,'#8e5cff','sleep'],

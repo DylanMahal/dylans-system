@@ -239,7 +239,7 @@ function fProgress(){const el=$('foodBody');const P=FPROF||{},B=fBudget(),T=fTar
   ${fWeeks()}
   ${progLoaded?`<div class="panel"><div class="ph"><span class="tag">Measurements</span></div><div class="pb">${measPanel('body')}</div></div><div class="panel"><div class="ph"><span class="tag">Progress photos monthly</span></div><div class="pb">${photoPanel('body')}</div></div>`:''}
   <div class="panel"><div class="ph"><span class="tag">Insights</span></div><div class="pb fins">${logged.length?[ap<T.p*0.9?`protein is averaging <b>${Math.round(ap)} g</b>, ${Math.round(T.p-ap)} g a day under your target`:`protein on target, averaging <b>${Math.round(ap)} g</b>`,`average day: <b>${Math.round(wkEat/Math.max(1,logged.length))} kcal</b> vs a <b>${B}</b> budget`,tops.length?`biggest calorie sources this month: ${tops.map(([n,k])=>`<b>${esc(n)}</b> (${Math.round(k)})`).join(', ')}`:''].filter(Boolean).map(t=>`<div>▸ ${t}</div>`).join(''):'<div class="dim">Not enough data yet</div>'}</div></div></div>`;
-  $('fWt').onsubmit=e=>{e.preventDefault();const kg=parseFloat($('fWtIn').value.replace(',','.'));if(!kg)return;WT.r.push({t:new Date().toISOString(),kg});save('body/wt',WT);if(typeof renderBody==='function')renderBody();fProgress()};
+  $('fWt').onsubmit=e=>{e.preventDefault();const kg=wtOk($('fWtIn'));if(!kg)return;WT.r.push({t:new Date().toISOString(),kg});save('body/wt',WT);if(typeof renderBody==='function')renderBody();fProgress()};
   if(!progLoaded)progLoad().then(()=>{if(FV==='progress'&&cur==='food')fProgress()}).catch(e=>console.warn(e));else progBind(el,()=>{if(FV==='progress')fProgress()});
   const ta=$('fTdeeAuto');if(ta)ta.onchange=()=>{FPROF={...(FPROF||{}),tdeeAuto:ta.checked};save('food/profile',FPROF);renderFood()}}
 /* adaptive TDEE: what you actually ate on logged days, minus the energy in the change of your 7-day average weight (7700 kcal per kg) */
@@ -301,5 +301,5 @@ function fGoals(){const el=$('foodBody');const P={sex:'m',age:'',hcm:'',kg:curKg
     $('gOut').innerHTML=`<b>${b}</b><span> kcal / day</span><div class="dim" style="font-size:12px">protein ${t.p} g carbs ${t.c} g fat ${t.f} g${sum!==100?` <span class="bad">macros add to ${sum}%</span>`:''}</div>`};show();
   el.oninput=show;el.onchange=show;
   el.onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.gm){mode=b.dataset.gm;el.querySelectorAll('[data-gm]').forEach(z=>z.setAttribute('aria-pressed',z===b));macHtml();show();return}
-    if(b.id==='gSave'){const n=read();if(!n.age||!n.hcm){(!n.age?$('gAge'):$('gH')).focus();return}const kgChanged=Math.abs(n.kg-curKg())>0.05;FPROF=n;save('food/profile',FPROF);
+    if(b.id==='gSave'){const n=read();if(!n.age||!n.hcm){(!n.age?$('gAge'):$('gH')).focus();return}if($('gKg')&&$('gKg').value.trim()&&!wtOk($('gKg')))return;const kgChanged=Math.abs(n.kg-curKg())>0.05;FPROF=n;save('food/profile',FPROF);schedWidget();
       if(kgChanged&&typeof WT!=='undefined'){WT.r.push({t:new Date().toISOString(),kg:n.kg});save('body/wt',WT)}FV='log';LS.set('foodv',FV);renderFood()}}}

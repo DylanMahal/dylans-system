@@ -7,7 +7,7 @@ const nxR1=v=>Math.round(v*10)/10;
 const nxSign=(v,d=1)=>(v>0?'+':v<0?'−':'')+Math.abs(v).toFixed(d);
 const nxAvg=a=>{a=a.filter(v=>v!=null&&isFinite(v));return a.length?a.reduce((x,y)=>x+y,0)/a.length:null};
 const nxDays=(a,b)=>Math.round((new Date(b+'T12:00')-new Date(a+'T12:00'))/864e5);
-const nxDate=s=>new Date(s+'T12:00').toLocaleDateString('en-GB',{day:'numeric',month:'short'});
+const nxDate=s=>new Date(s+'T12:00').toLocaleDateString('en-GB',{day:'numeric',month:'short',...otherY(s)});
 const nxClock=iso=>{const d=new Date(iso);return pad(d.getHours())+':'+pad(d.getMinutes())};
 
 function nxRing(p,size=64,sw=7,col=NXC.pink,inner=''){

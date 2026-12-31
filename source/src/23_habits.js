@@ -9,7 +9,7 @@ let HWL=[],HWOc={src:null,n:-1,m:{}};
 function hWoDay(d){const src=(typeof gymLoaded!=='undefined'&&gymLoaded)?WORKOUTS:HWL;if(HWOc.src!==src||HWOc.n!==src.length){const m={};src.forEach(w=>{if(!w||!w.date)return;let c=false;try{c=isCardioW(w)}catch(e){}const o=m[w.date]=m[w.date]||{l:0,c:0};c?o.c++:o.l++});HWOc={src,n:src.length,m}}return HWOc.m[d]}
 const hWoN=(h,d)=>{const g=h.id==='mg:gym'||/^gym\b/i.test(h.n||''),c=!g&&(h.id==='mg:cardio'||/^cardio\b/i.test(h.n||''));if(!g&&!c)return 0;const o=hWoDay(d);return o?(g?o.l:o.c):0};
 let HSLP={};async function loadHabits(){if(habLoaded){renderHabits();return}const [l,g,dd,sl,mdl,mlg,gw]=await Promise.all([load('habits/list'),load('habits/log'),listDocs('days/d-'),listDocs('sleep/w-').catch(()=>[]),load('meds/list').catch(()=>null),listDocs('meds/log-').catch(()=>[]),listDocs('gym/w-').catch(()=>[]),loadExDb()]);HWL=(gw||[]).map(r=>r.data).filter(w=>w&&w.date);hMedIdx(mdl,mlg);(sl||[]).forEach(r=>{if(r.data&&r.data.asleep)HSLP[r.path.slice(8)]=+r.data.asleep});(dd||[]).forEach(r=>{if(r.data&&r.data.names)DNAMES[r.path.slice(7)]=r.data.names;if(r.data&&M.plans&&M.plans[r.data.plan])DPLAN[r.path.slice(7)]=r.data.plan});HAB={list:[],...(l||{})};HLOG={d:{},...(g||{})};habLoaded=true;renderHabits()}
-watch('habits/list',d=>{if(d){HAB={list:[],...d};if(cur==='streaks')renderHabits()}});
+watch('habits/list',d=>{if(d){HAB={list:[],...d};if(cur==='streaks')renderHabits();if(cur==='week')renderTargets(true)}});
 watch('habits/log',d=>{if(d){HLOG={d:{},...d};if(cur==='streaks'&&!hHold)renderHabits()}});
 const hSave=()=>save('habits/list',HAB),hSaveLog=()=>{save('habits/log',HLOG);hWidget()};
 /* habits linked to Today: every plan item except tasks/work/sleep/meals etc. Ticks live in the Today day docs (days/d-*), so ticking here or in Today is the same tick */
@@ -26,8 +26,8 @@ function hLinked(){if(!M.plans)return [];const hide=new Set(HAB.hide||[]);const 
     map.set(id,{id,n,ic:m[0],col:m[1],grp:m[2],type:'daily',link:n,names:[n],created:hFirstDay()})}));
   /* combined habits: several Today items counted as one streak (config lives in habits/list .combo) */
   (HAB.combo||[]).forEach(c=>{const mem=(c.names||[]).map(n=>map.get('tl:'+String(n).trim().toLowerCase())).filter(Boolean);if(!mem.length)return;mem.forEach(x=>map.delete(x.id));const f=mem[0];map.set('cb:'+c.id,{id:'cb:'+c.id,n:c.n||f.n,ic:c.ic||f.ic,col:c.col||f.col,grp:f.grp,type:'daily',names:mem.map(x=>x.n),once:!!c.once,every:!!c.every,combo:c.id,created:hFirstDay()})});
-  /* built-in merges: every deep work block is one streak (any one ticked counts); every gym session is one weekly streak (3 a week) */
-  [{id:'deepwork',n:'Deep work',re:/deep ?work/i},{id:'cardio',n:'Cardio',re:/^(\w+ )?cardio\b/i},{id:'gym',n:'Gym',re:/\bgym\b/i,grp:'training',per:3}].forEach(g=>{const mem=[...map.values()].filter(h=>!h.combo&&g.re.test(h.n)&&(!g.grp||h.grp===g.grp));if(!mem.length)return;mem.forEach(x=>map.delete(x.id));const f=mem[0];
+  /* built-in merges: every deep work block is one streak (any one ticked counts); every gym session is one weekly streak (as many a week as the target on Plan) */
+  [{id:'deepwork',n:'Deep work',re:/deep ?work/i},{id:'cardio',n:'Cardio',re:/^(\w+ )?cardio\b/i},{id:'gym',n:'Gym',re:/\bgym\b/i,grp:'training',per:gymGoal()}].forEach(g=>{const mem=[...map.values()].filter(h=>!h.combo&&g.re.test(h.n)&&(!g.grp||h.grp===g.grp));if(!mem.length)return;mem.forEach(x=>map.delete(x.id));const f=mem[0];
     map.set('mg:'+g.id,{id:'mg:'+g.id,n:g.n,ic:f.ic,col:f.col,grp:f.grp,type:g.per?'week':'daily',per:g.per,names:mem.flatMap(x=>x.names),once:true,every:!!g.per,created:hFirstDay()})});
   /* the same habit from the weekday and weekend plans (or a combo of the same name) is one streak */
   const byN=new Map();for(const h of [...map.values()]){const k=norm(hName(h));const f=byN.get(k);if(!f){byN.set(k,h);continue}f.names=[...new Set([...f.names,...h.names])];f.once=f.once||h.once;f.every=f.every||h.every;map.delete(h.id)}
@@ -62,12 +62,15 @@ const hDue=(h,d)=>{if(h.names)return !!h.every||hItemsFor(d,h).length>0||hCnt(h,
 const hAdd=(d,n)=>{const x=new Date(d+'T12:00');x.setDate(x.getDate()+n);return ymd(x)};
 const hWeekStart=d=>{const x=new Date(d+'T12:00');const k=(x.getDay()+6)%7;x.setDate(x.getDate()-k);return ymd(x)};
 function hWeekCount(h,d){const s=hWeekStart(d);let n=0;for(let i=0;i<7;i++){const k=hAdd(s,i);if(k>DAYK)break;if(hCnt(h,k)>=hTarget(h))n++}return n}
+const hWeekOk=(h,w)=>hWeekCount(h,w)>=(+h.per||3);
 /* streak: days (or weeks for x-per-week habits) in a row; today doesn't break it until it's over */
 function hStreak(h){const start=h.created||'2000-01-01';
-  if(h.type==='week'){const per=+h.per||3;const ok=w=>{let c=0;for(let i=0;i<7;i++){const k=hAdd(w,i);if(k<=DAYK&&hCnt(h,k)>=hTarget(h))c++}return c>=per};let n=0,w=hWeekStart(DAYK);if(ok(w))n++;w=hAdd(w,-7);while(w>=hWeekStart(start)&&ok(w)){n++;w=hAdd(w,-7)}return {n,unit:'wk'}}
+  if(h.type==='week'){const ok=w=>hWeekOk(h,w);let n=0,w=hWeekStart(DAYK);if(ok(w))n++;w=hAdd(w,-7);while(w>=hWeekStart(start)&&ok(w)){n++;w=hAdd(w,-7)}return {n,unit:'wk'}}
   let n=0,d=DAYK;if(!hDone(h,d)||!hDue(h,d))d=hAdd(d,-1);
   for(let i=0;i<2000&&d>=start;i++){if(!hDue(h,d)){d=hAdd(d,-1);continue}if(hDone(h,d)){n++;d=hAdd(d,-1)}else break}return {n,unit:'day'}}
-function hBest(h){const start=h.created||DAYK;let best=0,cur=0;for(let d=start;d<=DAYK;d=hAdd(d,1)){if(!hDue(h,d))continue;if(hDone(h,d)){cur++;best=Math.max(best,cur)}else if(d!==DAYK)cur=0}return Math.max(best,hStreak(h).n)}
+function hBest(h){const start=h.created||DAYK;let best=0,cur=0;
+  if(h.type==='week'){const now=hWeekStart(DAYK);for(let w=hWeekStart(start);w<=now;w=hAdd(w,7)){if(hWeekOk(h,w))best=Math.max(best,++cur);else if(w!==now)cur=0}return Math.max(best,hStreak(h).n)}
+  for(let d=start;d<=DAYK;d=hAdd(d,1)){if(!hDue(h,d))continue;if(hDone(h,d)){cur++;best=Math.max(best,cur)}else if(d!==DAYK)cur=0}return Math.max(best,hStreak(h).n)}
 function hRate(h,days=30){let due=0,ok=0;for(let i=0;i<days;i++){const d=hAdd(DAYK,-i);if(d<(h.created||'0'))break;if(!hDue(h,d))continue;if(i===0&&!hDone(h,d))continue;due++;if(hDone(h,d))ok++}return due?Math.round(ok/due*100):0}
 const hAll=()=>HAB.list.filter(h=>!h.arch).concat(hLinked());
 const hGet=id=>HAB.list.find(z=>z.id===id)||hLinked().find(z=>z.id===id);
@@ -135,9 +138,11 @@ function hCombo(h){const L=hLinked().filter(x=>!x.combo);const sel=new Set([h.id
   $('sheetBody').onclick=e=>{const b=e.target.closest('button');if(!b)return;
     if(b.dataset.cm){read();const id=b.dataset.cm;if(id!==h.id)sel.has(id)?sel.delete(id):sel.add(id);draw();return}
     if(b.id==='hcOk'){read();HAB.combo=(HAB.combo||[]).concat({id:rid(),n:nm||hDisp(h.n),names:L.filter(x=>sel.has(x.id)).map(x=>x.n),once,every});hSave();closeSheet();renderHabits()}}}
-function hDetail(id){const h=hGet(id);if(!h)return;const st=hStreak(h);
+function hDetail(id){const h=hGet(id);if(!h)return;const st=hStreak(h),hU=st.unit==='wk'?'weeks':'days';
+  /* a linked or combined habit is ticked in several places, so its total counts the days it was done, wherever that was */
+  const total=()=>h.names?[...new Set([...Object.keys(DNAMES),...Object.keys(HLOG.d),...Object.keys(HMED),DAYK])].filter(d=>d<=DAYK&&hCnt(h,d)>=hTarget(h,d)).length:Object.values(HLOG.d).filter(x=>x[h.id]).length;
   const hist=[...Array(28)].map((_,i)=>{const d=hAdd(DAYK,-27+i);return `<button type="button" class="hday${hDone(h,d)?' ok':''}${hDue(h,d)?'':' off'}" data-hd="${d}" style="--hc:${h.col}"><span>${new Date(d+'T12:00').toLocaleDateString('en-GB',{weekday:'narrow'})}</span><b>${new Date(d+'T12:00').getDate()}</b></button>`}).join('');
-  openSheet(`${h.ic||''} ${hName(h)}`,`<div class="hstats num"><div><b style="color:${h.col}">${st.n}</b><span>current ${st.unit}s</span></div><div><b>${hBest(h)}</b><span>Best</span></div><div><b>${hRate(h,30)}%</b><span>Last 30 days</span></div><div><b>${h.link?Object.keys(DNAMES).filter(d=>hDone(h,d)).length:Object.values(HLOG.d).filter(x=>x[h.id]).length}</b><span>${h.type==='neg'?'slips':'total'}</span></div></div>
+  openSheet(`${h.ic||''} ${hName(h)}`,`<div class="hstats num"><div><b style="color:${h.col}">${st.n}</b><span>current ${hU}</span></div><div><b>${hBest(h)}</b><span>best ${hU}</span></div><div><b>${hRate(h,30)}%</b><span>Last 30 days</span></div><div><b>${total()}</b><span>${h.type==='neg'?'slips':'total'}</span></div></div>
     ${hHeat(h)}<div class="dim" style="font-size:11px;margin:12px 0 6px">Last 28 days</div><div class="hdays">${hist}</div>
     <div class="dim" style="font-size:11px;margin-top:10px">${h.type==='neg'?'avoid it, hold the tile if you slipped':h.type==='week'?`${h.per||3}× a week`:h.type==='days'?'on '+(h.days||[]).map(i=>DOW[i]).join(' '):'every day'}${hTarget(h)>1?` ${hTarget(h)} ${esc(h.unit||'times')} a day`:''}${h.remind?` reminder ${h.remind}`:''}</div>
     ${h.names?`<div class="dim" style="font-size:11px;margin:12px 0 4px">Folder</div><div class="seg mini" style="flex-wrap:wrap">${[...new Set([...hFolders(hLinked()).keys(),...STACK_CATS.map(hCatL)])].map(g=>`<button type="button" data-hfold="${esc(g)}" aria-pressed="${h.grp===g}">${esc(dn(g))}</button>`).join('')}</div>`:''}

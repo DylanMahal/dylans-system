@@ -641,3 +641,6 @@ html body main{max-width:none}
   #v-gym .statcards:has(>div:nth-child(5):last-child)>div:nth-child(4){padding-left:0!important}
 }
 @media (min-width:1100px){#g-stats .e1grid:has(>:nth-child(4)){grid-template-columns:repeat(4,minmax(0,1fr))!important}}
+
+/* the page header's .bar rule leaks a right-aligned flex onto these: fill from the left */
+.fh2-mac .bar{display:block!important}

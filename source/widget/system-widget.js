@@ -59,7 +59,7 @@ const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())
 const dayK = () => ymd(new Date(Date.now() - 5 * 36e5));
 const addD = (k, n) => { const x = new Date(k + 'T12:00'); x.setDate(x.getDate() + n); return ymd(x) };
 const monOf = k => { const x = new Date(k + 'T12:00'); return addD(k, -((x.getDay() + 6) % 7)) };
-const hm = m => `${Math.floor(m / 60)}h ${pad(Math.round(m % 60))}m`;
+const hm = m => { m = Math.round(m); return `${Math.floor(m / 60)}h ${pad(m % 60)}m` };
 const clock = iso => { const d = new Date(iso); return `${pad(d.getHours())}:${pad(d.getMinutes())}` };
 
 /* ---------------- drawing helpers ---------------- */
@@ -170,7 +170,7 @@ async function dTasks() {
   const k = dayK(), T = ((await docs(['tasks/all']))['tasks/all'] || {}).list || [];
   const key = t => (t.d < k ? '0' : '1') + (t.tm || '99:99') + (9 - (+t.p || 0));
   const open = T.filter(t => !t.done && t.d && t.d <= k).sort((a, b) => key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0);
-  const done = T.filter(t => t.done && t.d === k);
+  const done = T.filter(t => t.done && (t.d === k || ymd(new Date(new Date(t.done) - 5 * 36e5)) === k));
   return { k, items: [...open.map(t => ({ n: t.t, od: t.d < k, tm: t.tm || '' })), ...done.map(t => ({ n: t.t, done: 1 }))], open: open.length };
 }
 function circ(done, od) {
@@ -203,11 +203,13 @@ function wTasks(d) {
 function fNum(e, k) { return e.quick ? +e['q' + k] || 0 : (+e[k] || 0) * (+e.g || 0) / 100 }
 async function dCals() {
   const k = dayK(), mon = monOf(k), days = [...Array(7)].map((_, i) => addD(mon, i));
-  const o = await docs(['food/profile', 'body/wt', ...days.map(x => 'food/d-' + x)]);
+  const o = await docs(['food/profile', 'body/wt', 'widget/life', ...days.map(x => 'food/d-' + x)]);
   const P = o['food/profile'] || {}, wr = (o['body/wt'] || {}).r || [];
   const kg = wr.length ? +wr[wr.length - 1].kg : +P.kg || 80;
-  let B; if (P.override) B = +P.override; else { const bmr = 10 * kg + 6.25 * (+P.hcm || 178) - 5 * (+P.age || 22) + (P.sex === 'f' ? -161 : 5); B = Math.round(Math.max(P.sex === 'f' ? 1200 : 1500, bmr * (+P.act || 1.375) + (+P.rate || 0) * 7700 / 7) / 10) * 10 }
-  const D = days.map(x => { const f = o['food/d-' + x], m = (f && f.m) || {}; const eat = ['b', 'l', 'd', 's'].flatMap(q => m[q] || []).reduce((t, e) => t + fNum(e, 'k'), 0); const ex = ((f && f.ex) || []).reduce((t, e) => t + (+e.k || 0), 0); return { k: x, eat: Math.round(eat), allow: B + ex, logged: !!(f && eat > 0) } });
+  /* the app sends the finished budget; the sum below is only for before it has */
+  const sent = (o['widget/life'] || {}).cal;
+  let B; if (P.override) B = +P.override; else if (sent && sent.budget) B = +sent.budget; else { const bmr = 10 * kg + 6.25 * (+P.hcm || 178) - 5 * (+P.age || 22) + (P.sex === 'f' ? -161 : 5); B = Math.round(Math.max(P.sex === 'f' ? 1200 : 1500, bmr * (+P.act || 1.375) + (+P.rate || 0) * 7700 / 7) / 10) * 10 }
+  const D = days.map(x => { const f = o['food/d-' + x], m = (f && f.m) || {}; const eat = ['b', 'l', 'd', 's'].flatMap(q => m[q] || []).reduce((t, e) => t + fNum(e, 'k'), 0); const ex = P.noEx ? 0 : ((f && f.ex) || []).reduce((t, e) => t + (+e.k || 0), 0); return { k: x, eat: Math.round(eat), allow: B + ex, logged: !!(f && eat > 0) } });
   const today = D.find(x => x.k === k), prior = D.filter(x => x.k < k && x.logged).reduce((t, x) => t + x.eat - x.allow, 0);
   return { k, B, D, eat: today.eat, allow: today.allow, left: today.allow - today.eat, prior: Math.round(prior) };
 }
@@ -408,7 +410,7 @@ async function dWeek() {
   const span = Math.max(7, Math.round((new Date(addD(k, 2) + 'T12:00') - new Date(mon + 'T12:00')) / 864e5) + 1);
   const days = [...Array(span)].map((_, i) => addD(mon, i)).map(key => {
     const dow = String((new Date(key + 'T12:00').getDay() + 6) % 7 + 1), out = [];
-    const mk = x => { const m = x[7] && typeof x[7] === 'object' ? x[7] : {}; return { t: x[0], c: x[1], ad: !!m.ad, s: m.ad ? 0 : mn(x[3]), e: m.ad ? 1440 : (mn(x[4]) || 1440) } };
+    const mk = x => { const m = x[7] && typeof x[7] === 'object' ? x[7] : {}; return { t: x[0], c: x[1], ad: !!m.ad, s: m.ad ? 0 : mn(x[3]), e: m.ad ? 1440 : (mn(x[4]) || 1440) + (mn(x[4]) && mn(x[4]) < mn(x[3]) ? 1440 : 0) } };
     (C.ev || []).forEach(x => { const m = x[7] && typeof x[7] === 'object' ? x[7] : {}; if (String(x[2]).includes(dow) && (!m.nth || Math.ceil(+key.slice(8) / 7) === +m.nth) && (!m.from || key >= m.from) && (!m.until || key <= m.until) && !(ex[x[6]] || []).includes(key)) out.push(mk(x)) });
     (C.one || []).forEach(x => { if (x[2] === key) out.push(mk(x)) });
     return { k: key, ev: out.sort((a, b) => a.s - b.s) };
@@ -1157,7 +1159,7 @@ async function dBoard() {
   const vis = L.filter(t => !t.done || isoWk(new Date(new Date(t.done) - 5 * 36e5)) === wk);
   const st = t => t.done ? 'done' : t.st === 'prog' ? 'prog' : 'todo';
   const srt = a => a.sort((x, y) => ((x.p || 3) - (y.p || 3)) || ((x.d || '9') < (y.d || '9') ? -1 : (x.d || '9') > (y.d || '9') ? 1 : 0));
-  const card = t => ({ n: t.t, key: t.code ? String(t.code).padStart(4, '0') : '', p: t.p || 3, d: t.d || '', tm: t.tm || '', pj: t.proj ? PJ[t.proj] || '' : '', sub: (t.sub || []).length, subDone: (t.sub || []).filter(x => x.done).length });
+  const card = t => ({ n: t.t, key: t.code ? String(t.code).padStart(4, '0') : '', p: t.p || 3, d: t.d || '', tm: t.tm || '', pj: t.proj ? PJ[t.proj] || '' : '', sub: (t.sub || []).length, subDone: (t.sub || []).filter(x => x.x).length });
   const col = s2 => { const r = vis.filter(t => st(t) === s2); return (s2 === 'done' ? r.sort((a, b) => b.done > a.done ? 1 : -1) : srt(r)).map(card) };
   return { k, wk: wk.split('-')[1], todo: col('todo'), prog: col('prog'), done: col('done') };
 }
@@ -1222,16 +1224,20 @@ function cvBoard(d, f) {
 }
 
 /* ---------- GOALS · MOOD · CAREER · PEOPLE: all four read widget/life, which the app writes ---------- */
-async function dLife() { const t = (await docs(['widget/life']))['widget/life']; if (!t) throw new Error('Open the app once to publish this widget'); return t }
+async function dLife() { const t = (await docs(['widget/life']))['widget/life']; if (!t) throw new Error('Open the app once to publish this widget');
+  /* mood and energy are out of 10. A copy published before that has mood out of 5 */
+  const m = t.mood; if (m && m.s !== 10) { m.days = (m.days || []).map(z => [z[0], z[1] == null ? null : z[1] * 2]); if (m.last) m.last.m *= 2; m.s = 10 }
+  return t }
 const MOODC = { 1: '#ff453a', 2: '#ff9f0a', 3: '#ffd60a', 4: '#a3e635', 5: '#30d158' }, MOODL = { 1: 'Awful', 2: 'Low', 3: 'Okay', 4: 'Good', 5: 'Great' };
-const mC = v => v ? new Color(MOODC[Math.max(1, Math.min(5, Math.round(v)))]) : K.trk2;
+const m5 = v => Math.max(1, Math.min(5, Math.round(v / 2) || 1)), moodL = v => MOODL[m5(v)];   /* five faces and words for a score out of 10 */
+const mC = v => v != null && v !== 0 ? new Color(MOODC[m5(v)]) : K.trk2;
 const avgOf = a => { const v = a.filter(x => x != null); return v.length ? Math.round(v.reduce((s, x) => s + x, 0) / v.length * 10) / 10 : null };
 const DOW = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
 function face(c, x, y, s, v) {
   /* a small mood face: filled circle, two eyes, a mouth that bends with the score */
   c.setFillColor(mC(v)); c.fillEllipse(new Rect(x, y, s, s)); const ink = new Color('#1c1c1e'), e = s * .1;
   c.setFillColor(ink); c.fillEllipse(new Rect(x + s * .3 - e / 2, y + s * .36, e, e * 1.3)); c.fillEllipse(new Rect(x + s * .7 - e / 2, y + s * .36, e, e * 1.3));
-  const b = { 1: -.16, 2: -.08, 3: 0, 4: .1, 5: .18 }[Math.round(v)] || 0, p = new Path(), my = y + s * .66;
+  const b = { 1: -.16, 2: -.08, 3: 0, 4: .1, 5: .18 }[m5(v)] || 0, p = new Path(), my = y + s * .66;
   p.move(new Point(x + s * .3, my)); p.addQuadCurve(new Point(x + s * .7, my), new Point(x + s * .5, my + s * b * 2));
   c.addPath(p); c.setStrokeColor(ink); c.setLineWidth(Math.max(1.6, s * .07)); c.strokePath();
 }
@@ -1271,13 +1277,13 @@ function mdHead(c, d, x, y, w, h, sz) {
   const M = d.mood || {}, L = M.last; cap(c, 'Mood', x, y); if (M.due && sz !== 'm') T(c, 'Check in', x + w, y, 11, 's', new Color('#05d9e8'), 'r');
   if (!L) { T(c, 'No check-in yet', x, y + 24, sz === 'm' ? 15 : 17, 'b', K.t2); T(c, 'Tap to check in', x, y + 46, 11, 'm', sz === 'm' && M.due ? new Color('#05d9e8') : K.t3); return }
   const fs = sz === 'm' ? 40 : 46; face(c, x, y + 22, fs, L.m);
-  T(c, MOODL[L.m] || String(L.m), x + fs + 12, y + 24, sz === 'm' ? 18 : 22, 'b', K.t1); T(c, `${L.m}/5${L.e ? ` · energy ${L.e}` : ''}`, x + fs + 12, y + (sz === 'm' ? 47 : 52), 11.5, 'm', K.t2);
+  T(c, moodL(L.m), x + fs + 12, y + 24, sz === 'm' ? 18 : 22, 'b', K.t1); T(c, `${L.m}/10${L.e ? ` · energy ${L.e}` : ''}`, x + fs + 12, y + (sz === 'm' ? 47 : 52), 11.5, 'm', K.t2);
   if (sz === 'm') { const a7 = avgOf((M.days || []).slice(-7).map(z => z[1])); M.due ? T(c, 'Check-in due', x, y + h - 14, 11, 's', new Color('#05d9e8')) : T(c, a7 != null ? `7-day avg ${a7}` : `${M.n || 0} today`, x, y + h - 14, 11, 's', K.t2) }
 }
 function mdBars(c, d, x, y, w, h, sz) {
   const D = (d.mood || {}).days || [], n = sz === 'm' ? 7 : 14, L = D.slice(-n);
   cap(c, n === 7 ? 'This week' : 'Last 2 weeks', x, y);
-  bars(c, L.map(z => z[1] || 0), L.map(z => DOW[new Date(z[0] + 'T12:00').getDay()]), x, y + 22, w, h - 22, { max: 5, today: L.length - 1, colOf: v => mC(v) });
+  bars(c, L.map(z => z[1] || 0), L.map(z => DOW[new Date(z[0] + 'T12:00').getDay()]), x, y + 22, w, h - 22, { max: 10, today: L.length - 1, colOf: v => mC(v) });
 }
 function mdStats(c, d, x, y, w) {
   const D = ((d.mood || {}).days || []).map(z => z[1]), a = avgOf(D.slice(-7)), b = avgOf(D.slice(-14, -7)), sw = w / 3;
@@ -1285,14 +1291,14 @@ function mdStats(c, d, x, y, w) {
 }
 function mdSmall(c, d, x, y, w, h) {
   const M = d.mood || {}, L = M.last; cap(c, 'Mood', x, y); if (M.due) T(c, 'Check in', x + w, y, 11, 's', new Color('#05d9e8'), 'r');
-  if (L) { face(c, x, y + 20, 34, L.m); T(c, MOODL[L.m] || '', x + 44, y + 22, 16, 'b'); T(c, `${L.m}/5${L.e ? ` · E${L.e}` : ''}`, x + 44, y + 42, 10.5, 'm', K.t2) } else T(c, 'No check-in yet', x, y + 24, 14, 'b', K.t2);
+  if (L) { face(c, x, y + 20, 34, L.m); T(c, moodL(L.m), x + 44, y + 22, 16, 'b'); T(c, `${L.m}/10${L.e ? ` · E${L.e}` : ''}`, x + 44, y + 42, 10.5, 'm', K.t2) } else T(c, 'No check-in yet', x, y + 24, 14, 'b', K.t2);
   const D = (M.days || []).slice(-7), dw = (w - 6 * 6) / 7; D.forEach((z, i) => { const cx = x + i * (dw + 6); rr(c, cx, y + h - 24, dw, dw > 14 ? 14 : dw, 4, mC(z[1])); T(c, DOW[new Date(z[0] + 'T12:00').getDay()], cx + dw / 2, y + h - 8, 8.5, i === D.length - 1 ? 'b' : 'm', i === D.length - 1 ? K.t1 : K.t3, 'c') });
 }
 const cvMood = (d, f) => layout(f, d, mdHead, mdBars, (c, d, x, y, w) => mdStats(c, d, x, y, w), mdSmall);
 function wMood(d) {
   const f = FAM(), M = d.mood || {}, L = M.last, url = M.due ? 'today' : 'journal/mood';
-  if (!acc(f)) return LOCKBG && f === 'small' ? nSmall(url, 'Mood', M.due ? 'CHECK IN' : '', L ? `${L.m}/5` : '–', '', L ? MOODL[L.m] : 'No check-in yet', L && L.e ? `energy ${L.e}` : '', L ? L.m / 5 : null) : done(base(url), cvMood(d, f));
-  return lock({ p: L ? L.m / 5 : null, v: L ? String(L.m) : '–', l: 'mood', lines: L ? [MOODL[L.m] || 'Mood', L.e ? `energy ${L.e}` : '', M.due ? 'Check-in due' : ''] : ['Mood', 'No check-in yet'], inline: L ? `☺ ${MOODL[L.m]}${M.due ? ' · check in' : ''}` : '☺ check in' });
+  if (!acc(f)) return LOCKBG && f === 'small' ? nSmall(url, 'Mood', M.due ? 'CHECK IN' : '', L ? `${L.m}/10` : '–', '', L ? moodL(L.m) : 'No check-in yet', L && L.e ? `energy ${L.e}` : '', L ? L.m / 10 : null) : done(base(url), cvMood(d, f));
+  return lock({ p: L ? L.m / 10 : null, v: L ? String(L.m) : '–', l: 'mood', lines: L ? [moodL(L.m), L.e ? `energy ${L.e}` : '', M.due ? 'Check-in due' : ''] : ['Mood', 'No check-in yet'], inline: L ? `☺ ${moodL(L.m)}${M.due ? ' · check in' : ''}` : '☺ check in' });
 }
 
 /* career */

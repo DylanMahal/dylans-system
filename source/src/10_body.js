@@ -29,8 +29,10 @@ async function loadBody(){BP={r:[],...(await load('body/bp')||{})};WT={r:[],...(
 let bodyP=null;const bodyReady=()=>bodyP||(bodyP=loadBody().catch(e=>nxErr(e,'body')));
 watch('body/bp',d=>{if(d){BP={r:[],...d};renderBody()}});
 watch('body/wt',d=>{if(!d)return;WT={r:[],...d};renderBody();if(typeof dashSoon==='function')dashSoon();if(cur==='food'&&FV==='log'&&!$('sheet').classList.contains('on'))renderFood()});
-$('bpForm').onsubmit=e=>{e.preventDefault();const s=+$('bpS').value,d=+$('bpD').value,p=+$('bpP').value||null;if(!s||!d)return;BP.r.push({t:new Date().toISOString(),s,d,p});BP.r=BP.r.slice(-500);save('body/bp',BP);$('bpForm').reset();renderBody();burstEl($('bpChart'),40);autoTick(/^Blood pressure/)};
-$('wtForm').onsubmit=e=>{e.preventDefault();const kg=+$('wtIn').value;if(!kg)return;WT.r.push({t:new Date().toISOString(),kg});WT.r=WT.r.slice(-800);save('body/wt',WT);$('wtForm').reset();renderBody();burstEl($('wtChart'),40)};
+/* one check for every weigh-in box: answers the weight, or 0 after saying what is wrong */
+function wtOk(el){const kg=parseFloat(String(el.value).replace(',','.'));if(kg>=30&&kg<=250)return kg;fieldMsg(el,el.value.trim()?'Enter a weight between 30 and 250 kg':'Enter your weight first');return 0}
+$('bpForm').onsubmit=e=>{e.preventDefault();const s=+$('bpS').value,d=+$('bpD').value,p=+$('bpP').value||null;if(!s||!d){fieldMsg(!s?$('bpS'):$('bpD'),'Enter both numbers first');return}BP.r.push({t:new Date().toISOString(),s,d,p});BP.r=BP.r.slice(-500);save('body/bp',BP);$('bpForm').reset();renderBody();burstEl($('bpChart'),40);autoTick(/^Blood pressure/)};
+$('wtForm').onsubmit=e=>{e.preventDefault();const kg=wtOk($('wtIn'));if(!kg)return;WT.r.push({t:new Date().toISOString(),kg});WT.r=WT.r.slice(-800);save('body/wt',WT);$('wtForm').reset();renderBody();burstEl($('wtChart'),40)};
 $('bpList').onclick=e=>{const b=e.target.closest('[data-rbp]');if(!b)return;BP.r=BP.r.filter(x=>x.t!==b.dataset.rbp);save('body/bp',BP);renderBody()};
 $('wtList').onclick=e=>{const b=e.target.closest('[data-rwt]');if(!b)return;WT.r=WT.r.filter(x=>x.t!==b.dataset.rwt);save('body/wt',WT);renderBody()};
 

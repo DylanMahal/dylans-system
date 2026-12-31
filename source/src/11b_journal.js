@@ -110,7 +110,7 @@ async function jRecap(d){
       (w.prs||[]).forEach(x=>S('PR '+(typeof x==='string'?x:(x.n||'')+' '+(x.kg||'')+'kg×'+(x.r||''))))})
   }catch(e){}
   try{
-    const t=await load('tasks/all');const done=((t&&t.list)||[]).filter(x=>x.done&&String(x.done).slice(0,10)===d);
+    const t=await load('tasks/all');const done=((t&&t.list)||[]).filter(x=>x.done&&appDay(x.done)===d);
     if(done.length){P('tasks',done.length+' done');done.forEach(x=>S('✓ '+cut(x.t,34)))}
   }catch(e){}
   try{
@@ -141,7 +141,7 @@ async function jRecap(d){
     if(typeof sRec==='function'&&typeof sleepLoaded!=='undefined'&&sleepLoaded){const rc=sRec(d);if(rc)S('recovery '+rc.v+'%')}
   }catch(e){}
   try{
-    if(!L.some(x=>x.startsWith('weight'))){const wt=await load('body/wt');const w=((wt&&wt.r)||[]).filter(x=>String(x.t).slice(0,10)===d).pop();if(w)P('weight',w.kg+' kg')}
+    if(!L.some(x=>x.startsWith('weight'))){const wt=await load('body/wt');const w=((wt&&wt.r)||[]).filter(x=>appDay(x.t)===d).pop();if(w)P('weight',w.kg+' kg')}
   }catch(e){}
   return L.length?L.join('\n'):'nothing logged in the app for this day yet.'}
 async function jInsertRecap(btn){

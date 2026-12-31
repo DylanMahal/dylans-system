@@ -35,7 +35,7 @@ function gEma(raw,a){if(!raw.length)return [];const out=[];let d=raw[0][0],t=raw
   while(d<=end){while(i<raw.length&&raw[i][0]===d){t=t+a*(raw[i][1]-t);i++}out.push([d,t]);d=addDays(d,1);if(out.length>2000)break}return out}
 function gCum(days){days=days.filter(Boolean).sort();const out=[];let n=0;days.forEach(d=>{n++;if(out.length&&out[out.length-1][0]===d)out[out.length-1][1]=n;else out.push([d,n])});return out}
 function gRoll(s,n){return s.map((p,i)=>[p[0],nxAvg(s.filter(q=>q[0]>addDays(p[0],-n)&&q[0]<=p[0]).map(q=>q[1]))])}
-function gLifts(){const m={};(GD.gym||[]).forEach(w=>(w.ex||[]).forEach(x=>{const k=norm(x.n||'');if(!k)return;const e=(x.sets||[]).filter(s=>s.t!=='w'&&s.done!==false).reduce((a,s)=>Math.max(a,(+s.kg||0)*(1+(+s.r||0)/30)),0);if(e>0){(m[k]=m[k]||{n:x.n,c:0,pts:{}});m[k].c++;m[k].pts[w.date]=Math.max(m[k].pts[w.date]||0,e)}}));
+function gLifts(){const m={};(GD.gym||[]).forEach(w=>(w.ex||[]).forEach(x=>{const k=norm(x.n||'');if(!k)return;const e=(x.sets||[]).filter(s=>s.t!=='w'&&s.done!==false).reduce((a,s)=>Math.max(a,e1(s)),0);if(e>0){(m[k]=m[k]||{n:x.n,c:0,pts:{}});m[k].c++;m[k].pts[w.date]=Math.max(m[k].pts[w.date]||0,e)}}));
   return Object.entries(m).map(([k,v])=>({k,n:v.n,c:v.c,s:Object.keys(v.pts).sort().map(d=>[d,v.pts[d]])})).sort((a,b)=>b.c-a.c)}
 function gSeries(g){switch(g.src){case 'weight':return GD.wt||[];case 'waist':return GD.waist||[];
   case 'e1rm':{const l=gLifts().find(x=>x.k===g.key);return l?l.s:[]}

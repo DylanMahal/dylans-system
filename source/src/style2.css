@@ -3025,3 +3025,6 @@ body.mdragging,body.mdragging *{cursor:grabbing!important}
 #toolSeg button:not([aria-pressed="true"]){background:rgba(255,255,255,.035)!important;border-color:transparent!important;box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.1)!important}
 .fz-bk{flex:none;-webkit-appearance:none;appearance:none;border:0;border-radius:999px;padding:7px 14px;background:var(--pink);color:#000;font:600 13px var(--sf,inherit);cursor:pointer}.fz-bk:active{transform:scale(.96)}
 #fBrickS{font-variant-numeric:tabular-nums}
+
+/* the line under a field that needs attention (fieldMsg) */
+.fmsg{font-size:12px;line-height:1.4;color:#ff6b6b;margin:6px 0 2px}
