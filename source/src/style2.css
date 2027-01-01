@@ -3060,3 +3060,6 @@ html.kb .sbody{padding-bottom:18px}
 html.kb .modal .mb{max-height:100%}
 html.kb .pal{padding-top:calc(env(safe-area-inset-top) + 12px)}html.kb .pal ul{max-height:calc(var(--vvh) - 170px)}
 html.kb main{padding-bottom:calc(var(--kbh) + 120px)}
+/* a meal's header: its kcal with protein, carbs and fat under it */
+.fkcm{display:flex;flex-direction:column;align-items:flex-end;gap:2px}
+.fmc{display:flex;gap:10px;font:500 12.5px/1.3 var(--sf);color:#8e8e93;white-space:nowrap}.fmc b{font:inherit;font-weight:600;color:#d1d1d6}
