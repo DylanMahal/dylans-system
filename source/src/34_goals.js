@@ -16,7 +16,7 @@ const gActive=()=>GOALS.goals.filter(g=>g.status!=='done'&&g.status!=='paused');
 async function gData(force){if(!force&&GD.at&&Date.now()-GD.at<90e3)return GD;
   const safe=p=>p.catch(e=>{nxErr(e,'goals data');return null});
   const [wt,wa,gym,sl,mo,he,fo,lt,ap]=await Promise.all([safe(load('body/wt')),safe(load('body/waist')),safe((typeof gymLoaded!=='undefined'&&gymLoaded)?Promise.resolve(WORKOUTS):listDocs('gym/w-').then(r=>r.map(x=>x.data).filter(Boolean))),
-    safe(listDocs('sleep/w-')),safe(listDocs('mood/d-')),safe(listDocs('health/d-')),safe(load('tools/focus')),safe(load('tools/leet')),safe(load('career/apps'))]);
+    safe(sleepDocs()),safe(listDocs('mood/d-')),safe(listDocs('health/d-')),safe(load('tools/focus')),safe(load('tools/leet')),safe(load('career/apps'))]);
   if(typeof SSET!=='undefined'&&!SSET){try{const ss=await load('sleep/settings');SSET={wake:'07:30',bed:'23:00',goal:8,miss:'math',diff:2,shakes:30,snd:'rise',code:'',...(ss||{})}}catch(_){}}
   const byDay=(rows,f)=>{const m={};rows.forEach(([d,v])=>{if(d&&v!=null&&isFinite(v))m[d]=v});return Object.keys(m).sort().map(d=>[d,m[d]])};
   GD={at:Date.now()};

@@ -35,7 +35,7 @@ const gymGoal=()=>tgGoal(tgRows().find(r=>TGK(r)==='gym'));
 async function tgAuto(){if(tgBusy)return;tgBusy=true;const days=tgWeekDays(),A={};
   const dk=DAYK;try{const docs=await Promise.all(days.map(d=>d===DAYK?Promise.resolve(DAY):load('days/d-'+d)));const ps=docs.map(v=>v&&v.total?v.done/v.total*100:null);
     A.adh={v:ps.filter(p=>p!=null&&p>=80).length,sub:''}}catch(e){nxErr(e,'week targets')}
-  try{if(typeof SSET!=='undefined'&&!SSET){const ss=await load('sleep/settings');SSET={wake:'07:30',bed:'23:00',goal:8,miss:'math',diff:2,shakes:30,snd:'rise',code:'',...(ss||{})}}const rows=await listDocs('sleep/w-');const N=rows.filter(r=>r.data&&days.includes(r.path.slice(8))).map(r=>sQ(r.data));
+  try{if(typeof SSET!=='undefined'&&!SSET){const ss=await load('sleep/settings');SSET={wake:'07:30',bed:'23:00',goal:8,miss:'math',diff:2,shakes:30,snd:'rise',code:'',...(ss||{})}}const rows=await sleepDocs();const N=rows.filter(r=>r.data&&days.includes(r.path.slice(8))).map(r=>sQ(r.data));
     A.sleep={v:N.filter(q=>q>=75).length,n:6,lab:'sleep score 75+',sub:''}}catch(e){A.sleep={v:0,n:6,lab:'sleep score 75+',sub:'couldn’t read sleep data'}}
   try{const fs=((FOCUS&&FOCUS.sessions&&FOCUS.sessions.length?FOCUS:await load('tools/focus'))||{}).sessions||[];const m=fs.filter(x=>days.includes(x.d)).reduce((a,x)=>a+(+x.min||0),0);const goal=Math.round(DW_TARGET*5/60);
     A.dw={v:Math.round(m/6)/10,n:goal,unit:'h',sub:''}}catch(e){nxErr(e,'week targets')}

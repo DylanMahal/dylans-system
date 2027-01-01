@@ -83,7 +83,7 @@ function medStats(id,dose){const cs=(medByDose(id)[dose]||[]),days=medDoseDays(i
   const sys=nxAvg(bps.map(r=>r.s).concat(ck.map(b=>b.s))),dia=nxAvg(bps.map(r=>r.d).concat(ck.map(b=>b.d))),pul=nxAvg(bps.map(r=>r.p).concat(ck.map(b=>b.p)));
   const se={};cs.forEach(c=>(c.se||[]).filter(x=>x!=='none').forEach(x=>{se[x]=(se[x]||0)+1}));
   return {n:cs.length,days:days.length,focus:a('focus'),mood:a('mood'),app:a('app'),jit:a('jit'),sys,dia,pul,se,sleep:null,dayList:days}}
-async function medSleepFor(days){try{const rows=await listDocs('sleep/w-');const by={};rows.forEach(r=>{by[r.path.slice(8)]=r.data});const q=days.map(d=>{const n=by[addDays(d,1)];try{return n?sQ(n):null}catch(_){return null}}).filter(v=>v);return nxAvg(q)}catch(e){return null}}
+async function medSleepFor(days){try{const rows=await sleepDocs();const by={};rows.forEach(r=>{by[r.path.slice(8)]=r.data});const q=days.map(d=>{const n=by[addDays(d,1)];try{return n?sQ(n):null}catch(_){return null}}).filter(v=>v);return nxAvg(q)}catch(e){return null}}
 
 /* ---------- the pane ---------- */
 async function renderMeds(){const el=$('stackPaneM');if(!el)return;if(!medsLoaded){el.innerHTML='<div class="nx"><div class="nx-card nx-s">Loading…</div></div>';try{await medsLoad()}catch(e){nxErr(e,'meds')}}

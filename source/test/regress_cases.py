@@ -744,3 +744,25 @@ async def set_fields_stay_above_the_keyboard(env):
     f = 'input[data-f=kg][data-at="2:2"]'; await d.ev("s=>{scrollTo(0,0);document.querySelector(s).focus({preventScroll:true})}", f); await d.ev('__kb(336)'); await d.wait(700)
     need(await d.ev(SEEN, f), 'the set being typed in is behind the keyboard')
     y = await d.ev('scrollY'); await d.ev("scrollBy(0,-300);visualViewport.dispatchEvent(new Event('scroll'))"); await d.wait(400); need(await d.ev('scrollY') < y - 200, 'scrolling while typing is fought')
+
+# ---------------------------------------------------------------- two things recording the same night
+@case
+async def two_sleep_recorders_are_not_mixed(env):
+    """A watch and an app both save the night: follow the fuller one and fill its holes from the other, in the app and in the widget."""
+    import os
+    from smoke import SRC
+    Z = lambda t: f"2026-11-{'17' if t >= '22' else '18'}T{t}:00.000Z"; J = lambda *r: [[Z(a), Z(b), s] for a, b, s in r]
+    one = J(('23:00', '01:00', 'core'), ('01:00', '02:00', 'deep'), ('02:00', '04:00', 'rem'), ('04:00', '07:00', 'core'))
+    two = J(('22:40', '22:50', 'awake'), ('22:50', '23:30', 'core'), ('23:30', '00:30', 'awake'), ('00:30', '01:30', 'deep'), ('01:30', '03:00', 'core'), ('03:00', '03:30', 'awake'), ('03:30', '05:00', 'rem'))
+    N = {'src': 'watch', 'start': Z('22:40'), 'end': Z('07:00'), 'asleep': 400, 'deep': 90, 'rem': 130, 'core': 180, 'awake': 100, 'mood': None, 'tags': [], 'note': '', 'segs': sorted(one + two)}
+    solo = {**N, 'asleep': 777, 'segs': two}
+    src = open(os.path.join(str(SRC), 'widget', 'system-widget.js'), encoding='utf-8').read(); fn = src[src.index('function sOne(n)'):]; fn = fn[:fn.index('\n}\n') + 2]
+    kv = FakeKV(seed(**{'sleep/settings': {'goal': 8}, f'sleep/w-{DAY0}': N})); d = await env.dev(kv, at=f'{DAY0}T10:00:00', page='body.html').open('sleep'); await d.wait(800)
+    w = await d.ev("([fn,a,b])=>{const f=new Function('n',fn+';return sOne(n)'),x=f(a);return [x.asleep,x.deep,x.rem,x.core,x.awake,f(x).asleep,f(b).asleep]}", [fn, N, solo])
+    need(w == [490, 60, 120, 310, 10, 490, 777], f'the widget makes it {w}')
+    # the fuller one stops for a while: it is still one recorder, not two short ones
+    hole = {**N, 'segs': sorted([s for s in one if s[2] != 'deep'] + J(('00:30', '01:30', 'deep'), ('01:30', '05:00', 'core')))}
+    g = await d.ev("([fn,a])=>{const x=new Function('n',fn+';return sOne(n)')(a);return [x.asleep,x.deep,x.rem,x.core]}", [fn, hole]); need(g == [480, 30, 120, 330], f'with a hole in it: {g}')
+    t = await d.text('#sleepBody'); need(re.search(r'8\s*h\s*10', t), f'the Sleep page does not say 8h 10m: {t[:200]}'); await d.shot('two-recorders')
+    await d.ev("(()=>{const r=document.querySelector('[data-wmood]');if(r){r.value='7';r.dispatchEvent(new Event('change',{bubbles:true}))}else document.querySelector('#sleepBody [data-mood]').click()})()")
+    s = lambda: kv.get(f'sleep/w-{DAY0}'); await d.saved(lambda: s()['mood'] is not None, 'the rating was not saved'); need(s()['segs'] == N['segs'] and s()['asleep'] == 400, 'rating a night threw away one of its recordings')

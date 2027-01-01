@@ -9,7 +9,7 @@ async function renderDash(){const el=$('todayDash');if(!el||typeof booted==='und
   /* plan */
   if(typeof M!=='undefined'&&M&&M.plans)try{const p=pctOf(countedItems()).p;T.push({k:'plan',l:'Day plan',v:p+'%',s:'',t:dashTone(p,80,50,1),go:'today'})}catch(e){nxErr(e,'dash plan')}
   /* sleep: last night */
-  try{const n=(typeof SNIGHTS!=='undefined'&&SNIGHTS[DAYK])||await dashOnce('sl'+DAYK,3e5,()=>load('sleep/w-'+DAYK));
+  try{const n=(typeof SNIGHTS!=='undefined'&&SNIGHTS[DAYK])||await dashOnce('sl'+DAYK,3e5,async()=>sOne(await load('sleep/w-'+DAYK)));
     let q=null;try{q=n&&typeof sQ==='function'?sQ(n):null}catch(e){}
     T.push({k:'sleep',l:'Sleep',v:n&&n.asleep?(q!=null?q+'':Math.floor(n.asleep/60)+'h'+pad(n.asleep%60)):'–',s:n&&n.asleep?Math.floor(n.asleep/60)+'h '+pad(n.asleep%60)+'m':'',t:q!=null?dashTone(q,80,65,1):n&&n.asleep?dashTone(n.asleep,420,360,1):'r',go:'sleep'})}catch(e){nxErr(e,'dash sleep')}
   /* mood */

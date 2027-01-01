@@ -36,7 +36,7 @@ const eV=x=>x&&x.e!=null?(x.es===10?+x.e:x.e*2):null;
 let moodInsightsDirty=true,MI=null;
 async function moodData(){
   const since=addDays(DAYK,-90);
-  const [mrows,jrows,srows,hrows,gym,brick,focus,drows,plog]=await Promise.all([listDocs('mood/d-'),listDocs('journal/e-').catch(()=>[]),listDocs('sleep/w-').catch(()=>[]),listDocs('health/d-').catch(()=>[]),
+  const [mrows,jrows,srows,hrows,gym,brick,focus,drows,plog]=await Promise.all([listDocs('mood/d-'),listDocs('journal/e-').catch(()=>[]),sleepDocs().catch(()=>[]),listDocs('health/d-').catch(()=>[]),
     (typeof gymLoaded!=='undefined'&&gymLoaded?Promise.resolve(WORKOUTS):listDocs('gym/w-').then(r=>r.map(x=>x.data).filter(Boolean))).catch(()=>[]),
     load('tools/brick').catch(()=>null),load('tools/focus').catch(()=>null),listDocs('days/d-').catch(()=>[]),load('people/log').catch(()=>null)]);
   const [frows,hlog,hlist,tasks]=await Promise.all([listDocs('food/d-').catch(()=>[]),load('habits/log').catch(()=>null),load('habits/list').catch(()=>null),load('tasks/all').catch(()=>null)]);

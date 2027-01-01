@@ -16,9 +16,9 @@ const fmtHM=m=>{m=Math.round(m||0);return Math.floor(m/60)+'h '+pad(m%60)+'m'};
 async function loadSleep(){if(sleepLoaded){renderSleep();return}
   const [s,rows,c,hr]=await Promise.all([load('sleep/settings'),listDocs('sleep/w-'),load('sleep/cfg'),listDocs('health/d-')]);hr.forEach(r=>{if(r.data)SHEALTH[r.path.slice(9)]=r.data});
   SSET={wake:'07:30',bed:'23:00',goal:8,miss:'math',diff:2,shakes:30,snd:'rise',code:'',...(s||{})};SCFG=c||{};
-  rows.forEach(r=>{if(r.data)SNIGHTS[r.path.slice(8)]=r.data});sleepLoaded=true;renderSleep()}
+  rows.forEach(r=>{if(r.data){const k=r.path.slice(8);SRAW[k]=r.data;SNIGHTS[k]=sOne(r.data)}});sleepLoaded=true;renderSleep()}
 watchPrefix('health/d-',(evt,path,data)=>{const k=path.slice(9);if(evt==='DELETE')delete SHEALTH[k];else if(data)SHEALTH[k]=data;if(cur==='sleep'&&SV!=='setup')renderSleep()});
-watchPrefix('sleep/w-',(evt,path,data)=>{const k=path.slice(8);if(evt==='DELETE')delete SNIGHTS[k];else if(data)SNIGHTS[k]=data;if(cur==='sleep'&&!$('sheet').classList.contains('on'))renderSleep()});
+watchPrefix('sleep/w-',(evt,path,data)=>{const k=path.slice(8);if(evt==='DELETE')delete SNIGHTS[k];else if(data){SRAW[k]=data;SNIGHTS[k]=sOne(data)}if(cur==='sleep'&&!$('sheet').classList.contains('on'))renderSleep()});
 watch('sleep/settings',d=>{if(!d)return;if(!SSET)return false;SSET={...SSET,...d};if(cur==='sleep'&&!$('sheet').classList.contains('on')&&!(document.activeElement&&document.activeElement.closest('#sleepBody')))renderSleep()});
 const saveSS=()=>save('sleep/settings',SSET);
 /* Sleep score 0–100, modelled on Oura / Fitbit / Apple: amounts (not %) of sleep dominate, so a short night can't score well.
@@ -37,6 +37,22 @@ function sQB(n){if(!n||!n.asleep)return null;const g=(SSET&&SSET.goal||8)*60,a=n
   const wk=sWakes(n),offTx=[oB!=null?'bed '+fmtHM(oB)+' off':'',oW!=null?'woke '+fmtHM(oW)+' off':''].filter(Boolean).join(' ');
   const P=[['Duration',dur,40,fmtHM(a)],['Deep',deep,15,Math.round(n.deep||0)+'m'],['REM',rem,15,Math.round(n.rem||0)+'m'],['Restfulness',aw,10,wk!=null?wk+' wake-up'+(wk===1?'':'s'):Math.round(n.awake||0)+'m awake'],['Timing',tim,20,offTx]].filter(x=>hasSt||(x[0]!=='Deep'&&x[0]!=='REM'));
   const W=P.reduce((t,x)=>t+x[2],0);let score=Math.round(P.reduce((t,x)=>t+x[1]*x[2],0)/W*100);const far=Math.max(oB||0,oW||0);if(far>=180)score=Math.min(score,Math.round(75-Math.min(25,(far-180)/12)));return {parts:P,score}}
+/* two things can record the same night (the Watch and a sleep app), and the night arrives with both mixed together. do what Apple Health does:
+   follow one recorder, the fuller one, and use the other only where the first has nothing. a night with one recorder is returned untouched */
+function sOne(n) {
+  const P = (n && n.segs || []).map(([a, b, st]) => [+new Date(a), +new Date(b), st]).filter(x => x[1] > x[0]).sort((a, b) => a[0] - b[0]), R = [];
+  /* sort the pieces back into their recorders: a recorder can't overlap itself, so each piece goes to whichever one stopped last before it began (a hole stays in its own recorder) */
+  P.forEach(s => { let c = null; R.forEach(d => { const e = d[d.length - 1][1]; if (e <= s[0] + 1500 && (!c || e > c[c.length - 1][1])) c = d }); if (c) c.push(s); else R.push([s]) });
+  const zz = c => c.reduce((t, x) => t + (x[2] === 'awake' ? 0 : x[1] - x[0]), 0); R.sort((a, b) => zz(b) - zz(a));
+  const lo = c => c[0][0], hi = c => c[c.length - 1][1];
+  /* both have to be a real night, side by side for over half an hour */
+  if (R.length < 2 || !R.some((c, i) => i && zz(c) > 18e5 && R.some((d, j) => j < i && Math.min(hi(c), hi(d)) - Math.max(lo(c), lo(d)) > 18e5))) return n;
+  let K = []; R.forEach(c => { const add = []; c.forEach(([a, b, st]) => { let free = [[a, b]]; K.forEach(k => { free = free.flatMap(([x, y]) => k[1] <= x || k[0] >= y ? [[x, y]] : [[x, k[0]], [k[1], y]].filter(z => z[1] > z[0])) }); free.forEach(z => add.push([...z, st])) }); K = K.concat(add) });
+  K.sort((a, b) => a[0] - b[0]); const m = { deep: 0, rem: 0, core: 0, awake: 0 }; K.forEach(x => { m[x[2]] = (m[x[2]] || 0) + (x[1] - x[0]) / 6e4 }); for (const k in m) m[k] = Math.round(m[k]);
+  return { ...n, ...m, asleep: m.deep + m.rem + m.core, segs: K.map(([a, b, st]) => [new Date(a).toISOString(), new Date(b).toISOString(), st]) } }
+/* only what he adds himself is saved: the recordings stay as they arrived, never as sOne trimmed them */
+const SRAW={};const sKeep=(k,n)=>{const d={...(SRAW[k]||n)};['mood','ms','tags','note'].forEach(f=>{if(n[f]!==undefined)d[f]=n[f]});SRAW[k]=d;save('sleep/w-'+k,d)};
+const sleepDocs=async()=>(await listDocs('sleep/w-')).map(r=>r.data?{...r,data:sOne(r.data)}:r);
 /* one clean timeline from overlapping sources (Watch + phone): at every moment the most specific stage wins, gaps count as awake, blips under 3 min fold into their neighbour */
 function sNorm(segs){const g=(segs||[]).map(([a,b,st])=>[+new Date(a),+new Date(b),st]).filter(x=>x[1]>x[0]);if(!g.length)return [];
   const P={deep:4,rem:3,awake:2,core:1};const bs=[...new Set(g.flatMap(x=>[x[0],x[1]]))].sort((a,b)=>a-b);const out=[];
@@ -45,7 +61,7 @@ function sNorm(segs){const g=(segs||[]).map(([a,b,st])=>[+new Date(a),+new Date(
   return out}
 function sWakes(n){const g=sNorm(n.segs);const sl=g.filter(x=>x[2]!=='awake');if(!sl.length)return null;
   const t0=sl[0][0],t1=sl[sl.length-1][1];let c=0,end=-1;g.forEach(([a,b,st])=>{if(st!=='awake'||a<t0||b>t1)return;if(a-end>6e4)c++;end=b});return c}
-document.addEventListener('change',e=>{const t=e.target;if(!t.matches('[data-wmood]'))return;const k=t.dataset.k;const n=k&&SNIGHTS[k];if(!n)return;n.mood=r10(t.value);n.ms=10;save('sleep/w-'+k,n)});
+document.addEventListener('change',e=>{const t=e.target;if(!t.matches('[data-wmood]'))return;const k=t.dataset.k;const n=k&&SNIGHTS[k];if(!n)return;n.mood=r10(t.value);n.ms=10;sKeep(k,n)});
 function sQ(n){const b=sQB(n);return b?b.score:0}
 function renderSleep(){if(!sleepLoaded){loadSleep();return}
   document.querySelectorAll('#sleepSeg [data-sv]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.sv===SV));
@@ -83,8 +99,8 @@ function sLast(){const el=$('sleepBody');const k=Object.keys(SNIGHTS).sort().pop
   el.innerHTML=sNight(k)+`<div class="sl-card"><div class="sl-h"><span>How do you feel?</span></div>${nxSlide(n.mood!=null?(n.ms===10?n.mood:n.mood*2):null,'data-wmood data-k="'+k+'"')}
     <div class="sl-h" style="margin-top:18px"><span>Sleep notes</span></div><div class="chips" style="margin:0">${STAGS_FN().map(t=>`<button type="button" class="chip${(n.tags||[]).includes(t)?' on':''}" data-tag="${esc(t)}">${t}</button>`).join('')}</div></div>
     <div class="sl-card sl-tonight"><span class="sl-ico"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z" fill="currentColor"/></svg></span><div><div class="sl-sub">Tonight</div><b>Be asleep by <span class="num">${sBedFor()}</span></b><div class="sl-sub">${SSET.goal} h goal ${SSET.wake} wake-up${SSET.bedOn?' reminder 30 min before':''}</div></div></div>`;
-  el.onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.mood){n.mood=+b.dataset.mood;save('sleep/w-'+k,n);sLast();return}
-    if(b.dataset.tag){const t=b.dataset.tag;n.tags=(n.tags||[]).includes(t)?n.tags.filter(x=>x!==t):(n.tags||[]).concat(t);save('sleep/w-'+k,n);sLast()}}}
+  el.onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.mood){n.mood=+b.dataset.mood;sKeep(k,n);sLast();return}
+    if(b.dataset.tag){const t=b.dataset.tag;n.tags=(n.tags||[]).includes(t)?n.tags.filter(x=>x!==t):(n.tags||[]).concat(t);sKeep(k,n);sLast()}}}
 function sBedFor(){const S=SSET||{wake:'07:30',goal:8};const [h,m]=String(S.wake||'07:30').split(':').map(Number);let t=h*60+m-(S.goal||8)*60;t=(t+1440)%1440;return pad(Math.floor(t/60))+':'+pad(t%60)}
 function sHistory(){const el=$('sleepBody');const ks=Object.keys(SNIGHTS).sort().reverse();
   if(!ks.length){el.innerHTML=sEmpty('No nights yet','Your synced nights will be listed here.','Open setup');sGoSetup(el);return}
@@ -302,10 +318,10 @@ function sMain(){const el=$('sleepBody');const ks=Object.keys(SNIGHTS).sort();
     if(b.dataset.cm){const [yy,mm]=(SCALM||k.slice(0,7)).split('-').map(Number);const d=new Date(yy,mm-1+ +b.dataset.cm,1);SCALM=`${d.getFullYear()}-${pad(d.getMonth()+1)}`;$('smCal').innerHTML=sCal(k);return}
     if(b.id==='shCal'){$('smCal').scrollIntoView({behavior:'smooth',block:'center'});return}
     if(b.id==='shQ'){openSheet('Sleep quality',`<div class="sq-big num">${q}<small>%</small></div><div class="sl-note" style="text-align:center;margin-bottom:14px">Duration deep REM efficiency</div>${sQBars(n)}`);return}
-    if(b.dataset.mood){n.mood=+b.dataset.mood;save('sleep/w-'+k,n);el.querySelectorAll('[data-mood]').forEach(x=>x.setAttribute('aria-pressed',x===b));return}
+    if(b.dataset.mood){n.mood=+b.dataset.mood;sKeep(k,n);el.querySelectorAll('[data-mood]').forEach(x=>x.setAttribute('aria-pressed',x===b));return}
     if(b.dataset.negadd){const i2=document.createElement('input');i2.className='sm-negin';i2.placeholder='e.g. late coffee';i2.maxLength=30;b.replaceWith(i2);i2.focus();
-      const add=()=>{const v=i2.value.trim();if(!v){sMain();return}SSET.neg=[...new Set([...(SSET.neg||[]),v])];save('sleep/settings',SSET);n.tags=[...new Set([...(n.tags||[]),v])];save('sleep/w-'+k,n);sMain()};
+      const add=()=>{const v=i2.value.trim();if(!v){sMain();return}SSET.neg=[...new Set([...(SSET.neg||[]),v])];save('sleep/settings',SSET);n.tags=[...new Set([...(n.tags||[]),v])];sKeep(k,n);sMain()};
       i2.onkeydown=ev=>{if(ev.key==='Enter'){ev.preventDefault();add()}if(ev.key==='Escape')sMain()};i2.onblur=add;return}
-    if(b.dataset.tag){const t=b.dataset.tag;n.tags=(n.tags||[]).includes(t)?n.tags.filter(x=>x!==t):(n.tags||[]).concat(t);save('sleep/w-'+k,n);b.setAttribute('aria-pressed',n.tags.includes(t));return}
+    if(b.dataset.tag){const t=b.dataset.tag;n.tags=(n.tags||[]).includes(t)?n.tags.filter(x=>x!==t):(n.tags||[]).concat(t);sKeep(k,n);b.setAttribute('aria-pressed',n.tags.includes(t));return}
     if(b.id==='smDel'){if(!b.dataset.arm){b.dataset.arm=1;b.textContent='Tap again to delete';return}delete SNIGHTS[k];removeDoc('sleep/w-'+k);SSEL=null;sMain()}}}
 function sTrends(){const el=$('sleepBody');sRecovery();const a=el.innerHTML;sStats();el.innerHTML=a+'<div class="sm-sec">Sleep</div>'+el.innerHTML;sGoSetup(el)}

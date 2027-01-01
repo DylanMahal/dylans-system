@@ -94,7 +94,7 @@ async function jRecap(d){
       if(f.w)P('weight',f.w+' kg')}
   }catch(e){}
   try{
-    const s2=await load('sleep/w-'+d);
+    const s2=sOne(await load('sleep/w-'+d));
     if(s2&&(s2.asleep||s2.start)){
       P('sleep',[hm(s2.asleep)||'logged',s2.deep&&'deep '+hm(s2.deep),s2.rem&&'REM '+hm(s2.rem)].filter(Boolean).join(' '));
       if(s2.mood)S('felt '+(s2.ms===10?s2.mood:s2.mood*2)+'/10')}

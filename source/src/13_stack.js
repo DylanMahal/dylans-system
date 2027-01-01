@@ -118,7 +118,7 @@ function trialBox(s){const t=stdOf(s.name);const dn=t.start?Math.max(0,Math.roun
     ${t.review&&t.review<=DAYK&&!t.reviewed?'<button type="button" class="btn" id="dTrRev" style="margin-top:8px">Mark reviewed</button>':''}
     <div id="dTrial">${t.start?'<div class="dim" style="font-size:12px;margin-top:8px">Reading your data…</div>':''}</div></div>`}
 let TRD=null,TRDT=0;
-async function trialData(){if(TRD&&Date.now()-TRDT<6e4)return TRD;const q=p=>listDocs(p).catch(()=>[]);const [sl,md,hd,jr]=await Promise.all([q('sleep/w-'),q('mood/d-'),q('health/d-'),q('journal/e-')]);
+async function trialData(){if(TRD&&Date.now()-TRDT<6e4)return TRD;const q=p=>listDocs(p).catch(()=>[]);const [sl,md,hd,jr]=await Promise.all([sleepDocs().catch(()=>[]),q('mood/d-'),q('health/d-'),q('journal/e-')]);
   const day={};const D=k=>day[k]||(day[k]={});
   sl.forEach(r=>{const k=r.path.slice(8),n=r.data;if(!n)return;if(n.asleep)D(k).asleep=+n.asleep;try{const v=typeof sQ==='function'?sQ(n):null;if(v)D(k).sq=v}catch(e){}});
   md.forEach(r=>{const k=r.path.slice(7);const xs=((r.data&&r.data.in)||[]).filter(x=>x.m!=null);if(xs.length)D(k).mood=avg(xs.map(moodV));const es=xs.map(eV).filter(Boolean);if(es.length)D(k).en=avg(es)});

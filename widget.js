@@ -272,6 +272,21 @@ function wCals(d) {
 
 /* =============================== SLEEP =============================== */
 const cl = x => Math.max(0, Math.min(1, x));
+/* two things can record the same night (the Watch and a sleep app), and the night arrives with both mixed together. do what Apple Health does:
+   follow one recorder, the fuller one, and use the other only where the first has nothing. a night with one recorder is returned untouched.
+   the same as sOne in the app (21_sleep.js) */
+function sOne(n) {
+  const P = (n && n.segs || []).map(([a, b, st]) => [+new Date(a), +new Date(b), st]).filter(x => x[1] > x[0]).sort((a, b) => a[0] - b[0]), R = [];
+  /* sort the pieces back into their recorders: a recorder can't overlap itself, so each piece goes to whichever one stopped last before it began (a hole stays in its own recorder) */
+  P.forEach(s => { let c = null; R.forEach(d => { const e = d[d.length - 1][1]; if (e <= s[0] + 1500 && (!c || e > c[c.length - 1][1])) c = d }); if (c) c.push(s); else R.push([s]) });
+  const zz = c => c.reduce((t, x) => t + (x[2] === 'awake' ? 0 : x[1] - x[0]), 0); R.sort((a, b) => zz(b) - zz(a));
+  const lo = c => c[0][0], hi = c => c[c.length - 1][1];
+  /* both have to be a real night, side by side for over half an hour */
+  if (R.length < 2 || !R.some((c, i) => i && zz(c) > 18e5 && R.some((d, j) => j < i && Math.min(hi(c), hi(d)) - Math.max(lo(c), lo(d)) > 18e5))) return n;
+  let K = []; R.forEach(c => { const add = []; c.forEach(([a, b, st]) => { let free = [[a, b]]; K.forEach(k => { free = free.flatMap(([x, y]) => k[1] <= x || k[0] >= y ? [[x, y]] : [[x, k[0]], [k[1], y]].filter(z => z[1] > z[0])) }); free.forEach(z => add.push([...z, st])) }); K = K.concat(add) });
+  K.sort((a, b) => a[0] - b[0]); const m = { deep: 0, rem: 0, core: 0, awake: 0 }; K.forEach(x => { m[x[2]] = (m[x[2]] || 0) + (x[1] - x[0]) / 6e4 }); for (const k in m) m[k] = Math.round(m[k]);
+  return { ...n, ...m, asleep: m.deep + m.rem + m.core, segs: K.map(([a, b, st]) => [new Date(a).toISOString(), new Date(b).toISOString(), st]) }
+}
 function sNorm(segs) {
   const g = (segs || []).map(([a, b, st]) => [+new Date(a), +new Date(b), st]).filter(x => x[1] > x[0]); if (!g.length) return [];
   const P = { deep: 4, rem: 3, awake: 2, core: 1 }; const bs = [...new Set(g.flatMap(x => [x[0], x[1]]))].sort((a, b) => a - b); const out = [];
@@ -295,7 +310,7 @@ function sScore(n, S) {
 }
 async function dSleep() {
   const t = ymd(new Date()), y = addD(t, -1), o = await docs(['sleep/settings', 'sleep/w-' + t, 'sleep/w-' + y]);
-  const S = { wake: '07:30', goal: 8, ...(o['sleep/settings'] || {}) }, n = o['sleep/w-' + t] || o['sleep/w-' + y];
+  const S = { wake: '07:30', goal: 8, ...(o['sleep/settings'] || {}) }, n = sOne(o['sleep/w-' + t] || o['sleep/w-' + y]);
   if (!n || !n.asleep) return { none: 1 };
   return { score: sScore(n, S), asleep: n.asleep, goal: S.goal * 60, start: n.start, end: n.end, deep: n.deep || 0, rem: n.rem || 0, core: n.core || 0, awake: n.awake || 0, segs: sNorm(n.segs), old: !o['sleep/w-' + t] };
 }
@@ -793,7 +808,7 @@ async function dYear() {
   /* ticks made on the Habits page for a workout habit (built-in gym/cardio merges or a custom one) */
   const hl = (hb['habits/list'] || {}).list || [], hids = new Set(['mg:gym', 'mg:cardio', ...hl.filter(h => h && WRE.test(String(h.n || ''))).map(h => h.id)]);
   Object.entries(((hb['habits/log'] || {}).d) || {}).forEach(([d, m]) => { if (m && Object.keys(m).some(id => m[id] > 0 && (hids.has(id) || WRE.test(id)))) wo[d] = 1 });
-  sl.forEach(r => { if (r.data && r.data.asleep) sp[r.path.slice(8)] = sScore(r.data, S) >= 80 ? 1 : 0 });
+  sl.forEach(r => { if (r.data && r.data.asleep) sp[r.path.slice(8)] = sScore(sOne(r.data), S) >= 80 ? 1 : 0 });
   /* LeetCode also counts when it's ticked on Today or on the Habits page */
   days.forEach(r => { if ((r.n || []).some(x => /leet ?code/i.test(String(x)))) lc[r.path.slice(7)] = 1 });
   const lids = new Set(hl.filter(h => h && /leet ?code/i.test(String(h.n || ''))).map(h => h.id));

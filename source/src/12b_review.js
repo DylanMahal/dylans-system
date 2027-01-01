@@ -8,7 +8,7 @@ async function wrStats(days){
   const S={},has=d=>days.includes(d),safe=async f=>{try{await f()}catch(e){}};
   await safe(async()=>{const docs=await Promise.all(days.map(d=>d===DAYK?Promise.resolve(DAY):load('days/d-'+d)));
     const ps=docs.map(v=>v&&v.total?v.done/v.total*100:null);S.adh=wrAvg(ps);S.adhDays=ps;S.adh80=ps.filter(p=>p!=null&&p>=80).length});
-  await safe(async()=>{const rows=(await listDocs('sleep/w-')).filter(r=>r.data&&has(r.path.slice(8))).map(r=>r.data);
+  await safe(async()=>{const rows=(await sleepDocs()).filter(r=>r.data&&has(r.path.slice(8))).map(r=>r.data);
     S.sleep=wrAvg(rows.map(n=>n.asleep));S.sq=wrAvg(rows.map(n=>sQ(n)));S.deep=wrAvg(rows.map(n=>n.deep));S.nights=rows.length});
   await safe(async()=>{const hs=(await Promise.all(days.map(d=>load('health/d-'+d)))).map(h=>h||{});
     S.hrv=wrAvg(hs.map(h=>h.hrv));S.rhr=wrAvg(hs.map(h=>h.rhr));S.steps=wrAvg(hs.map(h=>h.steps));S.akcal=wrAvg(hs.map(h=>h.kcal));
