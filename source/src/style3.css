@@ -647,14 +647,11 @@ html body main{max-width:none}
 
 /* ======================================================================
    QUIET PASS — gym and food as plain filled cards. Space and surface separate things, not rules: no hairlines
-   between rows, no outlined boxes inside boxes, no light rays behind text, captions in the text face rather than
+   between rows, no outlined boxes inside boxes, captions in the text face rather than
    spaced-out capitals. One solid white button per view; every other action is a grey fill.
    (#v-gym#v-gym: the older blocks above are heavy with !important, this has to outrank them.)
    ====================================================================== */
 :root{--srf:#151517;--srf2:rgba(255,255,255,.07);--srf3:rgba(255,255,255,.12);--cap2:#8e8e93}
-/* the light stays in the page header and is gone before the content starts */
-.inkflare{opacity:.75;-webkit-mask-image:linear-gradient(#000 calc(var(--cy) - 30px),transparent calc(var(--cy) + 34px));mask-image:linear-gradient(#000 calc(var(--cy) - 30px),transparent calc(var(--cy) + 34px))}
-html:has(#v-gym.on,#v-food.on) .if-line.b{display:none}
 .banner,.banner.slim{border-bottom:0;padding-bottom:0;margin-bottom:18px}
 .bover .eyebrow{font:500 13px/1.2 var(--sf);letter-spacing:0;text-transform:none;color:var(--cap2)}
 #v-gym .bover .eyebrow::before,#v-food .bover .eyebrow::before,#v-sleep .bover .eyebrow::before,#v-alter .bover .eyebrow::before,#v-media .bover .eyebrow::before{content:none}
@@ -749,7 +746,6 @@ html:has(#v-gym.on,#v-food.on) .if-line.b{display:none}
 #v-food#v-food .fmeal>.ph .tag{font:700 18px/1.3 var(--sf)!important}
 #v-food#v-food .frow{border:0!important;padding:9px 0!important}
 #v-food .fmeal .addrow{padding:0 16px;margin-top:8px}
-.inkflare{--cy:88px}@media (min-width:900px){.inkflare{--cy:150px}}
 :is(.gseg,#foodSeg,#sleepSeg,#mSeg) button[aria-pressed="true"]{color:#fff}
 .banner+#mediaCards{margin-top:26px}
 #v-gym .exhead .rlchip{height:auto!important}
