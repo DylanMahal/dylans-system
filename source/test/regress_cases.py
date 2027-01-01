@@ -736,7 +736,7 @@ async def sheet_sits_above_the_keyboard(env):
         await d.ev('document.activeElement.blur();__kb(0)'); await d.wait(700); need(await d.ev("Math.abs(document.getElementById('sheet').getBoundingClientRect().bottom-innerHeight)<2"), f'{size}: the sheet stays raised')
         await d.ev(f"document.querySelector('#qaK').focus();__kb({kbh})"); await d.wait(500); await d.type('#qaK', '450'); await d.tap('#qaOk'); await d.wait(200); need(not await d.ev("document.activeElement.closest('#sheet')"), 'closing the sheet leaves the keyboard up')
         await d.ev('__kb(0)'); await d.wait(700); need(await d.ev("document.getElementById('sheet').getBoundingClientRect().top>=innerHeight"), f'{size}: the closed sheet peeks out')
-    await asyncio.gather(one((390, 844), 336), one((820, 1180), 360), one((1180, 820), 420))
+    for size, kbh in (((390, 844), 336), ((820, 1180), 360), ((1180, 820), 420)): await one(size, kbh)  # one at a time: three big pages at once time out on a busy PC
 @case
 async def set_fields_stay_above_the_keyboard(env):
     ex = [{'id': f'x{i}', 'n': f'Lift {i}', 'rest': 0, 'note': '', 'sets': [{'t': 'n', 'kg': '', 'r': '', 'done': False}] * 3} for i in range(3)]

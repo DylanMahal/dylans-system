@@ -2735,6 +2735,7 @@ html.is-pc .inkfull{zoom:calc(1 / var(--pcz,1))}
 .hk .hheat.mini i{border-radius:2.5px}
 .hk-new{display:block;width:100%;margin:12px 0 0;height:46px;border:0;border-radius:14px;background:rgba(255,255,255,.06);color:#d1d1d6;font:600 14px var(--sf);cursor:pointer}
 .hk-sec{margin:20px 2px 8px;font:600 12px var(--sf);color:#8e8e93;text-transform:uppercase;letter-spacing:.06em}
+.hk-new+.hk-grp{margin-top:20px}
 .hk-grp{background:rgba(255,255,255,.03);border-radius:16px;margin-bottom:8px;overflow:hidden}
 .hk-gh{display:flex;align-items:center;gap:10px;width:100%;padding:13px 14px;border:0;background:none;color:#fff;font:600 14px var(--sf);cursor:pointer;text-align:left}
 .hk-gh i{width:9px;height:9px;border-radius:50%;flex:none}

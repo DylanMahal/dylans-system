@@ -129,6 +129,10 @@ async def run(base):
         async def tick_habit():
             await pg.evaluate("location.hash='#streaks'"); await pg.wait_for_timeout(1500); await pg.click('.hk-chk')
         await flow('habit', tick_habit, lambda: bool(((KV.get('habits/log') or {}).get('d') or {}).get(dk, {}).get('h1')))
+        async def rule_folder():
+            await pg.evaluate("location.hash='#streaks'"); await pg.wait_for_timeout(1000)
+            await pg.click('[data-hg=rules]'); await pg.wait_for_timeout(300); await pg.click('.hk-grp [data-hc=dp-r1]')
+        await flow('rule folder', rule_folder, lambda: bool(KV['habits/log']['d'].get(dk, {}).get('dp-r1')) and 'rules' in KV['habits/list'].get('open', []))
         async def journal():
             await pg.evaluate("location.hash='#journal'"); await pg.wait_for_timeout(1500)
             await pg.evaluate("document.querySelector('#jTabs [data-jt=journal]').click()"); await pg.wait_for_timeout(800)

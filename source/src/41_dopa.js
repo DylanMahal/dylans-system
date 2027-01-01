@@ -5,8 +5,10 @@
 let DOPA=null,DPLOG={d:{}},dopaLoaded=false;
 const DOPA_DEF=()=>({title:LW('dopat','Daily rules'),rules:LX('dopa',[]).map((t,i)=>({id:'r'+i,t,hab:LX('dopah',[]).includes(i)}))});
 async function dopaLoad(){if(dopaLoaded)return;const [a,b]=await Promise.all([load('today/dopa'),load('dopa/log')].map(p=>p.catch(()=>null)));DOPA=a&&a.rules?a:DOPA_DEF();DPLOG={d:{},...(b||{})};dopaLoaded=true}
-watch('today/dopa',d=>{if(d&&d.rules){DOPA=d;if(cur==='today')renderDopa()}});
+watch('today/dopa',d=>{if(d&&d.rules){DOPA=d;if(cur==='today')renderDopa();if(cur==='streaks'&&habLoaded)renderHabits()}});
 watch('dopa/log',d=>{if(d){DPLOG={d:{},...d};if(cur==='today')renderDopa()}});
+/* their folder on Streaks is named after the box title */
+const dpFold=()=>String((DOPA&&DOPA.title)||'').replace(/\s*protocol\s*$/i,'').trim().toLowerCase()||'daily rules';
 const dpHid=r=>'dp-'+r.id;
 const dpOn=(r,day=DAYK)=>r.hab&&typeof HLOG!=='undefined'&&HLOG.d&&HLOG.d[day]&&HLOG.d[day][dpHid(r)]?true:((DPLOG.d[day]||[]).includes(r.id));
 async function dpHabSync(){if(typeof loadHabits==='function'&&typeof habLoaded!=='undefined'&&!habLoaded){try{await loadHabits()}catch(e){}}if(typeof HAB==='undefined')return;let ch=false;
