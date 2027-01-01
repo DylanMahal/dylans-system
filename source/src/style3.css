@@ -644,3 +644,124 @@ html body main{max-width:none}
 
 /* the page header's .bar rule leaks a right-aligned flex onto these: fill from the left */
 .fh2-mac .bar{display:block!important}
+
+/* ======================================================================
+   QUIET PASS — gym and food as plain filled cards. Space and surface separate things, not rules: no hairlines
+   between rows, no outlined boxes inside boxes, no light rays behind text, captions in the text face rather than
+   spaced-out capitals. One solid white button per view; every other action is a grey fill.
+   (#v-gym#v-gym: the older blocks above are heavy with !important, this has to outrank them.)
+   ====================================================================== */
+:root{--srf:#151517;--srf2:rgba(255,255,255,.07);--srf3:rgba(255,255,255,.12);--cap2:#8e8e93}
+/* the light stays in the page header and is gone before the content starts */
+.inkflare{opacity:.75;-webkit-mask-image:linear-gradient(#000 calc(var(--cy) - 30px),transparent calc(var(--cy) + 34px));mask-image:linear-gradient(#000 calc(var(--cy) - 30px),transparent calc(var(--cy) + 34px))}
+html:has(#v-gym.on,#v-food.on) .if-line.b{display:none}
+.banner,.banner.slim{border-bottom:0;padding-bottom:0;margin-bottom:18px}
+.bover .eyebrow{font:500 13px/1.2 var(--sf);letter-spacing:0;text-transform:none;color:var(--cap2)}
+#v-gym .bover .eyebrow::before,#v-food .bover .eyebrow::before,#v-sleep .bover .eyebrow::before,#v-alter .bover .eyebrow::before,#v-media .bover .eyebrow::before{content:none}
+/* tabs: a filled pill on the one that is open */
+.seg,.gseg,#foodSeg,#sleepSeg,#mSeg{gap:4px;border-bottom:0!important}
+.seg button,.gseg button,#foodSeg button,#sleepSeg button,#mSeg button{padding:9px 14px;border-radius:999px;font:600 14px/1.2 var(--sf);letter-spacing:-.005em;text-transform:none;color:var(--cap2)}
+.seg button[aria-pressed="true"]{background:var(--srf3)!important;color:#fff}
+.seg button[aria-pressed="true"]::after{display:none}
+.seg.mini{gap:2px}.seg.mini button{font-size:12.5px;padding:7px 11px}
+
+/* cards */
+#v-gym#v-gym :is(.gcal,.rlwin,.bigstart,.rcard,.wcard,.panel,.exc,.wbar),#v-gym#v-gym #g-stats>.statcards,#v-food#v-food :is(.fh2,.panel),#v-food#v-food .panel.fmeal{
+  background:var(--srf)!important;border:0!important;border-radius:20px!important;box-shadow:none!important;padding:18px!important;margin:0 0 12px!important}
+#v-gym#v-gym .panel .panel,#v-food#v-food .panel .panel{padding:0!important;margin:0!important;background:none!important}
+#v-gym#v-gym .panel>.ph,#v-food#v-food .panel>.ph{padding:0 0 12px!important;min-height:0}
+#v-gym#v-gym .panel>.pb,#v-food#v-food .panel>.pb{padding:0!important}
+:is(#v-gym,#v-food) :is(.tag,.fold,.fbtn){font:600 15px/1.3 var(--sf)!important;letter-spacing:-.01em!important;text-transform:none!important;color:#fff!important}
+:is(#v-gym,#v-food) :is(.tag,.fbtn)::first-letter,#v-gym .mbars span::first-letter,#v-gym .reclist span::first-letter{text-transform:uppercase}
+
+/* readings */
+#v-gym#v-gym .statcards,#v-food#v-food .statcards{border:0!important;gap:20px 16px!important}
+#v-gym#v-gym .statcards>div:nth-child(n),#v-food#v-food .statcards>div:nth-child(n){padding:0!important;border:0!important;background:none!important}
+#v-gym .statcards .dim,#v-food .statcards .dim{font:500 13px/1.3 var(--sf)!important;letter-spacing:0;text-transform:none;color:var(--cap2)}
+#v-gym#v-gym .statcards b.num,#v-food#v-food .statcards b.num{font-size:30px;line-height:1.15}
+/* lists: rows by spacing alone */
+#v-gym#v-gym .reclist>:is(div,button),#v-gym#v-gym .pickx{border:0!important;padding:9px 0!important;font-size:15px}
+#v-gym#v-gym .pb>.tag{margin:22px 0 6px!important}
+#v-gym .rth,#v-gym#v-gym .thumb{background:var(--srf2)!important;border:0!important;font:600 11px var(--sf)!important;letter-spacing:0!important}
+#v-gym .reclist .rth{margin-right:8px}
+#v-gym .wkbars .b{background:#fff;border-radius:5px 5px 2px 2px}
+#v-gym .mbars i{background:#fff;height:6px;border-radius:3px}#v-gym .mbars>div{font-size:13.5px;padding:3px 0}
+#v-gym .chip,#v-gym .chipy{border:0;background:var(--srf2)}#v-gym .chip[aria-pressed="true"]{background:#fff;color:#000}
+:is(#v-gym,#v-food) .iconbtn{border:0!important;background:var(--srf2)}
+:is(#v-gym,#v-food) .btn:not(.p):not(.d){border:0!important;background:var(--srf2)}
+#g-stats>.row{margin:8px 0 12px!important}#g-stats>.row>.tag{top:0!important;color:var(--cap2)!important;font-weight:500!important}#g-stats .ph:has(>.seg)>.tag{top:0}
+#g-stats .ph:has(>.seg){align-items:center}
+#v-gym#v-gym #g-stats>.statsplit{gap:12px!important}#v-gym#v-gym .statsplit>.panel{margin-bottom:0!important}
+
+/* gym home */
+#v-gym .gcal-c{height:30px}#v-gym .gcal-c.on{background:rgba(255,255,255,.2)}
+.rlwho small,.rlwho small.dim,.rlwrow small{font:500 13px/1.3 var(--sf)!important;letter-spacing:0!important;text-transform:none!important;color:var(--cap2)!important}
+.rlwho b{text-shadow:none!important;font-size:30px!important}
+#v-gym .rlwrow{border-top:0!important;padding-top:6px;gap:14px}
+#v-gym#v-gym .bigstart{padding-right:84px!important}
+#v-gym .bigstart .tag{display:none}
+#v-gym .bigstart b,#v-gym#v-gym .rcard .rtop b{font:700 20px/1.25 var(--sf)!important;letter-spacing:-.015em;text-transform:none}
+#v-gym#v-gym .rgrid{gap:0!important;border:0!important}
+#v-gym#v-gym .rcard .rsum{font-size:14px!important;color:var(--cap2)!important}
+#v-gym .rcard:not(.hot)>.btn.p{background:var(--srf3);color:#fff;border-color:transparent!important}
+#g-routines .fold{margin:20px 0 10px!important}#g-routines .fbtn .dim,#g-routines .fold>.dim{font:500 14px var(--sf);letter-spacing:0;text-transform:none;color:var(--cap2)}
+#g-routines .fold>.dim::first-letter{text-transform:uppercase}
+/* history: one line of figures with the rank at its end */
+#g-workout .ph2{margin:24px 0 4px!important;align-items:center}#g-workout .ph2 .tag{font-size:20px!important;font-weight:700!important}
+#g-workout .wlist>.dim{font:500 14px var(--sf)!important;letter-spacing:0!important;text-transform:none!important;margin:14px 0 10px!important;color:var(--cap2)}
+#v-gym#v-gym .wcard{display:grid!important;grid-template-columns:minmax(0,1fr) auto;gap:10px 12px;align-items:center}
+#v-gym .wcard>*{grid-column:1/-1}#v-gym .wcard .rtop b{font-size:17px}
+#v-gym .wcard>.wmeta{grid-column:1;order:1;font-size:13.5px}#v-gym .wcard>.wcrank{grid-column:2;order:2;margin:0}#v-gym .wcard>.wex{order:3}
+
+/* the live workout */
+#g-workout .wname{font:700 26px/1.2 var(--sf)!important;letter-spacing:-.02em;text-transform:none}
+#g-workout .wstats span.dim,#g-workout .shead,#g-workout .shead button{font:500 12.5px/1.3 var(--sf)!important;letter-spacing:0!important;text-transform:none!important;color:var(--cap2)!important}
+#g-workout .uswap{text-decoration:none;border:0!important}
+#g-workout .wstats b.num,#g-workout .wstats .num{font-size:clamp(18px,5.4vw,22px)!important}
+#v-gym#v-gym .wbar .btn:not(.p){background:none}
+#g-workout#g-workout .wnote{background:var(--srf)!important;border-radius:16px!important;margin:0 0 12px!important;padding:14px 18px!important}
+#g-workout .exnote{background:var(--srf2)!important;margin:12px 0!important}
+#g-workout .exname{font:700 18px/1.25 var(--sf)!important;letter-spacing:-.015em;text-transform:none}
+#g-workout .exsub{font:400 13.5px/1.3 var(--sf)!important;letter-spacing:0;text-transform:none;margin-top:2px!important;color:var(--cap2)!important}
+#g-workout .exsub::first-letter{text-transform:uppercase}
+#g-workout .thumb{width:48px!important;height:48px!important}
+#g-workout .exhead{grid-template-columns:48px minmax(0,1fr);gap:0 14px!important}
+#g-workout .exhead>.thumb{grid-row:1/3}#g-workout .exh>.iconbtn{margin-top:0}
+#g-workout .exhead .exname{align-self:end}
+#g-workout .exhead .rlchip{margin-top:6px}
+#g-workout .resttag{font:500 13.5px var(--sf)!important;letter-spacing:0;text-transform:none;border:0;border-radius:999px;background:var(--srf2);padding:7px 12px;margin:0 0 10px}
+#g-workout .sprev{font:500 13px var(--sf)!important;letter-spacing:0;font-variant-numeric:tabular-nums}
+#g-workout .stype{font:600 16px var(--sf)!important}
+#g-workout .sin,#g-workout .srpe{background:var(--srf2)!important;border-color:transparent!important}
+#g-workout .sin:focus{border-color:#fff!important}
+#g-workout .scheck{background:var(--srf3)!important;border:0!important}
+#g-workout .srow.done,#g-workout .srow.pr{background:rgba(255,255,255,.07)!important;box-shadow:none!important}
+#g-workout .srow.done .sin,#g-workout .srow.done .srpe{background:none!important}
+.addset,.addex,.addrow,#v-food .fmeal .addrow{border:0!important;background:var(--srf2)!important;font:600 14.5px var(--sf)!important;letter-spacing:-.005em;text-transform:none;min-height:42px;border-radius:999px!important}
+.addset{margin-top:10px}.addex{min-height:50px;margin-top:0}
+
+/* food */
+#v-food .fh2-stats,#v-food .fh2-macs{border:0}
+#v-food#v-food :is(.fh2-st,.fh2-mac){border:0!important}
+#v-food .fh2-macs{gap:24px!important}#v-food#v-food .fh2-mac{padding:0!important}
+#v-food .fh2-st i{border:0;background:var(--srf2)!important}
+#v-food .fh2-nut>*{border:0!important;background:var(--srf2)!important}
+#v-food#v-food .fmeal>.ph .tag{font:700 18px/1.3 var(--sf)!important}
+#v-food#v-food .frow{border:0!important;padding:9px 0!important}
+#v-food .fmeal .addrow{padding:0 16px;margin-top:8px}
+.inkflare{--cy:88px}@media (min-width:900px){.inkflare{--cy:150px}}
+:is(.gseg,#foodSeg,#sleepSeg,#mSeg) button[aria-pressed="true"]{color:#fff}
+.banner+#mediaCards{margin-top:26px}
+#v-gym .exhead .rlchip{height:auto!important}
+#g-workout .srow{border-radius:12px!important}#v-gym .swr:has(.srow:is(.swg,.swo)) .srow{background:var(--srf)!important}
+#g-workout .shead span::first-letter{text-transform:uppercase}
+@media (max-width:699px){#v-gym#v-gym .exc{padding:16px 12px!important;--fw:54px}#g-workout .sprev{font-size:12px!important;letter-spacing:-.01em;padding-left:0;padding-right:0}}
+@media (min-width:700px) and (max-width:1099px){#v-gym#v-gym .statcards:has(>div:nth-child(5):last-child)>div:nth-child(n){grid-column:span 2!important}}
+#v-food#v-food label.fl:not(:has(input[type=checkbox])){font:500 13px/1.3 var(--sf)!important;letter-spacing:0;text-transform:none;color:var(--cap2)}
+#v-food#v-food .inp{background:var(--srf2)!important}
+#v-food .fwater>button{background:var(--srf2);box-shadow:none}
+#v-food#v-food #foodBody>.statcards{background:var(--srf);border-radius:20px;padding:18px;margin-bottom:12px}
+#v-food .fbars{margin-top:18px}
+#v-gym .picklist{border-top:0}
+#foodSeg{margin:0 0 18px!important}
+.sheet .sh{border-bottom:0}

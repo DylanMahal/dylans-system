@@ -716,3 +716,31 @@ async def tasks_widget_shows_what_is_in_progress(env):
     w = await d.ev("([fn,T,k])=>new Function('dayK','docs','ymd',fn+';return dTasks()')(()=>k,async()=>({'tasks/all':T}),x=>x.toISOString().slice(0,10))", [fn, kv.get('tasks/all'), DAY0])
     need([i['n'] for i in w['items']] == page == ['task e', 'task a'] and w['open'] == 2, f"widget {w}, page {page}"); need('1 due today' in await d.text('.ttdue'), 'the line about due dates went')
     d = await env.dev(FakeKV(seed(**{'tasks/all': tasks(task('a', st='prog'), task('c'))})), at=f'{DAY0}T10:00:00').open(); await d.wait(600); need(not await d.ev("!!document.querySelector('.ttdue')"), 'it talks about due dates when no task has one')
+
+# ---------------------------------------------------------------- the on-screen keyboard
+# a stand-in for iOS: the keyboard shrinks the visual viewport and leaves the page (and everything fixed to it) the same size
+VVJS = """(()=>{const v=new EventTarget();Object.assign(v,{scale:1,offsetTop:0,offsetLeft:0,k:0});Object.defineProperty(v,'height',{get:()=>innerHeight-v.k});Object.defineProperty(v,'width',{get:()=>innerWidth});
+  Object.defineProperty(window,'visualViewport',{configurable:true,get:()=>v});window.__kb=k=>{v.k=k;v.dispatchEvent(new Event('resize'))}})()"""
+async def kb_dev(env, kv, **k):
+    d = env.dev(kv, at=f'{DAY0}T10:00:00', page='body.html', **k); await d._ctx(); await d.ctx.add_init_script(VVJS); return d
+SEEN = "s=>{const r=document.querySelector(s).getBoundingClientRect();return r.top>=0&&r.bottom<=visualViewport.height}"
+@case
+async def sheet_sits_above_the_keyboard(env):
+    async def one(size, kbh):
+        kv = FakeKV(seed(**{'food/profile': {'sex': 'm', 'age': 30, 'hcm': 180, 'kg': 80, 'act': 1.4, 'rate': -0.5}})); d = await kb_dev(env, kv, size=size); await d.open('food')
+        await d.tap('[data-fadd]'); await d.wait(500); await d.tap('#fQuick'); await d.wait(500)
+        for f in ('#qaK', '#qaN', '#qaF'):
+            await d.ev("s=>document.querySelector(s).focus({preventScroll:true})", f); await d.ev(f'__kb({kbh})'); await d.wait(700)
+            need(await d.ev(SEEN, f), f'{size}: {f} is behind the keyboard'); need(await d.ev("document.getElementById('sheet').getBoundingClientRect().top>=0&&document.getElementById('sheetX').getBoundingClientRect().top>=0"), f'{size}: the top of the sheet is cut off')
+        need(await d.ev(SEEN, '#qaOk'), f'{size}: the add button is behind the keyboard'); await d.shot(f'kb-{size[0]}')
+        await d.ev('document.activeElement.blur();__kb(0)'); await d.wait(700); need(await d.ev("Math.abs(document.getElementById('sheet').getBoundingClientRect().bottom-innerHeight)<2"), f'{size}: the sheet stays raised')
+        await d.ev(f"document.querySelector('#qaK').focus();__kb({kbh})"); await d.wait(500); await d.type('#qaK', '450'); await d.tap('#qaOk'); await d.wait(200); need(not await d.ev("document.activeElement.closest('#sheet')"), 'closing the sheet leaves the keyboard up')
+        await d.ev('__kb(0)'); await d.wait(700); need(await d.ev("document.getElementById('sheet').getBoundingClientRect().top>=innerHeight"), f'{size}: the closed sheet peeks out')
+    await asyncio.gather(one((390, 844), 336), one((820, 1180), 360), one((1180, 820), 420))
+@case
+async def set_fields_stay_above_the_keyboard(env):
+    ex = [{'id': f'x{i}', 'n': f'Lift {i}', 'rest': 0, 'note': '', 'sets': [{'t': 'n', 'kg': '', 'r': '', 'done': False}] * 3} for i in range(3)]
+    d = await kb_dev(env, FakeKV(seed(**{'gym/active': {'id': 'a', 'name': 'T', 'startedAt': DAY0 + 'T09:30:00Z', 'note': '', 'ex': ex}}))); await d.open('gym')
+    f = 'input[data-f=kg][data-at="2:2"]'; await d.ev("s=>{scrollTo(0,0);document.querySelector(s).focus({preventScroll:true})}", f); await d.ev('__kb(336)'); await d.wait(700)
+    need(await d.ev(SEEN, f), 'the set being typed in is behind the keyboard')
+    y = await d.ev('scrollY'); await d.ev("scrollBy(0,-300);visualViewport.dispatchEvent(new Event('scroll'))"); await d.wait(400); need(await d.ev('scrollY') < y - 200, 'scrolling while typing is fought')

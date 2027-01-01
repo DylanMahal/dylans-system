@@ -125,11 +125,11 @@ function renderWorkout(){if(ACTIVE&&!ACTIVE.editing)ascPrime();
 }
 function exCard(x,xi){
   const e=exOf(x);const T=XTYPES[e.ty]||XTYPES.wr;const prev=prevSets(x);const PRF=prFlags(x,e);const col=ssColor(x.ss);
-  const cols=`34px minmax(0,1fr) ${T.f.map(()=>'minmax(52px,64px)').join(' ')} 40px 38px`;
+  const cols=`28px minmax(0,1fr) ${T.f.map(()=>'minmax(46px,var(--fw,64px))').join(' ')} 38px 38px`;
   return `<div class="exc${x.ss?' ss':''}" data-x="${xi}" style="${x.ss?'--ssc:'+col:''}">${x.ss?`<span class="sslab">Superset</span>`:''}
   <div class="exh"><button class="exhead" type="button" data-exinfo="${xi}">${thumb(e)}<span><b class="exname">${esc(e.n)}</b><span class="dim exsub">${esc(e.pm.join(', '))}${T!==XTYPES.wr?' '+T.l:''}</span>${(()=>{const sc=rlEx(e.id,ACTIVE.id,x);return sc==null?'':rlChip(sc,18)})()}</span></button><button class="iconbtn" type="button" data-exmenu="${xi}" aria-label="Exercise options">⋯</button></div>
   <textarea class="exnote" data-note="${xi}" rows="1" placeholder="${esc(((exHistory(exKey(x),ACTIVE&&ACTIVE.id).find(o=>o.x.note)||{}).x||{}).note||'Add notes here…')}" aria-label="Notes">${esc(x.note||'')}</textarea>${dpSugg(x,e,prev)}
-  <button class="resttag" type="button" data-restpick="${xi}">⧗ rest timer: ${x.rest?mmss(x.rest):'off'}</button>
+  <button class="resttag" type="button" data-restpick="${xi}">Rest timer: ${x.rest?mmss(x.rest):'off'}</button>
   <div class="sgrid shead" style="grid-template-columns:${cols}"><span>Set</span><span>Previous</span>${T.f.map(f=>f==='kg'?`<button class="uswap" type="button" data-unit="${xi}" title="Switch kg / lbs">${(T.pfx||'')+uL(e.id)} ⇄</button>`:`<span>${FLAB[f]}</span>`).join('')}<span>RPE</span><span>✓</span></div>
   ${x.sets.map((s,si)=>{const p=prev[si];const pr=PRF[si];return `<div class="swr"><button class="swdel" type="button" data-swdel="${xi}:${si}" tabindex="-1">Delete</button><div class="sgrid srow${s.done?' done':''}${pr?' pr':''}" data-s="${xi}:${si}" style="grid-template-columns:${cols}">
     <button class="stype t-${s.t||'n'}" type="button" data-stype="${xi}:${si}" title="Set type">${setLabel(x.sets,si)}</button>
@@ -317,7 +317,7 @@ function saveR(){save('gym/routines',ROUTINES);renderGym()}
 function renderRoutines(){const fs=allFolders();const loose=ROUTINES.list.filter(r=>!r.folder);
   const grp=(f,rs)=>{const shut=FOLDC.has(f);return `<div class="fold fhead"><button type="button" class="fbtn" data-fold="${esc(f)}">${shut?'▸':'▾'} ${esc(f)} <span class="dim">${rs.length}</span></button><button class="iconbtn" type="button" data-fmenu="${esc(f)}" aria-label="Folder options">⋯</button></div>${shut?'':`<div class="rgrid">${rs.map(r=>rCard(r,false)).join('')||'<div class="dim">Move routines here from ⋯</div>'}</div>`}`};
   $('g-routines').innerHTML=`<div class="ph2"><span class="tag">${ROUTINES.list.length} routines</span><span class="row" style="gap:6px"><button class="btn" type="button" data-r="folder">+ Folder</button><button class="btn p" type="button" data-r="new">+ New routine</button></span></div>
-  ${fs.map(f=>grp(f,ROUTINES.list.filter(r=>r.folder===f))).join('')}${loose.length?(fs.length?`<div class="fold"><span class="dim">no folder ${loose.length}</span></div>`:'')+`<div class="rgrid">${loose.map(r=>rCard(r,false)).join('')}</div>`:''}${!ROUTINES.list.length&&!fs.length?'<div class="dim">No routines yet.</div>':''}`}
+  ${fs.map(f=>grp(f,ROUTINES.list.filter(r=>r.folder===f))).join('')}${loose.length?(fs.length?`<div class="fold"><span class="dim">No folder ${loose.length}</span></div>`:'')+`<div class="rgrid">${loose.map(r=>rCard(r,false)).join('')}</div>`:''}${!ROUTINES.list.length&&!fs.length?'<div class="dim">No routines yet.</div>':''}`}
 function newFolder(then){const n=(prompt('Folder name')||'').trim();if(!n)return;ROUTINES.folders=allFolders();if(!ROUTINES.folders.includes(n))ROUTINES.folders.push(n);then&&then(n);saveR()}
 function folderMenu(f){openSheet(f,`<div class="optlist"><button class="opt" type="button" data-m="new">+ New routine in this folder</button><button class="opt" type="button" data-m="ren">✎ rename folder</button><button class="opt" type="button" data-m="up">↑ move up</button><button class="opt" type="button" data-m="down">↓ move down</button><button class="opt bad" type="button" data-m="del">✕ delete folder (keeps routines)</button></div>`);
   $('sheetBody').onclick=e=>{const b=e.target.closest('[data-m]');if(!b)return;const m=b.dataset.m;ROUTINES.folders=allFolders();const i=ROUTINES.folders.indexOf(f);
@@ -518,13 +518,14 @@ $('g-stats').addEventListener('click',e=>{const b=e.target.closest('button');if(
 
 /* --- bottom sheet used by gym + journal --- */
 let sheetStack=0;
-function openSheet(title,html){$('sheetTitle').textContent=title;$('sheetBody').innerHTML=html;$('sheetBody').oninput=null;$('sheetBody').onclick=null;$('sheetBody').onchange=null;$('sheet').classList.add('on');$('sheet').setAttribute('aria-hidden','false');$('scrim').classList.add('on');sheetStack=1;$('sheetBody').scrollTop=0}
+function openSheet(title,html){$('sheetTitle').textContent=title;$('sheetBody').innerHTML=html;$('sheetBody').oninput=null;$('sheetBody').onclick=null;$('sheetBody').onchange=null;$('sheet').classList.add('on');$('sheet').setAttribute('aria-hidden','false');$('scrim').classList.add('on');sheetStack=1;$('sheetBody').scrollTop=0;if(kbOn)kbFit(false)}
 /* iOS leaves fixed layers (sheet, scrim) drawn at the keyboard-shifted spot after the keyboard closes, so half the page stays dimmed and the sheet floats.
    a no-op scroll once the keyboard has gone makes it lay them out again */
-function vvFix(){clearTimeout(vvFix.t);vvFix.t=setTimeout(()=>{scrollTo(scrollX,scrollY);const sh=$('sheet');if(sh){sh.style.transform=sh.style.transform;void sh.offsetHeight}},120)}
+function vvFix(){clearTimeout(vvFix.t);vvFix.t=setTimeout(()=>{if(kbOn)return;/* scrolling now would push the field back under the keyboard */scrollTo(scrollX,scrollY);const sh=$('sheet');if(sh){sh.style.transform=sh.style.transform;void sh.offsetHeight}},120)}
 document.addEventListener('focusout',e=>{if(e.target&&e.target.closest&&e.target.closest('#sheet'))vvFix()});
-if(window.visualViewport)visualViewport.addEventListener('resize',()=>{if($('sheet')&&$('sheet').classList.contains('on'))vvFix()});
-function closeSheet(){vvFix();$('sheet').classList.remove('on');$('sheet').setAttribute('aria-hidden','true');if(!$('drawer').classList.contains('on'))$('scrim').classList.remove('on');sheetStack=0}
+function closeSheet(){vvFix();$('sheet').classList.remove('on');$('sheet').setAttribute('aria-hidden','true');if(!$('drawer').classList.contains('on'))$('scrim').classList.remove('on');sheetStack=0;if(kbOn)kbFit(false);
+  /* a field left focused in a closed sheet keeps the keyboard up */
+  setTimeout(()=>{const a=document.activeElement;if(a&&a.closest&&a.closest('#sheet')&&!$('sheet').classList.contains('on'))a.blur()},0)}
 $('sheetX').onclick=closeSheet;
 
 
@@ -556,7 +557,7 @@ function e1Chart(e,months){const cut=addDays(DAYK,-Math.round(months*30.4));cons
     ${pts.map(p=>`<circle cx="${X(tx(p.d)).toFixed(1)}" cy="${Y(p.v).toFixed(1)}" r="2.4" fill="#ff2a6d"><title>${p.d} ${Math.round(p.v*10)/10}</title></circle>`).join('')}
     <text x="${pl}" y="${H-2}" font-size="9.5" fill="#6e6e73">${esc(nice(cut))}</text><text x="${W-pr}" y="${H-2}" font-size="9.5" fill="#6e6e73" text-anchor="end">today</text></svg></div>`}
 function e1Trends(){const L=gMainLifts(4);if(!L.length)return '';
-  return `<div class="panel" style="margin-bottom:12px"><div class="ph"><span class="tag">e1RM trend main lifts</span><div class="seg" style="margin:0">${[3,6,12].map(m=>`<button type="button" data-e1p="${m}" aria-pressed="${E1P===m}">${m}m</button>`).join('')}</div></div><div class="pb"><div class="e1grid">${L.map(e=>e1Chart(e,E1P)).join('')}</div></div></div>`}
+  return `<div class="panel" style="margin-bottom:12px"><div class="ph"><span class="tag">e1RM trend</span><div class="seg" style="margin:0">${[3,6,12].map(m=>`<button type="button" data-e1p="${m}" aria-pressed="${E1P===m}">${m}m</button>`).join('')}</div></div><div class="pb"><div class="e1grid">${L.map(e=>e1Chart(e,E1P)).join('')}</div></div></div>`}
 /* ---- weekly recap: this week against last, set by set ---- */
 function gymRecap(ws,mini){ws=ws||[];const cd=wrDays(0),pd=wrDays(-1);const inW=(w,D)=>w&&D.includes(w.date);const A=ws.filter(w=>inW(w,cd)),B=ws.filter(w=>inW(w,pd));
   const sum=L=>({n:L.length,vol:L.reduce((a,w)=>a+(w.vol||stats(w).vol),0),sets:L.reduce((a,w)=>a+(typeof NS==='function'?NS(w):stats(w).n),0),min:Math.round(L.reduce((a,w)=>a+(w.endedAt&&w.startedAt?(new Date(w.endedAt)-new Date(w.startedAt))/6e4:0),0))});

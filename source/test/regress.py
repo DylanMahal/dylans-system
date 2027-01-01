@@ -132,7 +132,9 @@ class Device:
     async def show(self, n=1500): await self.ev('window.__vis(false)'); await self.wait(n)
     async def clock(self, at):
         """Jump to a new time, firing each due timer once, the way a phone wakes up."""
-        now = await self.ev('Date.now()'); await self.ctx.clock.fast_forward(max(0, ms(at) - now))
+        left = max(0, ms(at) - await self.ev('Date.now()')); step = 20 * 864 * 10 ** 5  # over 24.8 days in one go overflows Playwright's 32-bit timer
+        while left > step: await self.ctx.clock.fast_forward(step); left -= step
+        await self.ctx.clock.fast_forward(left)
     async def shut(self): await self.pg.close(run_before_unload=False)
     async def shot(self, name):
         if os.environ.get('SHOT'): await self.pg.screenshot(path=os.path.join(os.environ['SHOT'], name + '.png'), full_page=True)

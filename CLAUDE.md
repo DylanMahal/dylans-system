@@ -63,7 +63,7 @@ Module map (`source/src/`): 00 sheet parser · 01 fx · 02 store/kv/realtime (`w
 · 15 excel sync · 16 router (`go`) · 17 command palette + keys · 18 boot/sign-in · 19 media · 20 food ·
 21 sleep · 22 push notifications · 23 streaks/habits · 24 notes + tasks · 24b handwriting on notes · 26 ranks · 27 calendar
 (`cal/week`) · 28 brick · 28b keys (encrypted on the device) · 29 alter egos · 30 ascend · 31 shared drawing helpers, error badge,
-export + restore · 32 mood · 33 meds · 34 goals + monthly review · 35 usage (System sheet) · 36 career · 37 people (retired) ·
+export + restore · 31b on-screen keyboard (keeps sheets + fields above it) · 32 mood · 33 meds · 34 goals + monthly review · 35 usage (System sheet) · 36 career · 37 people (retired) ·
 38 data for the home-screen widgets · 39 looks · 40 Today dashboard · 41 daily rules box · 42 word of the day.
 Also 10b weight trend, measurements and photos · 12b week in review. Styles: `style.css` then `style2.css` are shared, `style3.css` is
 only for the Body app, `style4.css` only for the main app. Boot screen: `bootfx.html` (+ `.bfx-*` in style2).

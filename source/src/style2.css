@@ -3053,3 +3053,10 @@ body.mdragging,body.mdragging *{cursor:grabbing!important}
 .me .tv-ed .tv-x{padding:0}
 .me .tv-sr{padding:12px 14px;border-top:1px solid rgba(255,255,255,.05)}.me .tv-sr>span{display:block;margin-bottom:4px;font:12px var(--sf);color:#8e8e93}
 .me .me-hint{padding:14px;font:14px var(--sf);color:#8e8e93}
+
+/* ---- keyboard up (31b_keyboard.js): pop-ups live in the space above it ---- */
+.sheet{transition:transform .38s cubic-bezier(.2,.9,.1,1),bottom .2s ease-out}
+html.kb .sbody{padding-bottom:18px}
+html.kb .modal .mb{max-height:100%}
+html.kb .pal{padding-top:calc(env(safe-area-inset-top) + 12px)}html.kb .pal ul{max-height:calc(var(--vvh) - 170px)}
+html.kb main{padding-bottom:calc(var(--kbh) + 120px)}
