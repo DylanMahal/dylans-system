@@ -783,3 +783,14 @@ async def two_sleep_recorders_are_not_mixed(env):
     t = await d.text('#sleepBody'); need(re.search(r'8\s*h\s*10', t), f'the Sleep page does not say 8h 10m: {t[:200]}'); await d.shot('two-recorders')
     await d.ev("(()=>{const r=document.querySelector('[data-wmood]');if(r){r.value='7';r.dispatchEvent(new Event('change',{bubbles:true}))}else document.querySelector('#sleepBody [data-mood]').click()})()")
     s = lambda: kv.get(f'sleep/w-{DAY0}'); await d.saved(lambda: s()['mood'] is not None, 'the rating was not saved'); need(s()['segs'] == N['segs'] and s()['asleep'] == 400, 'rating a night threw away one of its recordings')
+
+# ---------------------------------------------------------------- the video button in the rules box
+@case
+async def rules_box_video_opens_and_stops(env):
+    """One tap on Today opens the saved video, closing it takes the player away, and no video means no button."""
+    R = {'title': 'Daily rules', 'v': 2, 'rules': [{'id': 'r1', 't': 'Rule one', 'hab': False}]}
+    kv = FakeKV(seed(**{'today/dopa': {**R, 'vid': {'v': 'abcdefghijk', 't': 'Play it'}}})); d = await env.dev(kv, at=f'{DAY0}T10:00:00').open(); await d.until("document.getElementById('dpVid')", 'no video button')
+    need((await d.text('#dpVid')).strip().lower() == 'play it', 'the button has the wrong words'); await d.ev("document.getElementById('dpVid').scrollIntoView({block:'center'})"); await d.wait(300); await d.shot('rules-video-button')
+    await d.tap('#dpVid'); await d.wait(600); need('/embed/abcdefghijk?' in (await d.ev("(document.querySelector('#sheet.on iframe')||{}).src") or ''), 'the video did not open'); await d.shot('rules-video')
+    await d.tap('#sheetX'); await d.wait(300); need(not await d.ev("document.querySelector('#sheet iframe')"), 'it keeps playing after closing'); need(kv.get('today/dopa')['vid']['v'] == 'abcdefghijk', 'the video was lost')
+    kv = FakeKV(seed(**{'today/dopa': R})); d = await env.dev(kv, at=f'{DAY0}T10:00:00').open(); await d.until("document.querySelector('#todayDopa [data-dpr]')", 'no rules box'); need(not await d.ev("document.getElementById('dpVid')"), 'a button with no video')

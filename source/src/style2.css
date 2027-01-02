@@ -2908,6 +2908,11 @@ textarea.exnote{display:block;width:100%;resize:none;overflow:hidden;min-height:
 .dp-r.on i{background:#30d158;border-color:#30d158}
 .dp-r.on i:after{content:'';position:absolute;left:6px;top:2.5px;width:5px;height:10px;border:solid #000;border-width:0 2px 2px 0;transform:rotate(45deg)}
 .dp-r small{flex:none;color:#ff9f0a;font-size:12px}
+.dp-vid{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;min-height:48px;margin:12px 0}
+.dp-vid svg{width:16px;height:16px;flex:none}
+.dp-fr{position:relative;aspect-ratio:16/9;max-height:70vh;width:100%;border-radius:12px;overflow:hidden;background:#000}
+.dp-fr iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.dp-yt{display:flex;align-items:center;justify-content:center;min-height:44px;margin-top:12px;text-decoration:none}
 .dp-ers{display:grid;gap:8px}
 .dp-er{display:flex;align-items:center;gap:8px}
 .dp-er .inp{flex:1;min-width:0}

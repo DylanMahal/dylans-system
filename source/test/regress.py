@@ -54,6 +54,7 @@ class Device:
                     return await r.fulfill(status=st, content_type='application/json', body=json.dumps(out))
                 if 'supabase.co' in u and '/storage/v1/' in u: return await self._vault(r, q, u)
                 if 'supabase.co' in u: return await r.fulfill(status=200, content_type='application/json', body='{}')
+                if 'youtube.com/embed/' in u: return await r.fulfill(status=200, content_type='text/html', body='<!doctype html>')  # a blocked frame has no storage and would throw
                 return await r.abort()
             except Exception as e:
                 if 'closed' not in str(e).lower(): self.errs.append('route: ' + str(e)[:200])

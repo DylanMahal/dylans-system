@@ -523,7 +523,7 @@ function openSheet(title,html){$('sheetTitle').textContent=title;$('sheetBody').
    a no-op scroll once the keyboard has gone makes it lay them out again */
 function vvFix(){clearTimeout(vvFix.t);vvFix.t=setTimeout(()=>{if(kbOn)return;/* scrolling now would push the field back under the keyboard */scrollTo(scrollX,scrollY);const sh=$('sheet');if(sh){sh.style.transform=sh.style.transform;void sh.offsetHeight}},120)}
 document.addEventListener('focusout',e=>{if(e.target&&e.target.closest&&e.target.closest('#sheet'))vvFix()});
-function closeSheet(){vvFix();$('sheet').classList.remove('on');$('sheet').setAttribute('aria-hidden','true');if(!$('drawer').classList.contains('on'))$('scrim').classList.remove('on');sheetStack=0;if(kbOn)kbFit(false);
+function closeSheet(){vvFix();$('sheetBody').querySelectorAll('iframe').forEach(f=>f.remove());/* a closed sheet must not keep playing */$('sheet').classList.remove('on');$('sheet').setAttribute('aria-hidden','true');if(!$('drawer').classList.contains('on'))$('scrim').classList.remove('on');sheetStack=0;if(kbOn)kbFit(false);
   /* a field left focused in a closed sheet keeps the keyboard up */
   setTimeout(()=>{const a=document.activeElement;if(a&&a.closest&&a.closest('#sheet')&&!$('sheet').classList.contains('on'))a.blur()},0)}
 $('sheetX').onclick=closeSheet;

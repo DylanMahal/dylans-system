@@ -34,8 +34,13 @@ async function renderDopa(){const el=$('todayDopa');if(!el)return;if(!dopaLoaded
   const stk=r=>{try{const h=typeof HAB!=='undefined'&&HAB.list.find(x=>x.id===dpHid(r));return h&&typeof hStreak==='function'?hStreak(h).n:0}catch(e){return 0}};
   el.innerHTML=`<div class="dp${R.length&&n===R.length?' all':''}"><div class="dp-h"><b>${esc(DOPA.title||'Daily rules')}</b><span class="dp-ct num">${n}/${R.length}</span></div>
     ${R.length?`<div class="dp-bar"><i style="width:${pc}%"></i></div>`:''}
-    <div class="dp-l">${R.map(r=>{const s=r.hab?stk(r):0;return `<button type="button" class="dp-r${dpOn(r)?' on':''}" data-dpr="${esc(r.id)}"><i></i><span>${esc(r.t)}</span>${s?`<small class="num">🔥 ${s}</small>`:''}</button>`}).join('')||'<div class="dim" style="font-size:12.5px">No rules yet</div>'}</div></div>`}
+    <div class="dp-l">${R.map(r=>{const s=r.hab?stk(r):0;return `<button type="button" class="dp-r${dpOn(r)?' on':''}" data-dpr="${esc(r.id)}"><i></i><span>${esc(r.t)}</span>${s?`<small class="num">🔥 ${s}</small>`:''}</button>`}).join('')||'<div class="dim" style="font-size:12.5px">No rules yet</div>'}</div>${dpVid()?`<button type="button" class="btn p dp-vid" id="dpVid">${FI.play}<span>${esc(DOPA.vid.t||'Play my video')}</span></button>`:''}</div>`}
+/* one tap from Today to a video picked for a hard moment. Which one, and what the button says, live in kv only */
+const dpVid=()=>{const v=DOPA&&DOPA.vid&&DOPA.vid.v;return /^[\w-]{11}$/.test(v||'')?v:''};
+function dpPlay(){const v=dpVid();if(!v)return;try{if(ytPlaying())ytToggle()}catch(e){}
+  openSheet(DOPA.vid.t||'Play my video',`<div class="dp-fr"><iframe src="https://www.youtube.com/embed/${v}?autoplay=1&playsinline=1&rel=0" title="Video" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe></div><a class="btn dp-yt" href="https://www.youtube.com/watch?v=${v}" target="_blank" rel="noopener">Open in YouTube</a>`)}
 document.addEventListener('click',async e=>{
+  if(e.target.closest('#dpVid')){dpPlay();return}
   const r=e.target.closest('#todayDopa [data-dpr]');
   if(r){const rule=DOPA.rules.find(x=>x.id===r.dataset.dpr);if(!rule)return;const on=!dpOn(rule);
     const L=new Set(DPLOG.d[DAYK]||[]);on?L.add(rule.id):L.delete(rule.id);DPLOG.d[DAYK]=[...L];save('dopa/log',DPLOG);
