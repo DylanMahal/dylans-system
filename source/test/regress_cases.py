@@ -716,6 +716,23 @@ async def tasks_widget_shows_what_is_in_progress(env):
     w = await d.ev("([fn,T,k])=>new Function('dayK','docs','ymd',fn+';return dTasks()')(()=>k,async()=>({'tasks/all':T}),x=>x.toISOString().slice(0,10))", [fn, kv.get('tasks/all'), DAY0])
     need([i['n'] for i in w['items']] == page == ['task e', 'task a'] and w['open'] == 2, f"widget {w}, page {page}"); need('1 due today' in await d.text('.ttdue'), 'the line about due dates went')
     d = await env.dev(FakeKV(seed(**{'tasks/all': tasks(task('a', st='prog'), task('c'))})), at=f'{DAY0}T10:00:00').open(); await d.wait(600); need(not await d.ev("!!document.querySelector('.ttdue')"), 'it talks about due dates when no task has one')
+@case
+async def workout_grid_counts_logged_sessions_only(env):
+    """The habit widget's Workout row: a logged session with a set is green, a tick that only has a gym-like word in its name is not."""
+    import os
+    from smoke import SRC
+    src = open(os.path.join(str(SRC), 'widget', 'system-widget.js'), encoding='utf-8').read(); fn = src[src.index('async function dYear()'):]; fn = fn[:fn.index('\n}\n') + 2]
+    D = lambda n: f'2026-11-{n:02d}'; G = lambda id, n, ns: {'path': f'gym/w-{id}', 'updated_at': D(n) + 'T10:00:00Z', 'd': D(n), 's': D(n) + 'T10:00:00Z', 'ns': ns, 'n': None}
+    rows = [G('lift', 10, '5'), G('cardio', 11, '1'), G('first', 12, None), G('empty', 13, '0'), {**G('x', 9, '4'), 'path': 'gym/s-2026-11-09'}, {**G('y', 8, None), 'path': 'gym/s-2026-11-08'},
+            {'path': f'days/d-{D(18)}', 'updated_at': '', 'd': None, 's': None, 'ns': None, 'n': ['Post-workout shake', 'Pack gym bag', 'Gym', 'LeetCode']}]
+    hb = {'habits/list': {'list': [{'id': 'r1', 'n': 'No phone while training'}, {'id': 'lc', 'n': 'LeetCode'}]}, 'habits/log': {'d': {D(18): {'r1': 1, 'mg:gym': 1}, D(17): {'r1': 1, 'lc': 1}}}}
+    act = lambda done: {'startedAt': D(16) + 'T10:00:00Z', 'ex': [{'sets': [{'done': done}]}]}
+    d = await env.dev(FakeKV(seed()), at=f'{DAY0}T10:00:00').open()
+    run = lambda a: d.ev("""([fn,rows,hb,k])=>{const ymd=x=>x.toISOString().slice(0,10),addD=(d,n)=>{const x=new Date(d+'T12:00Z');x.setDate(x.getDate()+n);return ymd(x)};
+      return new Function('dayK','addD','monOf','ymd','cache','raw','docs','WEEKS','sScore','sOne',fn+';return dYear()')(()=>k,addD,d=>addD(d,-((new Date(d+'T12:00Z').getUTCDay()+6)%7)),ymd,()=>null,
+        async q=>q.includes('sleep')?[]:rows,async L=>Object.fromEntries(L.filter(p=>hb[p]).map(p=>[p,hb[p]])),51,()=>0,x=>x).then(r=>r.rows.map(x=>Object.keys(x[1]).sort()))}""", [fn, rows, {**hb, 'gym/active': act(a)}, D(18)])
+    wo, _, lc = await run(False); need(wo == [D(9), D(10), D(11), D(12)], f'workout days: {wo}'); need(lc == [D(17), D(18)], f'leetcode days: {lc}')
+    wo, _, _ = await run(True); need(D(16) in wo and D(18) not in wo, f'with a session open: {wo}')
 
 # ---------------------------------------------------------------- the on-screen keyboard
 # a stand-in for iOS: the keyboard shrinks the visual viewport and leaves the page (and everything fixed to it) the same size

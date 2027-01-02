@@ -797,21 +797,18 @@ async function dYear() {
     docs(['tools/leet']), docs(['sleep/settings']), docs(['habits/list', 'habits/log', 'gym/active'])]);
   const gym = all.filter(r => /^gym\/[ws]-/.test(r.path)), days = all.filter(r => r.path.startsWith('days/d-') && r.path >= 'days/d-' + from);
   const S = { wake: '07:30', goal: 8, ...(set['sleep/settings'] || {}) };
-  const wo = {}, lc = {}, sp = { ...old.n }, WRE = /gym|cardio|workout|\brun\b|lift|train/i;
-  /* every session counts, gym or cardio: current ones live at gym/w-, older ones at gym/s- (those only when they had sets) */
+  const wo = {}, lc = {}, sp = { ...old.n };
+  /* Workout means a session logged in Gym, lifting or cardio, with at least one set. Current ones live at gym/w- (the first ones have no set count),
+     older ones at gym/s-. Ticks never count: matching them by name turned a day green for anything with a word like gym or run in it */
   /* the app's day starts at 5am, so a timestamp is shifted back 5h before taking its date */
   const lday = ts => { const t = new Date(ts); return isNaN(t) ? null : ymd(new Date(t - 5 * 36e5)) };
-  gym.forEach(r => { if (r.path === 'gym/active') return; const d = r.d || (r.s && lday(r.s)) || (r.updated_at && lday(r.updated_at)); if (d && (r.path.startsWith('gym/w-') || +r.ns > 0)) wo[String(d).slice(0, 10)] = 1 });
+  gym.forEach(r => { if (r.path === 'gym/active') return; const d = r.d || (r.s && lday(r.s)) || (r.updated_at && lday(r.updated_at)); if (d && (+r.ns > 0 || (r.ns == null && r.path.startsWith('gym/w-')))) wo[String(d).slice(0, 10)] = 1 });
   /* a session still open in the logger (never finished) counts once it has a done set */
   const act = hb['gym/active']; if (act && act.startedAt && (act.ex || []).some(x => (x.sets || []).some(z => z.done))) { const d = lday(act.startedAt); if (d) wo[d] = 1 }
-  days.forEach(r => { if ((r.n || []).some(x => WRE.test(String(x)))) wo[r.path.slice(7)] = 1 });
-  /* ticks made on the Habits page for a workout habit (built-in gym/cardio merges or a custom one) */
-  const hl = (hb['habits/list'] || {}).list || [], hids = new Set(['mg:gym', 'mg:cardio', ...hl.filter(h => h && WRE.test(String(h.n || ''))).map(h => h.id)]);
-  Object.entries(((hb['habits/log'] || {}).d) || {}).forEach(([d, m]) => { if (m && Object.keys(m).some(id => m[id] > 0 && (hids.has(id) || WRE.test(id)))) wo[d] = 1 });
   sl.forEach(r => { if (r.data && r.data.asleep) sp[r.path.slice(8)] = sScore(sOne(r.data), S) >= 80 ? 1 : 0 });
   /* LeetCode also counts when it's ticked on Today or on the Habits page */
   days.forEach(r => { if ((r.n || []).some(x => /leet ?code/i.test(String(x)))) lc[r.path.slice(7)] = 1 });
-  const lids = new Set(hl.filter(h => h && /leet ?code/i.test(String(h.n || ''))).map(h => h.id));
+  const hl = (hb['habits/list'] || {}).list || [], lids = new Set(hl.filter(h => h && /leet ?code/i.test(String(h.n || ''))).map(h => h.id));
   Object.entries(((hb['habits/log'] || {}).d) || {}).forEach(([d, m]) => { if (m && Object.keys(m).some(id => m[id] > 0 && (lids.has(id) || /leet ?code/i.test(id)))) lc[d] = 1 });
   Object.values(((lt['tools/leet'] || {}).items) || {}).forEach(it => (it.attempts || []).forEach(a => { if (a.ok && a.d) lc[String(a.d).slice(0, 10)] = 1 }));
   cache('year-sleep', { at: k, n: sp });
